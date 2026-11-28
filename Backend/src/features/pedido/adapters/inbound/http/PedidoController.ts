@@ -11,11 +11,6 @@ import {
 } from '@nestjs/common';
 import { Roles } from '../../../../../Auth/roles.decorator.js';
 import { RolEfectivo } from '../../../../../Auth/roles.js';
-import type {
-  EstadoPedidoDominio,
-  PrioridadPedido,
-  TipoEntregaPedido,
-} from '../../../domain/Pedido.js';
 import { CrearPedidoUseCase } from '../../../application/use-cases/CrearPedidoUseCase.js';
 import { ListarPedidosUseCase } from '../../../application/use-cases/ListarPedidosUseCase.js';
 import { ObtenerPedidoUseCase } from '../../../application/use-cases/ObtenerPedidoUseCase.js';
@@ -47,10 +42,10 @@ export class PedidoController {
   create(@Body() dto: CreatePedidoHttpDto) {
     return this.crear.execute({
       ...(dto.prioridad !== undefined
-        ? { prioridad: dto.prioridad as PrioridadPedido }
+        ? { prioridad: dto.prioridad }
         : {}),
       ...(dto.tipoEntrega !== undefined
-        ? { tipoEntrega: dto.tipoEntrega as TipoEntregaPedido }
+        ? { tipoEntrega: dto.tipoEntrega }
         : {}),
       destinatario: dto.destinatario,
       direccion: dto.direccion,
@@ -66,14 +61,14 @@ export class PedidoController {
         ? { fechaEntrega: new Date(dto.fechaEntrega) }
         : {}),
       ...(dto.estado !== undefined
-        ? { estado: dto.estado as EstadoPedidoDominio }
+        ? { estado: dto.estado }
         : {}),
     });
   }
 
   @Get()
   findAll(@Query() filtro: FilterPedidoHttpDto) {
-    return this.listar.execute(filtro.estado as EstadoPedidoDominio | null);
+    return this.listar.execute(filtro.estado);
   }
 
   @Get(':id')
@@ -86,10 +81,10 @@ export class PedidoController {
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdatePedidoHttpDto) {
     return this.actualizar.execute(id, {
       ...(dto.prioridad !== undefined
-        ? { prioridad: dto.prioridad as PrioridadPedido }
+        ? { prioridad: dto.prioridad }
         : {}),
       ...(dto.tipoEntrega !== undefined
-        ? { tipoEntrega: dto.tipoEntrega as TipoEntregaPedido }
+        ? { tipoEntrega: dto.tipoEntrega }
         : {}),
       ...(dto.destinatario !== undefined
         ? { destinatario: dto.destinatario }
@@ -109,7 +104,7 @@ export class PedidoController {
         ? { fechaEntrega: new Date(dto.fechaEntrega) }
         : {}),
       ...(dto.estado !== undefined
-        ? { estado: dto.estado as EstadoPedidoDominio }
+        ? { estado: dto.estado }
         : {}),
     });
   }

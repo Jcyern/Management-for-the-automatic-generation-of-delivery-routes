@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
 import { RepartidorController } from './adapters/inbound/http/RepartidorController.js';
 import { PrismaRepartidorRepository } from './adapters/outbound/prisma/PrismaRepartidorRepository.js';
-import { ExternalAdapter } from './adapters/outbound/redis/RedisExternalAdapter.js';
+import { PrismaUsuarioCheckerAdapter } from './adapters/outbound/prisma/PrismaUsuarioCheckerAdapter.js';
+import { RedisTiempoRealAdapter } from './adapters/outbound/redis/RedisTiempoRealAdapter.js';
 import { REPARTIDOR_REPOSITORY } from './application/ports/RepartidorRepositoryPort.js';
 import { USUARIO_CHECKER, TIEMPO_REAL_PORT } from './application/ports/ExternalPorts.js';
 import { FLOTA_REPOSITORY } from '../flota/application/ports/FlotaRepositoryPort.js';
@@ -21,8 +22,8 @@ import { TiempoRealModule } from '../../tiempo-real/tiempo-real.module.js';
   providers: [
     { provide: REPARTIDOR_REPOSITORY, useClass: PrismaRepartidorRepository },
     { provide: FLOTA_REPOSITORY, useClass: PrismaFlotaRepository },
-    { provide: USUARIO_CHECKER, useClass: ExternalAdapter },
-    { provide: TIEMPO_REAL_PORT, useClass: ExternalAdapter },
+    { provide: USUARIO_CHECKER, useClass: PrismaUsuarioCheckerAdapter },
+    { provide: TIEMPO_REAL_PORT, useClass: RedisTiempoRealAdapter },
     
     {
       provide: CrearRepartidorUseCase,
