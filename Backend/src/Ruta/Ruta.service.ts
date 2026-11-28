@@ -1,39 +1,23 @@
-import { BadRequestException, Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
-import { PrismaService } from '../prismaModule/prisma.service.js';
+import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { GrafoService } from '../grafo/grafo.service.js';
 import { haversineKm, tiempoEstimadoMin } from '../geo/geo.utils.js';
 import type { Coordenadas } from '../geo/geo.types.js';
 import type { Criterio } from '../grafo/dto/camino.dto.js';
 import { CreateRutaDto, UpdateRutaDto, AsignarRutaDto, ValidarRutaDto, IniciarRutaDto } from './dto/Ruta.dto.js';
-import { EstadoRuta } from '../generated/prisma/client.js';
-
-interface PedidoGeneracion {
-  id: number;
-  idZona: number;
-  idCentro: number;
-  idRuta: number | null;
-  tipoEntrega: string;
-  latitud: number | null;
-  longitud: number | null;
-}
+import { RUTA_REPOSITORY } from './application/ports/RutaRepositoryPort.js';
+import type { RutaRepositoryPort } from './application/ports/RutaRepositoryPort.js';
+import type { PedidoGeneracion, ParadaPlan } from './domain/ruta.types.js';
 
 interface Tramo {
   distanciaKm: number;
   tiempoMin: number;
 }
 
-interface ParadaPlan {
-  pedidoId: number;
-  orden: number;
-  distanciaDesdeAnteriorKm: number;
-  tiempoEstimadoMin: number;
-}
-
 @Injectable()
 export class RutaService {
   constructor(
-    private prisma: PrismaService,
-    private grafoService: GrafoService,
+    @Inject(RUTA_REPOSITORY) private readonly rutaRepo: RutaRepositoryPort,
+    private readonly grafoService: GrafoService,
   ) {}
 
   /**
@@ -53,23 +37,12 @@ export class RutaService {
     const criterio: Criterio = dto.criterio ?? 'distancia';
     const pedidosIds = [...new Set(dto.pedidosIds)];
 
-    const [logistico, pedidos] = await Promise.all([
-      this.prisma.logistico.findUnique({ where: { id: dto.idLogistico } }),
-      this.prisma.pedido.findMany({
-        where: { id: { in: pedidosIds } },
-        select: {
-          id: true,
-          idZona: true,
-          idCentro: true,
-          idRuta: true,
-          tipoEntrega: true,
-          latitud: true,
-          longitud: true,
-        },
-      }),
+    const [logisticoExiste, pedidos] = await Promise.all([
+      this.rutaRepo.existeLogistico(dto.idLogistico),
+      this.rutaRepo.buscarPedidosParaGeneracion(pedidosIds),
     ]);
 
-    if (!logistico) throw new BadRequestException(`El logístico ${dto.idLogistico} no existe.`);
+    if (!logisticoExiste) throw new BadRequestException(`El logístico ${dto.idLogistico} no existe.`);
 
     if (pedidos.length !== pedidosIds.length) {
       const encontrados = new Set(pedidos.map((p) => p.id));
@@ -90,7 +63,7 @@ export class RutaService {
       throw new BadRequestException('Algunos pedidos ya pertenecen a otra ruta.');
     }
 
-    const centro = await this.prisma.centroDeDistribucion.findUnique({ where: { id: idCentro } });
+    const centro = await this.rutaRepo.buscarCentroCoords(idCentro);
     if (!centro) throw new BadRequestException(`El centro ${idCentro} no existe.`);
 
     if (centro.latitud == null || centro.longitud == null) {
@@ -102,9 +75,9 @@ export class RutaService {
     }
 
     if (dto.idReporte !== undefined) {
-      const reporte = await this.prisma.reporte.findUnique({ where: { id: dto.idReporte } });
-      if (!reporte) throw new BadRequestException(`El reporte ${dto.idReporte} no existe.`);
-      const rutaConReporte = await this.prisma.ruta.findFirst({ where: { idReporte: dto.idReporte } });
+      const existeReporte = await this.rutaRepo.existeReporte(dto.idReporte);
+      if (!existeReporte) throw new BadRequestException(`El reporte ${dto.idReporte} no existe.`);
+      const rutaConReporte = await this.rutaRepo.rutaPorReporte(dto.idReporte);
       if (rutaConReporte) throw new BadRequestException(`El reporte ${dto.idReporte} ya está asignado a la ruta ${rutaConReporte.id}.`);
     }
 
@@ -115,73 +88,28 @@ export class RutaService {
 
     const plan = this.ordenarPedidos(pedidos as PedidoGeneracion[], centroCoords, costosMap, criterio);
 
-    const zonasCubiertas = zonasPedidos.map((id) => ({ id }));
     const cantidadTotalPedidos = pedidos.length;
     const clasificados = pedidos.filter((p) => p.tipoEntrega !== 'Sin_Clasificar').length;
     const proporcionPedidosTipoEntrega = Math.max(1, Math.round((clasificados / cantidadTotalPedidos) * 100));
 
-    return this.prisma.$transaction(async (tx) => {
-      const ruta = await tx.ruta.create({
-        data: {
-          fechaRealizacion: new Date(dto.fechaRealizacion),
-          proporcionPedidosTipoEntrega,
-          cantidadTotalPedidos,
-          idLogistico: dto.idLogistico,
-          ...(dto.idReporte !== undefined ? { idReporte: dto.idReporte } : {}),
-          zonasCubiertas: { connect: zonasCubiertas },
-          pedidos: { connect: pedidosIds.map((id) => ({ id })) },
-        },
-      });
-
-      for (const parada of plan) {
-        await tx.parada.create({
-          data: {
-            orden: parada.orden,
-            distanciaDesdeAnteriorKm: parada.distanciaDesdeAnteriorKm,
-            tiempoEstimadoMin: parada.tiempoEstimadoMin,
-            pedidoAsociados: { connect: { id: parada.pedidoId } },
-            rutas: { connect: { id: ruta.id } },
-          },
-        });
-      }
-
-      return tx.ruta.findUnique({
-        where: { id: ruta.id },
-        include: {
-          logistico: true,
-          zonasCubiertas: true,
-          pedidos: true,
-          paradas: { orderBy: { orden: 'asc' }, include: { pedidoAsociados: true } },
-        },
-      });
+    return this.rutaRepo.crearRutaConParadas({
+      fechaRealizacion: new Date(dto.fechaRealizacion),
+      proporcionPedidosTipoEntrega,
+      cantidadTotalPedidos,
+      idLogistico: dto.idLogistico,
+      ...(dto.idReporte !== undefined ? { idReporte: dto.idReporte } : {}),
+      zonasIds: zonasPedidos,
+      pedidosIds,
+      paradas: plan,
     });
   }
 
   async findAll() {
-    return this.prisma.ruta.findMany({
-      include: { 
-        logistico: true, 
-        zonasCubiertas: true, 
-        asignada: true, 
-        validada: true 
-      },
-      orderBy: { id: 'asc' }
-    });
+    return this.rutaRepo.listar();
   }
 
   async findOne(id: number) {
-    const ruta = await this.prisma.ruta.findUnique({
-      where: { id },
-      include: { 
-        logistico: true, 
-        zonasCubiertas: true, 
-        pedidos: true, 
-        paradas: { orderBy: { orden: 'asc' } },
-        asignada: true,
-        validada: true,
-        realizada: true
-      }
-    });
+    const ruta = await this.rutaRepo.buscarPorId(id);
     if (!ruta) throw new NotFoundException(`Ruta ${id} no encontrada`);
     return ruta;
   }
@@ -190,202 +118,131 @@ export class RutaService {
     await this.findOne(id);
     const { zonasIds, pedidosIds, fechaRealizacion, idReporte, ...data } = dto;
 
-    // Si se asigna un reporte, debe existir y no estar usado por otra ruta.
     if (idReporte !== undefined) {
-      const reporte = await this.prisma.reporte.findUnique({ where: { id: idReporte } });
-      if (!reporte) throw new BadRequestException(`El reporte ${idReporte} no existe.`);
+      const existeReporte = await this.rutaRepo.existeReporte(idReporte);
+      if (!existeReporte) throw new BadRequestException(`El reporte ${idReporte} no existe.`);
 
-      const rutaConReporte = await this.prisma.ruta.findFirst({ where: { idReporte, NOT: { id } } });
+      const rutaConReporte = await this.rutaRepo.rutaPorReporte(idReporte, id);
       if (rutaConReporte) throw new BadRequestException(`El reporte ${idReporte} ya está asignado a la ruta ${rutaConReporte.id}.`);
     }
 
-    return this.prisma.ruta.update({
-      where: { id },
-      data: {
-        ...data,
-        ...(idReporte !== undefined ? { idReporte } : {}),
-        ...(fechaRealizacion ? { fechaRealizacion: new Date(fechaRealizacion) } : {}),
-        ...(zonasIds ? { zonasCubiertas: { set: zonasIds.map(id => ({ id })) } } : {}),
-        ...(pedidosIds ? { pedidos: { set: pedidosIds.map(id => ({ id })) } } : {}),
-      },
-      include: { logistico: true, zonasCubiertas: true, pedidos: true }
+    return this.rutaRepo.actualizar(id, {
+      ...data,
+      ...(idReporte !== undefined ? { idReporte } : {}),
+      ...(fechaRealizacion ? { fechaRealizacion: new Date(fechaRealizacion) } : {}),
+      ...(zonasIds ? { zonasIds } : {}),
+      ...(pedidosIds ? { pedidosIds } : {}),
     });
   }
 
   async remove(id: number) {
-    const ruta = await this.prisma.ruta.findUnique({
-      where: { id },
-      include: { 
-        _count: { select: { pedidos: true, paradas: true } },
-        asignada: true,
-        validada: true
-      }
-    });
+    const info = await this.rutaRepo.obtenerEstadoInfo(id);
+    if (!info) throw new NotFoundException(`Ruta ${id} no encontrada`);
 
-    if (!ruta) throw new NotFoundException(`Ruta ${id} no encontrada`);
-
-    if (ruta._count.pedidos > 0 || ruta._count.paradas > 0) {
+    if (info.pedidosCount > 0 || info.paradasCount > 0) {
       throw new BadRequestException('No se puede eliminar la ruta porque tiene pedidos o paradas asociadas.');
     }
-    if (ruta.asignada || ruta.validada) {
+    if (info.asignada || info.validada) {
       throw new BadRequestException('No se puede eliminar la ruta porque ya tiene asignaciones o validaciones.');
     }
 
-    return this.prisma.ruta.delete({ where: { id } });
+    await this.rutaRepo.eliminar(id);
+    return { id };
   }
 
   async asignarRuta(idRuta: number, dto: AsignarRutaDto, idCoordinador: number) {
-    const ruta = await this.findOne(idRuta);
+    const info = await this.rutaRepo.obtenerEstadoInfo(idRuta);
+    if (!info) throw new NotFoundException(`Ruta ${idRuta} no encontrada`);
 
-    if (ruta.estado !== EstadoRuta.Pendiente) {
+    if (info.estado !== 'Pendiente') {
       throw new BadRequestException('Solo se pueden asignar rutas en estado Pendiente.');
     }
-    if (ruta.asignada) {
+    if (info.asignada) {
       throw new BadRequestException('Esta ruta ya fue asignada a un repartidor.');
     }
 
-    // RF-19: Evitar doble asignación si ya está en la calle (En_Curso)
-    const rutasActivas = await this.prisma.asignar.findFirst({
-      where: {
-        idrepartidor: dto.idRepartidor,
-        ruta: { estado: EstadoRuta.En_Curso }
-      }
-    });
-    if (rutasActivas) throw new BadRequestException('El repartidor ya tiene una ruta en curso.');
+    if (await this.rutaRepo.repartidorTieneRutaEnCurso(dto.idRepartidor)) {
+      throw new BadRequestException('El repartidor ya tiene una ruta en curso.');
+    }
 
-    return this.prisma.asignar.create({
-      data: {
-        idRuta: idRuta,
-        idcoordinador: idCoordinador,
-        idrepartidor: dto.idRepartidor,
-        fecha: new Date(dto.fecha),
-      },
-      include: { repartidor: true, coordinador: true }
+    return this.rutaRepo.crearAsignacion({
+      idRuta,
+      idCoordinador,
+      idRepartidor: dto.idRepartidor,
+      fecha: new Date(dto.fecha),
     });
   }
 
   async validarRuta(idRuta: number, dto: ValidarRutaDto, idSupervisor: number) {
-    const ruta = await this.findOne(idRuta);
+    const info = await this.rutaRepo.obtenerEstadoInfo(idRuta);
+    if (!info) throw new NotFoundException(`Ruta ${idRuta} no encontrada`);
 
-    if (ruta.estado !== EstadoRuta.Pendiente) {
+    if (info.estado !== 'Pendiente') {
       throw new BadRequestException('Solo se pueden validar rutas en estado Pendiente.');
     }
-    if (ruta.validada) throw new BadRequestException('Esta ruta ya fue validada.');
+    if (info.validada) throw new BadRequestException('Esta ruta ya fue validada.');
 
-    return this.prisma.validar.create({
-      data: {
-        idRuta: idRuta,
-        idSupervisor: idSupervisor,
-        fecha: new Date(dto.fecha),
-        observaciones: dto.observaciones ?? null,
-        aprobadoRechazado: dto.aprobadoRechazado,
-      },
-      include: { supervisor: true }
+    return this.rutaRepo.crearValidacion({
+      idRuta,
+      idSupervisor,
+      fecha: new Date(dto.fecha),
+      observaciones: dto.observaciones ?? null,
+      aprobadoRechazado: dto.aprobadoRechazado,
     });
   }
 
   async iniciarRuta(idRuta: number, dto: IniciarRutaDto, idRepartidor: number) {
-    const ruta = await this.findOne(idRuta);
+    const info = await this.rutaRepo.obtenerEstadoInfo(idRuta);
+    if (!info) throw new NotFoundException(`Ruta ${idRuta} no encontrada`);
 
-    if (ruta.estado !== EstadoRuta.Pendiente) {
+    if (info.estado !== 'Pendiente') {
       throw new BadRequestException('La ruta no está en estado Pendiente.');
     }
-    if (!ruta.validada || !ruta.validada.aprobadoRechazado) {
+    if (!info.validada || !info.validada.aprobadoRechazado) {
       throw new BadRequestException('No se puede iniciar una ruta que no ha sido aprobada.');
     }
-    if (!ruta.asignada || ruta.asignada.idrepartidor !== idRepartidor) {
+    if (!info.asignada || info.asignada.idrepartidor !== idRepartidor) {
       throw new BadRequestException('Esta ruta no está asignada a ti.');
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      await tx.realizar.create({
-        data: {
-          idRuta: idRuta,
-          idRepartidor: idRepartidor,
-          idVehiculo: dto.idVehiculo,
-        }
-      });
-      return tx.ruta.update({
-        where: { id: idRuta },
-        data: { estado: EstadoRuta.En_Curso }
-      });
+    return this.rutaRepo.iniciarRuta({
+      idRuta,
+      idRepartidor,
+      idVehiculo: dto.idVehiculo,
     });
   }
 
   async terminarRuta(idRuta: number, idRepartidor: number) {
-    const ruta = await this.findOne(idRuta);
+    const info = await this.rutaRepo.obtenerEstadoInfo(idRuta);
+    if (!info) throw new NotFoundException(`Ruta ${idRuta} no encontrada`);
 
-    if (ruta.estado !== EstadoRuta.En_Curso) {
+    if (info.estado !== 'En_Curso') {
       throw new BadRequestException('La ruta no está En_Curso.');
     }
-    if (!ruta.realizada || ruta.realizada.idRepartidor !== idRepartidor) {
+    if (!info.realizada || info.realizada.idRepartidor !== idRepartidor) {
       throw new BadRequestException('No eres el repartidor de esta ruta.');
     }
 
-    return this.prisma.ruta.update({
-      where: { id: idRuta },
-      data: { estado: EstadoRuta.Terminada }
-    });
-  }
-
-  private async verificarAutorizacionCentro(centroId: number, userId: number) {
-    const centroAutorizado = await this.prisma.centroDeDistribucion.findFirst({
-      where: {
-        id: centroId,
-        OR: [
-          { coordinadorCrearRutas: { some: { idUser: userId } } },
-          { coordinadorValidadRutas: { some: { idUser: userId } } },
-        ],
-      },
-    });
-
-    if (!centroAutorizado) {
-      throw new ForbiddenException(
-        'No estás autorizado para ver las rutas de este centro de distribución.'
-      );
-    }
+    return this.rutaRepo.terminarRuta(idRuta);
   }
 
   async findByCentro(idCentro: number, userId: number) {
-    await this.verificarAutorizacionCentro(idCentro, userId);
+    const autorizado = await this.rutaRepo.usuarioAutorizadoEnCentro(idCentro, userId);
+    if (!autorizado) {
+      throw new ForbiddenException(
+        'No estás autorizado para ver las rutas de este centro de distribución.',
+      );
+    }
 
-    const rutas = await this.prisma.ruta.findMany({
-      where: {
-        logistico: {
-          coordinador: {
-            centrosCrearRuta: { some: { id: idCentro } }
-          }
-        }
-      },
-      include: { 
-        logistico: true, 
-        zonasCubiertas: true, 
-        asignada: true, 
-        validada: true 
-      }
-    });
-
-    return rutas.map(ruta => ({
+    const rutas = await this.rutaRepo.listarPorCentro(idCentro);
+    return rutas.map((ruta) => ({
       ...ruta,
-      creadoPorOtroCoordinador: ruta.idLogistico !== userId
+      creadoPorOtroCoordinador: ruta.idLogistico !== userId,
     }));
   }
 
   async getMisRutas(idRepartidor: number) {
-    return this.prisma.ruta.findMany({
-      where: {
-        OR: [
-          { asignada: { idrepartidor: idRepartidor } },
-          { realizada: { idRepartidor: idRepartidor } }
-        ]
-      },
-      include: {
-        paradas: { orderBy: { orden: 'asc' } },
-        pedidos: true,
-        validada: true,
-        realizada: true,
-      }
-    });
+    return this.rutaRepo.listarMisRutas(idRepartidor);
   }
 
   /** Indexa los costos inter-zona en un mapa simétrico para consulta O(1). */
