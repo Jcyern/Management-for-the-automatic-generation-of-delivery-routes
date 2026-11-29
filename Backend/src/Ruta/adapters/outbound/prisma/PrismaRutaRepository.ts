@@ -176,17 +176,29 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
   }
 
   async actualizar(id: number, data: ActualizarRutaData): Promise<RutaDetalleReadModel> {
-    const row = await this.prisma.ruta.update({
+    const updateData: Prisma.RutaUpdateInput = {};
+
+    if (data.estado !== undefined) updateData.estado = data.estado;
+    if (data.fechaRealizacion !== undefined) updateData.fechaRealizacion = data.fechaRealizacion;
+    if (data.proporcionPedidosTipoEntrega !== undefined) {
+      updateData.proporcionPedidosTipoEntrega = data.proporcionPedidosTipoEntrega;
+    }
+    if (data.cantidadTotalPedidos !== undefined) {
+      updateData.cantidadTotalPedidos = data.cantidadTotalPedidos;
+    }
+    if (data.idReporte !== undefined) {
+      updateData.reporte = { connect: { id: data.idReporte } };
+    }
+    if (data.zonasIds !== undefined) {
+      updateData.zonasCubiertas = { set: data.zonasIds.map((zid: number) => ({ id: zid })) };
+    }
+    if (data.pedidosIds !== undefined) {
+      updateData.pedidos = { set: data.pedidosIds.map((pid: number) => ({ id: pid })) };
+    }
+
+    const row: RutaDetalleRow = await this.prisma.ruta.update({
       where: { id },
-      data: {
-        ...(data.estado !== undefined ? { estado: data.estado as any } : {}),
-        ...(data.fechaRealizacion !== undefined ? { fechaRealizacion: data.fechaRealizacion } : {}),
-        ...(data.proporcionPedidosTipoEntrega !== undefined ? { proporcionPedidosTipoEntrega: data.proporcionPedidosTipoEntrega } : {}),
-        ...(data.cantidadTotalPedidos !== undefined ? { cantidadTotalPedidos: data.cantidadTotalPedidos } : {}),
-        ...(data.idReporte !== undefined ? { idReporte: data.idReporte } : {}),
-        ...(data.zonasIds !== undefined ? { zonasCubiertas: { set: data.zonasIds.map((zid: number) => ({ id: zid })) } } : {}),
-        ...(data.pedidosIds !== undefined ? { pedidos: { set: data.pedidosIds.map((pid: number) => ({ id: pid })) } } : {}),
-      },
+      data: updateData,
       include: RUTA_DETALLE_INCLUDE,
     });
     return this.aRutaDetalle(row);
@@ -198,7 +210,7 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
 
   async repartidorTieneRutaEnCurso(idRepartidor: number): Promise<boolean> {
     const row = await this.prisma.asignar.findFirst({
-      where: { idrepartidor: idRepartidor, ruta: { estado: 'En_Curso' as any } },
+      where: { idrepartidor: idRepartidor, ruta: { estado: 'En_Curso' } },
       select: { idRuta: true },
     });
     return row !== null;
@@ -240,7 +252,7 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
       });
       const row = await tx.ruta.update({
         where: { id: input.idRuta },
-        data: { estado: 'En_Curso' as any },
+        data: { estado: 'En_Curso' },
         include: RUTA_RESUMEN_INCLUDE,
       });
       return this.aRutaResumen(row);
@@ -250,7 +262,7 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
   async terminarRuta(idRuta: number): Promise<RutaResumenReadModel> {
     const row = await this.prisma.ruta.update({
       where: { id: idRuta },
-      data: { estado: 'Terminada' as any },
+      data: { estado: 'Terminada' },
       include: RUTA_RESUMEN_INCLUDE,
     });
     return this.aRutaResumen(row);

@@ -2,12 +2,9 @@ export const ESTADOS_RUTA = [
   'Pendiente',
   'En_Curso',
   'Terminada',
-  'Cancelada',
 ] as const;
 
 export type EstadoRuta = (typeof ESTADOS_RUTA)[number];
-
-export type CriterioRuta = 'distancia' | 'tiempo';
 
 /** Datos mínimos de pedido que la regla de generación necesita. */
 export interface PedidoGeneracion {

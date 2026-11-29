@@ -86,7 +86,7 @@ export class RutaService {
     const costosZonas = await this.grafoService.matrizCostos(zonasPedidos, criterio);
     const costosMap = this.construirMapaCostos(costosZonas);
 
-    const plan = this.ordenarPedidos(pedidos as PedidoGeneracion[], centroCoords, costosMap, criterio);
+    const plan = this.ordenarPedidos(pedidos, centroCoords, costosMap, criterio);
 
     const cantidadTotalPedidos = pedidos.length;
     const clasificados = pedidos.filter((p) => p.tipoEntrega !== 'Sin_Clasificar').length;

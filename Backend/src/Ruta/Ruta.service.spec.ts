@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GrafoService } from '../grafo/grafo.service.js';
@@ -131,6 +131,15 @@ describe('RutaService', () => {
       repo.buscarPedidosParaGeneracion.mockResolvedValue([pedido(1), pedido(2)]);
 
       await expect(service.create(dtoBase)).rejects.toThrow('El logístico 1 no existe.');
+      expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
+    });
+
+    it('lanza error si faltan pedidos', async () => {
+      repo.existeLogistico.mockResolvedValue(true);
+      repo.buscarPedidosParaGeneracion.mockResolvedValue([pedido(1)]);
+
+      await expect(service.create(dtoBase)).rejects.toThrow('Pedidos no encontrados: 2.');
+      expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
     });
 
     it('lanza error si el reporte ya está asignado a otra ruta', async () => {
@@ -170,6 +179,26 @@ describe('RutaService', () => {
       await expect(service.create(dtoBase)).rejects.toThrow(
         'No se pueden mezclar pedidos de diferentes centros de distribución en una misma ruta.',
       );
+      expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
+    });
+
+    it('lanza error si el centro indicado no coincide con el de los pedidos', async () => {
+      repo.existeLogistico.mockResolvedValue(true);
+      repo.buscarPedidosParaGeneracion.mockResolvedValue([pedido(1), pedido(2)]);
+
+      await expect(service.create({ ...dtoBase, idCentro: 99 })).rejects.toThrow(
+        'El centro indicado no coincide con el centro de los pedidos.',
+      );
+      expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
+    });
+
+    it('lanza error si el centro no existe', async () => {
+      repo.existeLogistico.mockResolvedValue(true);
+      repo.buscarPedidosParaGeneracion.mockResolvedValue([pedido(1), pedido(2)]);
+      repo.buscarCentroCoords.mockResolvedValue(null);
+
+      await expect(service.create(dtoBase)).rejects.toThrow('El centro 10 no existe.');
+      expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
     });
 
     it('lanza error si el centro no tiene coordenadas', async () => {
@@ -180,6 +209,7 @@ describe('RutaService', () => {
       await expect(service.create(dtoBase)).rejects.toThrow(
         'El centro no tiene coordenadas. Actualiza su ubicación antes de generar rutas.',
       );
+      expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
     });
 
     it('lanza error si algún pedido no tiene coordenadas', async () => {
@@ -193,10 +223,65 @@ describe('RutaService', () => {
       await expect(service.create(dtoBase)).rejects.toThrow(
         'Los pedidos sin coordenadas no pueden incluirse en la ruta: 2.',
       );
+      expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
+    });
+
+    it('lanza error si el reporte no existe', async () => {
+      repo.existeLogistico.mockResolvedValue(true);
+      repo.buscarPedidosParaGeneracion.mockResolvedValue([pedido(1), pedido(2)]);
+      repo.buscarCentroCoords.mockResolvedValue(centro);
+      repo.existeReporte.mockResolvedValue(false);
+
+      await expect(service.create(dtoBase)).rejects.toThrow('El reporte 1 no existe.');
+      expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
+    });
+
+    it('usa el criterio tiempo cuando se indica', async () => {
+      repo.existeLogistico.mockResolvedValue(true);
+      repo.buscarPedidosParaGeneracion.mockResolvedValue([pedido(1), pedido(2)]);
+      repo.buscarCentroCoords.mockResolvedValue(centro);
+      repo.existeReporte.mockResolvedValue(true);
+      repo.rutaPorReporte.mockResolvedValue(null);
+      grafo.matrizCostos.mockResolvedValue([]);
+      repo.crearRutaConParadas.mockResolvedValue({ id: 7 });
+
+      await service.create({ ...dtoBase, criterio: 'tiempo' });
+
+      expect(grafo.matrizCostos).toHaveBeenCalledWith([1], 'tiempo');
+    });
+  });
+
+  describe('findAll', () => {
+    it('delega en el repositorio', async () => {
+      repo.listar.mockResolvedValue([{ id: 1 }]);
+
+      await expect(service.findAll()).resolves.toEqual([{ id: 1 }]);
+      expect(repo.listar).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('findOne', () => {
+    it('devuelve la ruta cuando existe', async () => {
+      repo.buscarPorId.mockResolvedValue({ id: 1 });
+
+      await expect(service.findOne(1)).resolves.toEqual({ id: 1 });
+    });
+
+    it('lanza NotFoundException si la ruta no existe', async () => {
+      repo.buscarPorId.mockResolvedValue(null);
+
+      await expect(service.findOne(99)).rejects.toThrow(NotFoundException);
     });
   });
 
   describe('update', () => {
+    it('lanza NotFoundException si la ruta no existe', async () => {
+      repo.buscarPorId.mockResolvedValue(null);
+
+      await expect(service.update(1, { idReporte: 5 })).rejects.toThrow(NotFoundException);
+      expect(repo.actualizar).not.toHaveBeenCalled();
+    });
+
     it('lanza error si el reporte a asignar no existe', async () => {
       repo.buscarPorId.mockResolvedValue({ id: 1 });
       repo.existeReporte.mockResolvedValue(false);
@@ -228,10 +313,41 @@ describe('RutaService', () => {
         expect.objectContaining({ idReporte: 5 }),
       );
     });
+
+    it('actualiza campos sin consultar reporte cuando no se envía', async () => {
+      repo.buscarPorId.mockResolvedValue({ id: 1 });
+      repo.actualizar.mockResolvedValue({ id: 1, cantidadTotalPedidos: 3 });
+
+      await service.update(1, { cantidadTotalPedidos: 3, zonasIds: [2] });
+
+      expect(repo.existeReporte).not.toHaveBeenCalled();
+      expect(repo.actualizar).toHaveBeenCalledWith(1, {
+        cantidadTotalPedidos: 3,
+        zonasIds: [2],
+      });
+    });
   });
 
   describe('asignarRuta', () => {
     const dtoAsignar = { idRepartidor: 5, fecha: '2026-11-04T10:00:00Z' };
+
+    it('lanza NotFoundException si la ruta no existe', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue(null);
+
+      await expect(service.asignarRuta(1, dtoAsignar, 2)).rejects.toThrow(NotFoundException);
+    });
+
+    it('lanza error si la ruta no está Pendiente', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'En_Curso',
+        asignada: null,
+      });
+
+      await expect(service.asignarRuta(1, dtoAsignar, 2)).rejects.toThrow(
+        'Solo se pueden asignar rutas en estado Pendiente.',
+      );
+    });
 
     it('asigna la ruta si está Pendiente y el repartidor está libre', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue({
@@ -243,7 +359,12 @@ describe('RutaService', () => {
       repo.crearAsignacion.mockResolvedValue({ idRuta: 1, idrepartidor: 5 });
 
       await expect(service.asignarRuta(1, dtoAsignar, 2)).resolves.toBeDefined();
-      expect(repo.crearAsignacion).toHaveBeenCalled();
+      expect(repo.crearAsignacion).toHaveBeenCalledWith({
+        idRuta: 1,
+        idCoordinador: 2,
+        idRepartidor: 5,
+        fecha: new Date(dtoAsignar.fecha),
+      });
     });
 
     it('lanza error si la ruta ya fue asignada', async () => {
@@ -274,6 +395,24 @@ describe('RutaService', () => {
   describe('validarRuta', () => {
     const dtoValidar = { fecha: '2026-11-04T10:00:00Z', aprobadoRechazado: true };
 
+    it('lanza NotFoundException si la ruta no existe', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue(null);
+
+      await expect(service.validarRuta(1, dtoValidar, 3)).rejects.toThrow(NotFoundException);
+    });
+
+    it('lanza error si la ruta no está Pendiente', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'En_Curso',
+        validada: null,
+      });
+
+      await expect(service.validarRuta(1, dtoValidar, 3)).rejects.toThrow(
+        'Solo se pueden validar rutas en estado Pendiente.',
+      );
+    });
+
     it('registra la validación sin cambiar el estado de la ruta', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue({
         id: 1,
@@ -283,7 +422,13 @@ describe('RutaService', () => {
       repo.crearValidacion.mockResolvedValue({ idRuta: 1, aprobadoRechazado: true });
 
       await expect(service.validarRuta(1, dtoValidar, 3)).resolves.toBeDefined();
-      expect(repo.crearValidacion).toHaveBeenCalled();
+      expect(repo.crearValidacion).toHaveBeenCalledWith({
+        idRuta: 1,
+        idSupervisor: 3,
+        fecha: new Date(dtoValidar.fecha),
+        observaciones: null,
+        aprobadoRechazado: true,
+      });
       expect(repo.actualizar).not.toHaveBeenCalled();
     });
 
@@ -316,6 +461,25 @@ describe('RutaService', () => {
         idRepartidor: 5,
         idVehiculo: 10,
       });
+    });
+
+    it('lanza NotFoundException si la ruta a iniciar no existe', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue(null);
+
+      await expect(service.iniciarRuta(1, { idVehiculo: 10 }, 5)).rejects.toThrow(NotFoundException);
+    });
+
+    it('no inicia la ruta si no está Pendiente', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'En_Curso',
+        validada: { aprobadoRechazado: true },
+        asignada: { idrepartidor: 5 },
+      });
+
+      await expect(service.iniciarRuta(1, { idVehiculo: 10 }, 5)).rejects.toThrow(
+        'La ruta no está en estado Pendiente.',
+      );
     });
 
     it('no inicia la ruta si no fue aprobada', async () => {
@@ -355,9 +519,43 @@ describe('RutaService', () => {
       await expect(service.terminarRuta(1, 5)).resolves.toBeDefined();
       expect(repo.terminarRuta).toHaveBeenCalledWith(1);
     });
+
+    it('lanza NotFoundException si la ruta a terminar no existe', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue(null);
+
+      await expect(service.terminarRuta(1, 5)).rejects.toThrow(NotFoundException);
+    });
+
+    it('no termina la ruta si no está En_Curso', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'Pendiente',
+        realizada: { idRepartidor: 5 },
+      });
+
+      await expect(service.terminarRuta(1, 5)).rejects.toThrow('La ruta no está En_Curso.');
+    });
+
+    it('no termina la ruta si el repartidor no es el que la realiza', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'En_Curso',
+        realizada: { idRepartidor: 4 },
+      });
+
+      await expect(service.terminarRuta(1, 5)).rejects.toThrow(
+        'No eres el repartidor de esta ruta.',
+      );
+    });
   });
 
   describe('remove', () => {
+    it('lanza NotFoundException si la ruta no existe', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue(null);
+
+      await expect(service.remove(1)).rejects.toThrow(NotFoundException);
+    });
+
     it('no elimina una ruta con pedidos o paradas asociadas', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue({
         id: 1,
@@ -367,6 +565,7 @@ describe('RutaService', () => {
         validada: null,
       });
       await expect(service.remove(1)).rejects.toThrow(BadRequestException);
+      expect(repo.eliminar).not.toHaveBeenCalled();
     });
 
     it('no elimina una ruta que ya fue asignada o validada', async () => {
@@ -378,6 +577,7 @@ describe('RutaService', () => {
         validada: null,
       });
       await expect(service.remove(1)).rejects.toThrow(BadRequestException);
+      expect(repo.eliminar).not.toHaveBeenCalled();
     });
 
     it('elimina la ruta si no tiene dependencias', async () => {
@@ -415,10 +615,20 @@ describe('RutaService', () => {
 
       const resultado = await service.findByCentro(1, 5);
 
+      expect(repo.listarPorCentro).toHaveBeenCalledWith(1);
       expect(resultado).toHaveLength(2);
 
       expect(resultado[0]!.creadoPorOtroCoordinador).toBe(false);
       expect(resultado[1]!.creadoPorOtroCoordinador).toBe(true);
+    });
+  });
+
+  describe('getMisRutas', () => {
+    it('delega en el repositorio', async () => {
+      repo.listarMisRutas.mockResolvedValue([{ id: 1 }]);
+
+      await expect(service.getMisRutas(5)).resolves.toEqual([{ id: 1 }]);
+      expect(repo.listarMisRutas).toHaveBeenCalledWith(5);
     });
   });
 });
