@@ -8,19 +8,21 @@ export class PrismaReporteRepository implements ReporteRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
   async guardar(r: Reporte, idRuta: number): Promise<Reporte> {
-    const row = await this.prisma.reporte.create({
-      data: {
-        fecha: r.fecha,
-        Entregado: r.entregado,
-        EnTiempo: r.enTiempo,
-        descripcion: r.descripcion,
-      },
-    });
-    
-    // Actualiza la ruta para asociarle este reporte
-    await this.prisma.ruta.update({
-      where: { id: idRuta },
-      data: { idReporte: row.id }
+    // Crear y asociar en una sola transacción: si falla la ruta, no queda un reporte huérfano.
+    const row = await this.prisma.$transaction(async (tx) => {
+      const creado = await tx.reporte.create({
+        data: {
+          fecha: r.fecha,
+          Entregado: r.entregado,
+          EnTiempo: r.enTiempo,
+          descripcion: r.descripcion,
+        },
+      });
+      await tx.ruta.update({
+        where: { id: idRuta },
+        data: { idReporte: creado.id },
+      });
+      return creado;
     });
 
     return Reporte.rehidratar({ id: row.id, fecha: row.fecha, entregado: row.Entregado, enTiempo: row.EnTiempo, descripcion: row.descripcion });

@@ -18,8 +18,14 @@ export class ReporteController {
 
   @Post('entrega')
   @Roles(RolEfectivo.REPARTIDOR)
-  async registrarEntrega(@Body() dto: CrearReporteHttpDto) {
-    return this.crearReporte.execute(dto.idRuta, dto.entregado, dto.enTiempo, dto.descripcion);
+  async registrarEntrega(@Body() dto: CrearReporteHttpDto, @Req() req: any) {
+    return this.crearReporte.execute(
+      dto.idRuta,
+      req.user.userId,
+      dto.entregado,
+      dto.enTiempo,
+      dto.descripcion,
+    );
   }
 
   @Get('analiticas/rutas-centro/:idCentro')
