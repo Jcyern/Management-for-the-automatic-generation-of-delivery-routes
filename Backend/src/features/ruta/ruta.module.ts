@@ -1,0 +1,94 @@
+import { Module } from '@nestjs/common';
+import { GrafoModule } from '../../grafo/grafo.module.js';
+import { PrismaModule } from '../../prismaModule/prisma.module.js';
+import { RutaController } from './adapters/inbound/http/RutaController.js';
+import { GrafoCostosZonasAdapter } from './adapters/outbound/grafo/GrafoCostosZonasAdapter.js';
+import { PrismaRutaRepository } from './adapters/outbound/prisma/PrismaRutaRepository.js';
+import {
+  COSTOS_ZONAS_PORT,
+  type CostosZonasPort,
+} from './application/ports/CostosZonasPort.js';
+import {
+  RUTA_REPOSITORY,
+  type RutaRepositoryPort,
+} from './application/ports/RutaRepositoryPort.js';
+import { ActualizarRutaUseCase } from './application/use-cases/ActualizarRutaUseCase.js';
+import { AsignarRutaUseCase } from './application/use-cases/AsignarRutaUseCase.js';
+import { EliminarRutaUseCase } from './application/use-cases/EliminarRutaUseCase.js';
+import { GenerarRutaUseCase } from './application/use-cases/GenerarRutaUseCase.js';
+import { IniciarRutaUseCase } from './application/use-cases/IniciarRutaUseCase.js';
+import { ListarMisRutasUseCase } from './application/use-cases/ListarMisRutasUseCase.js';
+import { ListarRutasPorCentroUseCase } from './application/use-cases/ListarRutasPorCentroUseCase.js';
+import { ListarRutasUseCase } from './application/use-cases/ListarRutasUseCase.js';
+import { ObtenerRutaUseCase } from './application/use-cases/ObtenerRutaUseCase.js';
+import { TerminarRutaUseCase } from './application/use-cases/TerminarRutaUseCase.js';
+import { ValidarRutaUseCase } from './application/use-cases/ValidarRutaUseCase.js';
+
+@Module({
+  imports: [PrismaModule, GrafoModule],
+  controllers: [RutaController],
+  providers: [
+    { provide: RUTA_REPOSITORY, useClass: PrismaRutaRepository },
+    { provide: COSTOS_ZONAS_PORT, useClass: GrafoCostosZonasAdapter },
+    {
+      provide: GenerarRutaUseCase,
+      useFactory: (
+        repo: RutaRepositoryPort,
+        costos: CostosZonasPort,
+      ) => new GenerarRutaUseCase(repo, costos),
+      inject: [RUTA_REPOSITORY, COSTOS_ZONAS_PORT],
+    },
+    {
+      provide: ListarRutasUseCase,
+      useFactory: (repo: RutaRepositoryPort) => new ListarRutasUseCase(repo),
+      inject: [RUTA_REPOSITORY],
+    },
+    {
+      provide: ObtenerRutaUseCase,
+      useFactory: (repo: RutaRepositoryPort) => new ObtenerRutaUseCase(repo),
+      inject: [RUTA_REPOSITORY],
+    },
+    {
+      provide: ActualizarRutaUseCase,
+      useFactory: (repo: RutaRepositoryPort) => new ActualizarRutaUseCase(repo),
+      inject: [RUTA_REPOSITORY],
+    },
+    {
+      provide: EliminarRutaUseCase,
+      useFactory: (repo: RutaRepositoryPort) => new EliminarRutaUseCase(repo),
+      inject: [RUTA_REPOSITORY],
+    },
+    {
+      provide: ListarRutasPorCentroUseCase,
+      useFactory: (repo: RutaRepositoryPort) =>
+        new ListarRutasPorCentroUseCase(repo),
+      inject: [RUTA_REPOSITORY],
+    },
+    {
+      provide: ListarMisRutasUseCase,
+      useFactory: (repo: RutaRepositoryPort) => new ListarMisRutasUseCase(repo),
+      inject: [RUTA_REPOSITORY],
+    },
+    {
+      provide: AsignarRutaUseCase,
+      useFactory: (repo: RutaRepositoryPort) => new AsignarRutaUseCase(repo),
+      inject: [RUTA_REPOSITORY],
+    },
+    {
+      provide: ValidarRutaUseCase,
+      useFactory: (repo: RutaRepositoryPort) => new ValidarRutaUseCase(repo),
+      inject: [RUTA_REPOSITORY],
+    },
+    {
+      provide: IniciarRutaUseCase,
+      useFactory: (repo: RutaRepositoryPort) => new IniciarRutaUseCase(repo),
+      inject: [RUTA_REPOSITORY],
+    },
+    {
+      provide: TerminarRutaUseCase,
+      useFactory: (repo: RutaRepositoryPort) => new TerminarRutaUseCase(repo),
+      inject: [RUTA_REPOSITORY],
+    },
+  ],
+})
+export class RutaHexModule {}

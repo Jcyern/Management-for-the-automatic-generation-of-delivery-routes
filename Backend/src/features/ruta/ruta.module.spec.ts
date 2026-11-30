@@ -1,0 +1,37 @@
+import { Test } from '@nestjs/testing';
+import { describe, expect, it } from 'vitest';
+import { GrafoService } from '../../grafo/grafo.service.js';
+import { PrismaService } from '../../prismaModule/prisma.service.js';
+import { GrafoCostosZonasAdapter } from './adapters/outbound/grafo/GrafoCostosZonasAdapter.js';
+import { PrismaRutaRepository } from './adapters/outbound/prisma/PrismaRutaRepository.js';
+import { COSTOS_ZONAS_PORT } from './application/ports/CostosZonasPort.js';
+import { RUTA_REPOSITORY } from './application/ports/RutaRepositoryPort.js';
+import { GenerarRutaUseCase } from './application/use-cases/GenerarRutaUseCase.js';
+import { TerminarRutaUseCase } from './application/use-cases/TerminarRutaUseCase.js';
+import { RutaHexModule } from './ruta.module.js';
+
+describe('RutaHexModule', () => {
+  it('resuelve puertos y casos de uso', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [RutaHexModule],
+    })
+      .overrideProvider(PrismaService)
+      .useValue({})
+      .overrideProvider(GrafoService)
+      .useValue({ matrizCostos: async () => [] })
+      .compile();
+
+    expect(moduleRef.get(RUTA_REPOSITORY)).toBeInstanceOf(
+      PrismaRutaRepository,
+    );
+    expect(moduleRef.get(COSTOS_ZONAS_PORT)).toBeInstanceOf(
+      GrafoCostosZonasAdapter,
+    );
+    expect(moduleRef.get(GenerarRutaUseCase)).toBeInstanceOf(
+      GenerarRutaUseCase,
+    );
+    expect(moduleRef.get(TerminarRutaUseCase)).toBeInstanceOf(
+      TerminarRutaUseCase,
+    );
+  });
+});
