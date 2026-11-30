@@ -1,38 +1,37 @@
-import { ConflictException, UnauthorizedException} from '@nestjs/common';
+import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { compare, hash } from 'bcryptjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PrismaService } from '../prismaModule/prisma.service.js';
-import { RolCoordinador, RolUser } from '../generated/prisma/client.js';
+import type { UsuarioAutenticado } from './domain/auth.types.js';
+import {
+  AUTH_REPOSITORY,
+  type AuthRepositoryPort,
+} from './application/ports/AuthRepositoryPort.js';
 import { AuthService } from './Auth.service.js';
 import { RolEfectivo } from './roles.js';
 
-const prisma = vi.hoisted(() => ({
-  usuario: {
-    findUnique: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-  },
-  repartidor: { create: vi.fn() },
-  coordinadorLogistico: { create: vi.fn() },
-  logistico: { create: vi.fn() },
-  supervisorLogistico: { create: vi.fn() },
-  administrador: { create: vi.fn() },
-  $transaction: vi.fn(),
-}));
+const authRepo = {
+  buscarPorCorreo: vi.fn(),
+  existePorCorreo: vi.fn(),
+  actualizarPassword: vi.fn(),
+  registrar: vi.fn(),
+};
 
 const jwt = {
   signAsync: vi.fn().mockResolvedValue('token-de-prueba'),
 };
 
-const usuarioBase = {
+const usuarioBase: UsuarioAutenticado = {
   id: 1,
   correo: 'ana@rutas.local',
   nombre: 'Ana',
-  rol: RolUser.COORDINADOR,
+  password: 'hash',
+  rol: 'COORDINADOR',
   coordinador: {
-    especialidad: RolCoordinador.LOGISTICO,
+    idUser: 1,
+    nombre: 'Ana',
+    especialidad: 'LOGISTICO',
     logistico: { id: 1, nombre: 'Ana' },
     supervisor: null,
     administrador: null,
@@ -46,14 +45,11 @@ describe('AuthService', () => {
   beforeEach(async () => {
     vi.resetAllMocks();
     jwt.signAsync.mockResolvedValue('token-de-prueba');
-    prisma.$transaction.mockImplementation(
-      async (cb: (tx: unknown) => unknown) => cb(prisma),
-    );
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
-        { provide: PrismaService, useValue: prisma },
+        { provide: AUTH_REPOSITORY, useValue: authRepo as AuthRepositoryPort },
         { provide: JwtService, useValue: jwt },
       ],
     }).compile();
@@ -62,10 +58,9 @@ describe('AuthService', () => {
   });
 
   it('hace login con contraseña hasheada y devuelve token', async () => {
-    const passwordHash = await hash('Secreta123', 4);
-    prisma.usuario.findUnique.mockResolvedValue({
+    authRepo.buscarPorCorreo.mockResolvedValue({
       ...usuarioBase,
-      password: passwordHash,
+      password: await hash('Secreta123', 4),
     });
 
     const resultado = await service.login({
@@ -73,6 +68,7 @@ describe('AuthService', () => {
       password: 'Secreta123',
     });
 
+    expect(authRepo.buscarPorCorreo).toHaveBeenCalledWith('ana@rutas.local');
     expect(resultado.access_token).toBe('token-de-prueba');
     expect(resultado.user).not.toHaveProperty('password');
     expect(resultado.user.rolEfectivo).toBe(RolEfectivo.LOGISTICO);
@@ -84,10 +80,9 @@ describe('AuthService', () => {
   });
 
   it('rechaza credenciales incorrectas', async () => {
-    const passwordHash = await hash('Secreta123', 4);
-    prisma.usuario.findUnique.mockResolvedValue({
+    authRepo.buscarPorCorreo.mockResolvedValue({
       ...usuarioBase,
-      password: passwordHash,
+      password: await hash('Secreta123', 4),
     });
 
     await expect(
@@ -99,7 +94,7 @@ describe('AuthService', () => {
   });
 
   it('rechaza un correo inexistente', async () => {
-    prisma.usuario.findUnique.mockResolvedValue(null);
+    authRepo.buscarPorCorreo.mockResolvedValue(null);
 
     await expect(
       service.login({
@@ -110,7 +105,7 @@ describe('AuthService', () => {
   });
 
   it('migra una contraseña en texto plano a hash en el login', async () => {
-    prisma.usuario.findUnique.mockResolvedValue({
+    authRepo.buscarPorCorreo.mockResolvedValue({
       ...usuarioBase,
       password: 'Secreta123',
     });
@@ -120,21 +115,21 @@ describe('AuthService', () => {
       password: 'Secreta123',
     });
 
-    expect(prisma.usuario.update).toHaveBeenCalledOnce();
+    expect(authRepo.actualizarPassword).toHaveBeenCalledOnce();
 
-    const data = prisma.usuario.update.mock.calls[0]![0].data;
-    expect(data.password).not.toBe('Secreta123');
-    expect(await compare('Secreta123', data.password)).toBe(true);
+    const [id, passwordHash] = authRepo.actualizarPassword.mock.calls[0]!;
+    expect(id).toBe(1);
+    expect(passwordHash).not.toBe('Secreta123');
+    expect(await compare('Secreta123', passwordHash)).toBe(true);
   });
 
   it('registra un repartidor con hash y sin contraseña en la respuesta', async () => {
-    prisma.usuario.findUnique.mockResolvedValue(null);
-    prisma.usuario.create.mockResolvedValue({
+    authRepo.existePorCorreo.mockResolvedValue(false);
+    authRepo.registrar.mockResolvedValue({
       id: 7,
       correo: 'rep@rutas.local',
       nombre: 'Rep',
-      rol: RolUser.REPARTIDOR,
-      password: 'hash',
+      rol: 'REPARTIDOR',
     });
 
     const resultado = await service.register({
@@ -148,25 +143,29 @@ describe('AuthService', () => {
     });
 
     expect(resultado).not.toHaveProperty('password');
-    expect(prisma.repartidor.create).toHaveBeenCalledOnce();
+    expect(resultado.rolEfectivo).toBe(RolEfectivo.REPARTIDOR);
+    expect(authRepo.registrar).toHaveBeenCalledOnce();
 
-    const data = prisma.repartidor.create.mock.calls[0]![0].data;
-    expect(data.edad).toBe(30);
-    expect(data.idFlota).toBe(2);
-
-    const passwordHash =
-      prisma.usuario.create.mock.calls[0]![0].data.password;
-    expect(await compare('Secreta123', passwordHash)).toBe(true);
+    const data = authRepo.registrar.mock.calls[0]![0];
+    expect(data).toMatchObject({
+      email: 'rep@rutas.local',
+      nombre: 'Rep',
+      esCoordinador: false,
+      edad: 30,
+      idFlota: 2,
+      centrosIds: [1],
+      especialidad: null,
+    });
+    expect(await compare('Secreta123', data.passwordHash)).toBe(true);
   });
 
   it('registra un administrador con su perfil', async () => {
-    prisma.usuario.findUnique.mockResolvedValue(null);
-    prisma.usuario.create.mockResolvedValue({
+    authRepo.existePorCorreo.mockResolvedValue(false);
+    authRepo.registrar.mockResolvedValue({
       id: 9,
       correo: 'admin@rutas.local',
       nombre: 'Admin',
-      rol: RolUser.COORDINADOR,
-      password: 'hash',
+      rol: 'COORDINADOR',
     });
 
     await service.register({
@@ -178,14 +177,18 @@ describe('AuthService', () => {
       centrosValidarIds: [1],
     });
 
-    expect(prisma.coordinadorLogistico.create).toHaveBeenCalledOnce();
-    expect(prisma.administrador.create).toHaveBeenCalledWith({
-      data: { id: 9, nombre: 'Admin' },
-    });
+    expect(authRepo.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        esCoordinador: true,
+        especialidad: 'ADMINISTRADOR',
+        centrosCrearIds: [1],
+        centrosValidarIds: [1],
+      }),
+    );
   });
 
   it('rechaza un correo duplicado', async () => {
-    prisma.usuario.findUnique.mockResolvedValue(usuarioBase);
+    authRepo.existePorCorreo.mockResolvedValue(true);
 
     await expect(
       service.register({
