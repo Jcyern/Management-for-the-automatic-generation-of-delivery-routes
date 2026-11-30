@@ -16,8 +16,6 @@ export class PrismaReprogramacionRepository implements ReprogramacionRepositoryP
           idRepartidor: r.idRepartidor,
           idPedido: r.idPedido,
           fechaSolicitada: r.fechaSolicitada,
-          // Para que no de error debemos cambiar en la base de datos 
-          //el modelo de Reprogramar para que acepte null en estos atributos
           fechaResultado: r.fechaResultado,
           resultado: r.resultado,
         },
@@ -34,7 +32,7 @@ export class PrismaReprogramacionRepository implements ReprogramacionRepositoryP
     return Reprogramacion.rehidratar({
       id: row.id, idCoordinador: row.idCoordinador, idRepartidor: row.idRepartidor,
       idPedido: row.idPedido, fechaSolicitada: row.fechaSolicitada,
-      fechaResultado: r.fechaResultado, resultado: r.resultado,
+      fechaResultado: row.fechaResultado, resultado: row.resultado,
     });
   }
 
@@ -44,8 +42,8 @@ export class PrismaReprogramacionRepository implements ReprogramacionRepositoryP
     return Reprogramacion.rehidratar({
       id: row.id, idCoordinador: row.idCoordinador, idRepartidor: row.idRepartidor,
       idPedido: row.idPedido, fechaSolicitada: row.fechaSolicitada,
-      fechaResultado: row.resultado !== false ? row.fechaResultado : null,
-      resultado: row.resultado !== false ? row.resultado : null,
+      fechaResultado: row.fechaResultado,
+      resultado: row.resultado,
     });
   }
 

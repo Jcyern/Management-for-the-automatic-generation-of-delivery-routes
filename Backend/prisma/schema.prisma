@@ -274,9 +274,9 @@ model Reprogramar {
 
 
   fechaSolicitada DateTime
-  fechaResultado  DateTime
+  fechaResultado  DateTime?
 
-  resultado Boolean //True reprogramado , False no reprogramado
+  resultado Boolean? //True reprogramado , False no reprogramado
 }
 
 
