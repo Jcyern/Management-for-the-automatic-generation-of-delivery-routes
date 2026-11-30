@@ -91,6 +91,7 @@ describe('RutaController', () => {
     const dto = {
       pedidosIds: [1, 2],
       idLogistico: 1,
+      idVehiculo: 10,
       fechaRealizacion: '2026-11-04T10:00:00Z',
     };
 

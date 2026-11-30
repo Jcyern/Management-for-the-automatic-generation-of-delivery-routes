@@ -6,6 +6,7 @@ import type {
 export interface GenerarRutaInput {
   pedidosIds: number[];
   idLogistico: number;
+  idVehiculo: number;
   fechaRealizacion: string;
   idCentro?: number;
   criterio?: CriterioPlanificacion;

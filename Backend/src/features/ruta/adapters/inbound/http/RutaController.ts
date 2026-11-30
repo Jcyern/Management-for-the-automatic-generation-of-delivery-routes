@@ -56,6 +56,7 @@ export class RutaController {
     return this.generar.execute({
       pedidosIds: dto.pedidosIds,
       idLogistico: dto.idLogistico,
+      idVehiculo: dto.idVehiculo,
       fechaRealizacion: dto.fechaRealizacion,
       ...(dto.idCentro !== undefined ? { idCentro: dto.idCentro } : {}),
       ...(dto.criterio !== undefined ? { criterio: dto.criterio } : {}),

@@ -4,6 +4,7 @@ import { PrismaModule } from '../../prismaModule/prisma.module.js';
 import { RutaController } from './adapters/inbound/http/RutaController.js';
 import { GrafoCostosZonasAdapter } from './adapters/outbound/grafo/GrafoCostosZonasAdapter.js';
 import { PrismaRutaRepository } from './adapters/outbound/prisma/PrismaRutaRepository.js';
+import { PrismaVehiculoRutaAdapter } from './adapters/outbound/prisma/PrismaVehiculoRutaAdapter.js';
 import {
   COSTOS_ZONAS_PORT,
   type CostosZonasPort,
@@ -12,6 +13,10 @@ import {
   RUTA_REPOSITORY,
   type RutaRepositoryPort,
 } from './application/ports/RutaRepositoryPort.js';
+import {
+  VEHICULO_RUTA_PORT,
+  type VehiculoRutaPort,
+} from './application/ports/VehiculoRutaPort.js';
 import { ActualizarRutaUseCase } from './application/use-cases/ActualizarRutaUseCase.js';
 import { AsignarRutaUseCase } from './application/use-cases/AsignarRutaUseCase.js';
 import { EliminarRutaUseCase } from './application/use-cases/EliminarRutaUseCase.js';
@@ -31,12 +36,17 @@ import { ValidarRutaUseCase } from './application/use-cases/ValidarRutaUseCase.j
     { provide: RUTA_REPOSITORY, useClass: PrismaRutaRepository },
     { provide: COSTOS_ZONAS_PORT, useClass: GrafoCostosZonasAdapter },
     {
+      provide: VEHICULO_RUTA_PORT,
+      useClass: PrismaVehiculoRutaAdapter,
+    },
+    {
       provide: GenerarRutaUseCase,
       useFactory: (
         repo: RutaRepositoryPort,
         costos: CostosZonasPort,
-      ) => new GenerarRutaUseCase(repo, costos),
-      inject: [RUTA_REPOSITORY, COSTOS_ZONAS_PORT],
+        vehiculos: VehiculoRutaPort,
+      ) => new GenerarRutaUseCase(repo, costos, vehiculos),
+      inject: [RUTA_REPOSITORY, COSTOS_ZONAS_PORT, VEHICULO_RUTA_PORT],
     },
     {
       provide: ListarRutasUseCase,
@@ -81,8 +91,11 @@ import { ValidarRutaUseCase } from './application/use-cases/ValidarRutaUseCase.j
     },
     {
       provide: IniciarRutaUseCase,
-      useFactory: (repo: RutaRepositoryPort) => new IniciarRutaUseCase(repo),
-      inject: [RUTA_REPOSITORY],
+      useFactory: (
+        repo: RutaRepositoryPort,
+        vehiculos: VehiculoRutaPort,
+      ) => new IniciarRutaUseCase(repo, vehiculos),
+      inject: [RUTA_REPOSITORY, VEHICULO_RUTA_PORT],
     },
     {
       provide: TerminarRutaUseCase,

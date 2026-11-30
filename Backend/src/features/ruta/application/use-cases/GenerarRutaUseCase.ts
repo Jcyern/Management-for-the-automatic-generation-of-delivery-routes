@@ -8,20 +8,23 @@ import type { GenerarRutaInput } from '../dto/RutaDtos.js';
 import { aRutaCreadaOutput } from '../mappers/RutaResponseMapper.js';
 import type { CostosZonasPort } from '../ports/CostosZonasPort.js';
 import type { RutaRepositoryPort } from '../ports/RutaRepositoryPort.js';
+import type { VehiculoRutaPort } from '../ports/VehiculoRutaPort.js';
 
 export class GenerarRutaUseCase {
   constructor(
     private readonly repo: RutaRepositoryPort,
     private readonly costos: CostosZonasPort,
+    private readonly vehiculos: VehiculoRutaPort,
   ) {}
 
   async execute(input: GenerarRutaInput): Promise<RutaCreadaReadModel> {
     const criterio = input.criterio ?? 'distancia';
     const pedidosIds = [...new Set(input.pedidosIds)];
 
-    const [logisticoExiste, pedidos] = await Promise.all([
+    const [logisticoExiste, pedidos, vehiculo] = await Promise.all([
       this.repo.existeLogistico(input.idLogistico),
       this.repo.buscarPedidosParaGeneracion(pedidosIds),
+      this.vehiculos.obtenerVehiculo(input.idVehiculo),
     ]);
 
     if (!logisticoExiste) {
@@ -32,6 +35,15 @@ export class GenerarRutaUseCase {
       const encontrados = new Set(pedidos.map((p) => p.id));
       const faltantes = pedidosIds.filter((id) => !encontrados.has(id));
       throw new BadRequestException(`Pedidos no encontrados: ${faltantes.join(', ')}.`);
+    }
+
+    if (!vehiculo) {
+      throw new BadRequestException(`El vehículo ${input.idVehiculo} no existe.`);
+    }
+    if (pedidosIds.length > vehiculo.capacidad) {
+      throw new BadRequestException(
+        `La ruta supera la capacidad del vehículo: ${pedidosIds.length} pedidos > ${vehiculo.capacidad}.`,
+      );
     }
 
     const centros = [...new Set(pedidos.map((p) => p.idCentro))];

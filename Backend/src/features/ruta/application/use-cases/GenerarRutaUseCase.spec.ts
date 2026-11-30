@@ -15,7 +15,15 @@ const costos = vi.hoisted(() => ({
   obtenerMatriz: vi.fn(),
 }));
 
-const generar = new GenerarRutaUseCase(repo as any, costos as any);
+const vehiculos = vi.hoisted(() => ({
+  obtenerVehiculo: vi.fn(),
+}));
+
+const generar = new GenerarRutaUseCase(
+  repo as any,
+  costos as any,
+  vehiculos as any,
+);
 
 const pedido = (
   id: number,
@@ -34,6 +42,7 @@ const pedido = (
 const dtoBase = {
   fechaRealizacion: '2026-11-04T10:00:00Z',
   idLogistico: 1,
+  idVehiculo: 10,
   idReporte: 1,
   pedidosIds: [1, 2],
 };
@@ -51,6 +60,11 @@ describe('GenerarRutaUseCase', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     costos.obtenerMatriz.mockResolvedValue([]);
+    vehiculos.obtenerVehiculo.mockResolvedValue({
+      id: 10,
+      capacidad: 30,
+      idFlota: 1,
+    });
   });
 
   it('crea una ruta automáticamente si todo es válido', async () => {
@@ -96,6 +110,7 @@ describe('GenerarRutaUseCase', () => {
       generar.execute({
         fechaRealizacion: dtoBase.fechaRealizacion,
         idLogistico: dtoBase.idLogistico,
+        idVehiculo: dtoBase.idVehiculo,
         pedidosIds: dtoBase.pedidosIds,
       }),
     ).resolves.toBeDefined();
@@ -123,6 +138,59 @@ describe('GenerarRutaUseCase', () => {
 
     await expect(generar.execute(dtoBase)).rejects.toThrow(
       'Pedidos no encontrados: 2.',
+    );
+  });
+
+  it('lanza error si el vehículo no existe', async () => {
+    prepararGeneracion([pedido(1), pedido(2)]);
+    vehiculos.obtenerVehiculo.mockResolvedValue(null);
+
+    await expect(generar.execute(dtoBase)).rejects.toThrow(
+      'El vehículo 10 no existe.',
+    );
+    expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
+  });
+
+  it('lanza error si los pedidos superan la capacidad del vehículo', async () => {
+    prepararGeneracion([pedido(1), pedido(2)]);
+    vehiculos.obtenerVehiculo.mockResolvedValue({
+      id: 10,
+      capacidad: 1,
+      idFlota: 1,
+    });
+
+    await expect(generar.execute(dtoBase)).rejects.toThrow(
+      'La ruta supera la capacidad del vehículo: 2 pedidos > 1.',
+    );
+    expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
+  });
+
+  it('permite una ruta con exactamente la capacidad del vehículo', async () => {
+    prepararGeneracion([pedido(1), pedido(2)]);
+    vehiculos.obtenerVehiculo.mockResolvedValue({
+      id: 10,
+      capacidad: 2,
+      idFlota: 1,
+    });
+    repo.crearRutaConParadas.mockResolvedValue({ id: 7 });
+
+    await expect(generar.execute(dtoBase)).resolves.toBeDefined();
+  });
+
+  it('aplica la capacidad sobre los pedidos únicos', async () => {
+    prepararGeneracion([pedido(1), pedido(2)]);
+    vehiculos.obtenerVehiculo.mockResolvedValue({
+      id: 10,
+      capacidad: 2,
+      idFlota: 1,
+    });
+    repo.crearRutaConParadas.mockResolvedValue({ id: 7 });
+
+    await expect(
+      generar.execute({ ...dtoBase, pedidosIds: [1, 2, 2] }),
+    ).resolves.toBeDefined();
+    expect(repo.crearRutaConParadas).toHaveBeenCalledWith(
+      expect.objectContaining({ pedidosIds: [1, 2] }),
     );
   });
 

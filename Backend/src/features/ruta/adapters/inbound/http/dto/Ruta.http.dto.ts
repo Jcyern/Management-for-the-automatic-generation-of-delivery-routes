@@ -29,6 +29,11 @@ export class CreateRutaHttpDto {
   @IsPositive()
   idLogistico: number;
 
+  @IsInt()
+  @IsPositive()
+  @IsNotEmpty()
+  idVehiculo: number;
+
   @IsDateString()
   @IsNotEmpty()
   fechaRealizacion: string;
