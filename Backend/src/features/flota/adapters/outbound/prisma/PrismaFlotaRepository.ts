@@ -3,6 +3,18 @@ import { Flota } from '../../../domain/Flota.js';
 import type { FlotaRepositoryPort, FlotaConRelaciones } from '../../../application/ports/FlotaRepositoryPort.js';
 import { PrismaService } from '../../../../../prismaModule/prisma.service.js';
 
+interface FlotaConRelacionesRow {
+  id: number;
+  nombre: string;
+  vehiculos: Array<{ id: number; capacidad: number; flotaID: number }>;
+  repartidores: Array<{
+    idUser: number;
+    nombre: string;
+    edad: number;
+    idFlota: number;
+  }>;
+}
+
 @Injectable()
 export class PrismaFlotaRepository implements FlotaRepositoryPort {
   private readonly prisma: PrismaService;
@@ -39,12 +51,7 @@ export class PrismaFlotaRepository implements FlotaRepositoryPort {
       include: { vehiculos: true, repartidores: true },
       orderBy: { id: 'asc' },
     });
-    return rows.map(r => ({
-      id: r.id,
-      nombre: r.nombre,
-      vehiculos: r.vehiculos,
-      repartidores: r.repartidores,
-    }));
+    return rows.map((row) => this.aFlotaConRelaciones(row));
   }
 
   async obtenerConRelaciones(id: number): Promise<FlotaConRelaciones | null> {
@@ -52,12 +59,24 @@ export class PrismaFlotaRepository implements FlotaRepositoryPort {
       where: { id },
       include: { vehiculos: true, repartidores: true },
     });
-    if (!row) return null;
+    return row ? this.aFlotaConRelaciones(row) : null;
+  }
+
+  private aFlotaConRelaciones(row: FlotaConRelacionesRow): FlotaConRelaciones {
     return {
       id: row.id,
       nombre: row.nombre,
-      vehiculos: row.vehiculos,
-      repartidores: row.repartidores,
+      vehiculos: row.vehiculos.map((v) => ({
+        id: v.id,
+        capacidad: v.capacidad,
+        flotaID: v.flotaID,
+      })),
+      repartidores: row.repartidores.map((r) => ({
+        idUser: r.idUser,
+        nombre: r.nombre,
+        edad: r.edad,
+        idFlota: r.idFlota,
+      })),
     };
   }
 

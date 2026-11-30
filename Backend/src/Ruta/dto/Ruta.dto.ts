@@ -1,5 +1,5 @@
-import { ArrayNotEmpty, IsArray, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, ValidateIf } from 'class-validator';
-import { EstadoRuta } from '../../generated/prisma/client.js';
+import { ArrayNotEmpty, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, ValidateIf } from 'class-validator';
+import { ESTADOS_RUTA, type EstadoRuta } from '../domain/ruta.types.js';
 
 const ifDefined = (_object: unknown, value: unknown) => value !== undefined;
 
@@ -56,7 +56,7 @@ export class UpdateRutaDto {
   fechaRealizacion?: string;
 
   @ValidateIf(ifDefined)
-  @IsEnum(EstadoRuta)
+  @IsIn(ESTADOS_RUTA)
   estado?: EstadoRuta;
 
   @ValidateIf(ifDefined)

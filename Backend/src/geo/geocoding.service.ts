@@ -1,12 +1,15 @@
 import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PrismaService } from '../prismaModule/prisma.service.js';
+import {
+  GEOCODING_CACHE,
+  type GeocodingCachePort,
+} from './application/ports/GeocodingCachePort.js';
 import { GEOCODING_PROVIDER, type Coordenadas, type GeocodingProvider } from './geo.types.js';
 import { normalizarDireccion, sonCoordenadasValidas } from './geo.utils.js';
 
 /**
  * Resuelve direcciones a coordenadas usando un proveedor externo y una caché
- * persistente en base de datos.
+ * persistente.
  *
  * - Si la dirección ya fue geocodificada, no se llama al proveedor.
  * - Si el proveedor falla o no encuentra la dirección, devuelve `null` y deja
@@ -19,7 +22,7 @@ export class GeocodingService {
 
   constructor(
     @Inject(GEOCODING_PROVIDER) private readonly provider: GeocodingProvider,
-    private readonly prisma: PrismaService,
+    @Inject(GEOCODING_CACHE) private readonly cache: GeocodingCachePort,
     private readonly config: ConfigService,
   ) {
     this.estricto = config.get<string>('GEO_ESTRICTO') === 'true';
@@ -36,11 +39,9 @@ export class GeocodingService {
       throw new BadRequestException('La dirección no puede estar vacía.');
     }
 
-    const cacheada = await this.prisma.geocodingCache.findUnique({
-      where: { direccionNormalizada: normalizada },
-    });
+    const cacheada = await this.cache.buscar(normalizada);
     if (cacheada) {
-      return { latitud: cacheada.latitud, longitud: cacheada.longitud };
+      return cacheada;
     }
 
     let coordenadas: Coordenadas | null;
@@ -67,16 +68,11 @@ export class GeocodingService {
     coordenadas: Coordenadas,
   ): Promise<void> {
     try {
-      const datos = {
+      await this.cache.guardar({
+        direccionNormalizada,
         latitud: coordenadas.latitud,
         longitud: coordenadas.longitud,
         proveedor: this.provider.nombre,
-      };
-
-      await this.prisma.geocodingCache.upsert({
-        where: { direccionNormalizada },
-        create: { direccionNormalizada, ...datos },
-        update: datos,
       });
     } catch (error) {
       // Fallar al cachear no debe impedir crear el pedido.

@@ -1,6 +1,6 @@
 import {
   IsDateString,
-  IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -8,14 +8,12 @@ import {
   IsString,
 } from 'class-validator';
 import {
-  EstadoPedido,
-  Prioridad,
-  TipoPedido,
-} from '../../../../../../generated/prisma/client.js';
-import type {
-  EstadoPedidoDominio,
-  PrioridadPedido,
-  TipoEntregaPedido,
+  ESTADOS_PEDIDO,
+  PRIORIDADES_PEDIDO,
+  TIPOS_ENTREGA_PEDIDO,
+  type EstadoPedidoDominio,
+  type PrioridadPedido,
+  type TipoEntregaPedido,
 } from '../../../../domain/Pedido.js';
 
 /**
@@ -24,12 +22,12 @@ import type {
  */
 export class CreatePedidoHttpDto {
   @IsOptional()
-  @IsEnum(Prioridad)
-  prioridad?: Prioridad;
+  @IsIn(PRIORIDADES_PEDIDO)
+  prioridad?: PrioridadPedido;
 
   @IsOptional()
-  @IsEnum(TipoPedido)
-  tipoEntrega?: TipoPedido;
+  @IsIn(TIPOS_ENTREGA_PEDIDO)
+  tipoEntrega?: TipoEntregaPedido;
 
   @IsString()
   @IsNotEmpty()
@@ -70,19 +68,19 @@ export class CreatePedidoHttpDto {
   fechaEntrega?: string;
 
   @IsOptional()
-  @IsEnum(EstadoPedido)
-  estado?: EstadoPedido;
+  @IsIn(ESTADOS_PEDIDO)
+  estado?: EstadoPedidoDominio;
 }
 
 /** DTO HTTP para actualizar un pedido. Todos los campos son opcionales. */
 export class UpdatePedidoHttpDto {
   @IsOptional()
-  @IsEnum(Prioridad)
-  prioridad?: Prioridad;
+  @IsIn(PRIORIDADES_PEDIDO)
+  prioridad?: PrioridadPedido;
 
   @IsOptional()
-  @IsEnum(TipoPedido)
-  tipoEntrega?: TipoPedido;
+  @IsIn(TIPOS_ENTREGA_PEDIDO)
+  tipoEntrega?: TipoEntregaPedido;
 
   @IsOptional()
   @IsString()
@@ -128,19 +126,18 @@ export class UpdatePedidoHttpDto {
   fechaEntrega?: string;
 
   @IsOptional()
-  @IsEnum(EstadoPedido)
-  estado?: EstadoPedido;
+  @IsIn(ESTADOS_PEDIDO)
+  estado?: EstadoPedidoDominio;
 }
 
 /** Filtro opcional por estado en `GET /order`. `null` devuelve todos. */
 export class FilterPedidoHttpDto {
   @IsOptional()
-  @IsEnum(EstadoPedido)
-  estado?: EstadoPedido | null;
+  @IsIn(ESTADOS_PEDIDO)
+  estado?: EstadoPedidoDominio | null;
 }
 
-// Los enums del cliente Prisma y los del dominio tienen los mismos valores;
-// estos aliases documentan la conversión que hace el controller.
+// Alias HTTP de los tipos del dominio; el contrato público no depende de Prisma.
 export type PrioridadHttp = PrioridadPedido;
 export type TipoEntregaHttp = TipoEntregaPedido;
 export type EstadoPedidoHttp = EstadoPedidoDominio;

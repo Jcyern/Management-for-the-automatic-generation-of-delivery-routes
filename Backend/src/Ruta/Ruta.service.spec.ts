@@ -1,29 +1,30 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PrismaService } from '../prismaModule/prisma.service.js';
 import { GrafoService } from '../grafo/grafo.service.js';
 import { RutaService } from './Ruta.service.js';
-import { EstadoRuta } from '../generated/prisma/client.js';
+import { RUTA_REPOSITORY } from './application/ports/RutaRepositoryPort.js';
 
-const prisma = vi.hoisted(() => ({
-  ruta: { 
-    create: vi.fn(), 
-    findMany: vi.fn(), 
-    findUnique: vi.fn(), 
-    findFirst: vi.fn(),
-    update: vi.fn(), 
-    delete: vi.fn() 
-  },
-  logistico: { findUnique: vi.fn() },
-  reporte: { findUnique: vi.fn() },
-  pedido: { findMany: vi.fn() },
-  asignar: { findFirst: vi.fn(), create: vi.fn() },
-  validar: { create: vi.fn() },
-  realizar: { create: vi.fn() },
-  centroDeDistribucion: { findFirst: vi.fn(), findUnique: vi.fn() },
-  parada: { create: vi.fn() },
-  $transaction: vi.fn(),
+const repo = vi.hoisted(() => ({
+  existeLogistico: vi.fn(),
+  buscarPedidosParaGeneracion: vi.fn(),
+  buscarCentroCoords: vi.fn(),
+  existeReporte: vi.fn(),
+  rutaPorReporte: vi.fn(),
+  crearRutaConParadas: vi.fn(),
+  listar: vi.fn(),
+  buscarPorId: vi.fn(),
+  obtenerEstadoInfo: vi.fn(),
+  actualizar: vi.fn(),
+  eliminar: vi.fn(),
+  repartidorTieneRutaEnCurso: vi.fn(),
+  crearAsignacion: vi.fn(),
+  crearValidacion: vi.fn(),
+  iniciarRuta: vi.fn(),
+  terminarRuta: vi.fn(),
+  usuarioAutorizadoEnCentro: vi.fn(),
+  listarPorCentro: vi.fn(),
+  listarMisRutas: vi.fn(),
 }));
 
 const grafo = vi.hoisted(() => ({
@@ -35,13 +36,11 @@ describe('RutaService', () => {
 
   beforeEach(async () => {
     vi.resetAllMocks();
-    
-    prisma.$transaction.mockImplementation(async (cb: any) => cb(prisma));
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RutaService,
-        { provide: PrismaService, useValue: prisma },
+        { provide: RUTA_REPOSITORY, useValue: repo },
         { provide: GrafoService, useValue: grafo },
       ],
     }).compile();
@@ -69,50 +68,49 @@ describe('RutaService', () => {
     });
 
     it('crea una ruta automáticamente si todo es válido', async () => {
-      prisma.logistico.findUnique.mockResolvedValue({ id: 1 });
-      prisma.pedido.findMany.mockResolvedValue([pedido(1), pedido(2, { latitud: 23.12, longitud: -82.32 })]);
-      prisma.centroDeDistribucion.findUnique.mockResolvedValue(centro);
-      prisma.reporte.findUnique.mockResolvedValue({ id: 1 });
-      prisma.ruta.findFirst.mockResolvedValue(null);
+      repo.existeLogistico.mockResolvedValue(true);
+      repo.buscarPedidosParaGeneracion.mockResolvedValue([
+        pedido(1),
+        pedido(2, { latitud: 23.12, longitud: -82.32 }),
+      ]);
+      repo.buscarCentroCoords.mockResolvedValue(centro);
+      repo.existeReporte.mockResolvedValue(true);
+      repo.rutaPorReporte.mockResolvedValue(null);
       grafo.matrizCostos.mockResolvedValue([]);
-      prisma.ruta.create.mockResolvedValue({ id: 7 });
-      prisma.parada.create.mockResolvedValue({});
-      prisma.ruta.findUnique.mockResolvedValue({ id: 7, paradas: [], pedidos: [], zonasCubiertas: [] });
+      repo.crearRutaConParadas.mockResolvedValue({
+        id: 7,
+        paradas: [],
+        pedidos: [],
+        zonasCubiertas: [],
+      });
 
-      await expect(service.create(dtoBase)).resolves.toEqual({ id: 7, paradas: [], pedidos: [], zonasCubiertas: [] });
+      await expect(service.create(dtoBase)).resolves.toEqual({
+        id: 7,
+        paradas: [],
+        pedidos: [],
+        zonasCubiertas: [],
+      });
 
       expect(grafo.matrizCostos).toHaveBeenCalledWith([1], 'distancia');
-      expect(prisma.ruta.create).toHaveBeenCalledWith(
+      expect(repo.crearRutaConParadas).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({
-            idLogistico: 1,
-            idReporte: 1,
-            cantidadTotalPedidos: 2,
-            zonasCubiertas: { connect: [{ id: 1 }] },
-            pedidos: { connect: [{ id: 1 }, { id: 2 }] },
-          }),
+          idLogistico: 1,
+          idReporte: 1,
+          cantidadTotalPedidos: 2,
+          zonasIds: [1],
+          pedidosIds: [1, 2],
+          paradas: expect.any(Array),
         }),
       );
-      expect(prisma.parada.create).toHaveBeenCalledTimes(2);
-      expect(prisma.parada.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            orden: 1,
-            rutas: { connect: { id: 7 } },
-            pedidoAsociados: { connect: { id: expect.any(Number) } },
-          }),
-        }),
-      );
+      expect(repo.crearRutaConParadas.mock.calls[0]![0].paradas).toHaveLength(2);
     });
 
-    it('crea una ruta sin reporte y no consulta Reporte', async () => {
-      prisma.logistico.findUnique.mockResolvedValue({ id: 1 });
-      prisma.pedido.findMany.mockResolvedValue([pedido(1), pedido(2)]);
-      prisma.centroDeDistribucion.findUnique.mockResolvedValue(centro);
+    it('crea una ruta sin reporte y no consulta reporte', async () => {
+      repo.existeLogistico.mockResolvedValue(true);
+      repo.buscarPedidosParaGeneracion.mockResolvedValue([pedido(1), pedido(2)]);
+      repo.buscarCentroCoords.mockResolvedValue(centro);
       grafo.matrizCostos.mockResolvedValue([]);
-      prisma.ruta.create.mockResolvedValue({ id: 7 });
-      prisma.parada.create.mockResolvedValue({});
-      prisma.ruta.findUnique.mockResolvedValue({ id: 7 });
+      repo.crearRutaConParadas.mockResolvedValue({ id: 7 });
 
       const sinReporte = {
         fechaRealizacion: dtoBase.fechaRealizacion,
@@ -121,265 +119,516 @@ describe('RutaService', () => {
       };
 
       await expect(service.create(sinReporte)).resolves.toBeDefined();
-      expect(prisma.reporte.findUnique).not.toHaveBeenCalled();
-      expect(prisma.ruta.findFirst).not.toHaveBeenCalled();
-      expect(prisma.ruta.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.not.objectContaining({ idReporte: expect.anything() }),
-        }),
+      expect(repo.existeReporte).not.toHaveBeenCalled();
+      expect(repo.rutaPorReporte).not.toHaveBeenCalled();
+      expect(repo.crearRutaConParadas).toHaveBeenCalledWith(
+        expect.not.objectContaining({ idReporte: expect.anything() }),
       );
     });
 
     it('lanza error si el logístico no existe', async () => {
-      prisma.logistico.findUnique.mockResolvedValue(null);
-      prisma.pedido.findMany.mockResolvedValue([pedido(1), pedido(2)]);
+      repo.existeLogistico.mockResolvedValue(false);
+      repo.buscarPedidosParaGeneracion.mockResolvedValue([pedido(1), pedido(2)]);
 
       await expect(service.create(dtoBase)).rejects.toThrow('El logístico 1 no existe.');
+      expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
+    });
+
+    it('lanza error si faltan pedidos', async () => {
+      repo.existeLogistico.mockResolvedValue(true);
+      repo.buscarPedidosParaGeneracion.mockResolvedValue([pedido(1)]);
+
+      await expect(service.create(dtoBase)).rejects.toThrow('Pedidos no encontrados: 2.');
+      expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
     });
 
     it('lanza error si el reporte ya está asignado a otra ruta', async () => {
-      prisma.logistico.findUnique.mockResolvedValue({ id: 1 });
-      prisma.pedido.findMany.mockResolvedValue([pedido(1), pedido(2)]);
-      prisma.centroDeDistribucion.findUnique.mockResolvedValue(centro);
-      prisma.reporte.findUnique.mockResolvedValue({ id: 1 });
-      prisma.ruta.findFirst.mockResolvedValue({ id: 99 });
+      repo.existeLogistico.mockResolvedValue(true);
+      repo.buscarPedidosParaGeneracion.mockResolvedValue([pedido(1), pedido(2)]);
+      repo.buscarCentroCoords.mockResolvedValue(centro);
+      repo.existeReporte.mockResolvedValue(true);
+      repo.rutaPorReporte.mockResolvedValue({ id: 99 });
 
-      await expect(service.create(dtoBase)).rejects.toThrow('El reporte 1 ya está asignado a la ruta 99.');
-      expect(prisma.ruta.create).not.toHaveBeenCalled();
+      await expect(service.create(dtoBase)).rejects.toThrow(
+        'El reporte 1 ya está asignado a la ruta 99.',
+      );
+      expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
     });
 
     it('lanza error si un pedido ya pertenece a otra ruta', async () => {
-      prisma.logistico.findUnique.mockResolvedValue({ id: 1 });
-      prisma.pedido.findMany.mockResolvedValue([pedido(1, { idRuta: 99 }), pedido(2)]);
-      prisma.centroDeDistribucion.findUnique.mockResolvedValue(centro);
+      repo.existeLogistico.mockResolvedValue(true);
+      repo.buscarPedidosParaGeneracion.mockResolvedValue([
+        pedido(1, { idRuta: 99 }),
+        pedido(2),
+      ]);
+      repo.buscarCentroCoords.mockResolvedValue(centro);
 
-      await expect(service.create(dtoBase)).rejects.toThrow('Algunos pedidos ya pertenecen a otra ruta.');
-      expect(prisma.ruta.create).not.toHaveBeenCalled();
+      await expect(service.create(dtoBase)).rejects.toThrow(
+        'Algunos pedidos ya pertenecen a otra ruta.',
+      );
+      expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
     });
 
     it('lanza error si los pedidos son de centros distintos', async () => {
-      prisma.logistico.findUnique.mockResolvedValue({ id: 1 });
-      prisma.pedido.findMany.mockResolvedValue([pedido(1), pedido(2, { idCentro: 11 })]);
+      repo.existeLogistico.mockResolvedValue(true);
+      repo.buscarPedidosParaGeneracion.mockResolvedValue([
+        pedido(1),
+        pedido(2, { idCentro: 11 }),
+      ]);
 
       await expect(service.create(dtoBase)).rejects.toThrow(
         'No se pueden mezclar pedidos de diferentes centros de distribución en una misma ruta.',
       );
+      expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
+    });
+
+    it('lanza error si el centro indicado no coincide con el de los pedidos', async () => {
+      repo.existeLogistico.mockResolvedValue(true);
+      repo.buscarPedidosParaGeneracion.mockResolvedValue([pedido(1), pedido(2)]);
+
+      await expect(service.create({ ...dtoBase, idCentro: 99 })).rejects.toThrow(
+        'El centro indicado no coincide con el centro de los pedidos.',
+      );
+      expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
+    });
+
+    it('lanza error si el centro no existe', async () => {
+      repo.existeLogistico.mockResolvedValue(true);
+      repo.buscarPedidosParaGeneracion.mockResolvedValue([pedido(1), pedido(2)]);
+      repo.buscarCentroCoords.mockResolvedValue(null);
+
+      await expect(service.create(dtoBase)).rejects.toThrow('El centro 10 no existe.');
+      expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
     });
 
     it('lanza error si el centro no tiene coordenadas', async () => {
-      prisma.logistico.findUnique.mockResolvedValue({ id: 1 });
-      prisma.pedido.findMany.mockResolvedValue([pedido(1), pedido(2)]);
-      prisma.centroDeDistribucion.findUnique.mockResolvedValue({ id: 10, latitud: null, longitud: null });
+      repo.existeLogistico.mockResolvedValue(true);
+      repo.buscarPedidosParaGeneracion.mockResolvedValue([pedido(1), pedido(2)]);
+      repo.buscarCentroCoords.mockResolvedValue({ id: 10, latitud: null, longitud: null });
 
       await expect(service.create(dtoBase)).rejects.toThrow(
         'El centro no tiene coordenadas. Actualiza su ubicación antes de generar rutas.',
       );
+      expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
     });
 
     it('lanza error si algún pedido no tiene coordenadas', async () => {
-      prisma.logistico.findUnique.mockResolvedValue({ id: 1 });
-      prisma.pedido.findMany.mockResolvedValue([pedido(1), pedido(2, { latitud: null, longitud: null })]);
-      prisma.centroDeDistribucion.findUnique.mockResolvedValue(centro);
+      repo.existeLogistico.mockResolvedValue(true);
+      repo.buscarPedidosParaGeneracion.mockResolvedValue([
+        pedido(1),
+        pedido(2, { latitud: null, longitud: null }),
+      ]);
+      repo.buscarCentroCoords.mockResolvedValue(centro);
 
       await expect(service.create(dtoBase)).rejects.toThrow(
         'Los pedidos sin coordenadas no pueden incluirse en la ruta: 2.',
       );
+      expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
+    });
+
+    it('lanza error si el reporte no existe', async () => {
+      repo.existeLogistico.mockResolvedValue(true);
+      repo.buscarPedidosParaGeneracion.mockResolvedValue([pedido(1), pedido(2)]);
+      repo.buscarCentroCoords.mockResolvedValue(centro);
+      repo.existeReporte.mockResolvedValue(false);
+
+      await expect(service.create(dtoBase)).rejects.toThrow('El reporte 1 no existe.');
+      expect(repo.crearRutaConParadas).not.toHaveBeenCalled();
+    });
+
+    it('usa el criterio tiempo cuando se indica', async () => {
+      repo.existeLogistico.mockResolvedValue(true);
+      repo.buscarPedidosParaGeneracion.mockResolvedValue([pedido(1), pedido(2)]);
+      repo.buscarCentroCoords.mockResolvedValue(centro);
+      repo.existeReporte.mockResolvedValue(true);
+      repo.rutaPorReporte.mockResolvedValue(null);
+      grafo.matrizCostos.mockResolvedValue([]);
+      repo.crearRutaConParadas.mockResolvedValue({ id: 7 });
+
+      await service.create({ ...dtoBase, criterio: 'tiempo' });
+
+      expect(grafo.matrizCostos).toHaveBeenCalledWith([1], 'tiempo');
+    });
+  });
+
+  describe('findAll', () => {
+    it('delega en el repositorio', async () => {
+      repo.listar.mockResolvedValue([{ id: 1 }]);
+
+      await expect(service.findAll()).resolves.toEqual([{ id: 1 }]);
+      expect(repo.listar).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('findOne', () => {
+    it('devuelve la ruta cuando existe', async () => {
+      repo.buscarPorId.mockResolvedValue({ id: 1 });
+
+      await expect(service.findOne(1)).resolves.toEqual({ id: 1 });
+    });
+
+    it('lanza NotFoundException si la ruta no existe', async () => {
+      repo.buscarPorId.mockResolvedValue(null);
+
+      await expect(service.findOne(99)).rejects.toThrow(NotFoundException);
     });
   });
 
   describe('update', () => {
-    it('lanza error si el reporte a asignar no existe', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({ id: 1 });
-      prisma.reporte.findUnique.mockResolvedValue(null);
+    it('lanza NotFoundException si la ruta no existe', async () => {
+      repo.buscarPorId.mockResolvedValue(null);
 
-      await expect(service.update(1, { idReporte: 99 })).rejects.toThrow('El reporte 99 no existe.');
-      expect(prisma.ruta.update).not.toHaveBeenCalled();
+      await expect(service.update(1, { idReporte: 5 })).rejects.toThrow(NotFoundException);
+      expect(repo.actualizar).not.toHaveBeenCalled();
+    });
+
+    it('lanza error si el reporte a asignar no existe', async () => {
+      repo.buscarPorId.mockResolvedValue({ id: 1 });
+      repo.existeReporte.mockResolvedValue(false);
+
+      await expect(service.update(1, { idReporte: 99 })).rejects.toThrow(
+        'El reporte 99 no existe.',
+      );
+      expect(repo.actualizar).not.toHaveBeenCalled();
     });
 
     it('lanza error si el reporte ya está asignado a otra ruta', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({ id: 1 });
-      prisma.reporte.findUnique.mockResolvedValue({ id: 5 });
-      prisma.ruta.findFirst.mockResolvedValue({ id: 99 });
+      repo.buscarPorId.mockResolvedValue({ id: 1 });
+      repo.existeReporte.mockResolvedValue(true);
+      repo.rutaPorReporte.mockResolvedValue({ id: 99 });
 
       await expect(service.update(1, { idReporte: 5 })).rejects.toThrow(BadRequestException);
-      expect(prisma.ruta.update).not.toHaveBeenCalled();
+      expect(repo.actualizar).not.toHaveBeenCalled();
     });
 
     it('asigna el reporte si es válido', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({ id: 1 });
-      prisma.reporte.findUnique.mockResolvedValue({ id: 5 });
-      prisma.ruta.findFirst.mockResolvedValue(null);
-      prisma.ruta.update.mockResolvedValue({ id: 1 });
+      repo.buscarPorId.mockResolvedValue({ id: 1 });
+      repo.existeReporte.mockResolvedValue(true);
+      repo.rutaPorReporte.mockResolvedValue(null);
+      repo.actualizar.mockResolvedValue({ id: 1 });
 
       await expect(service.update(1, { idReporte: 5 })).resolves.toBeDefined();
-      expect(prisma.ruta.update).toHaveBeenCalledWith(
-        expect.objectContaining({ data: expect.objectContaining({ idReporte: 5 }) }),
+      expect(repo.actualizar).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ idReporte: 5 }),
       );
+    });
+
+    it('actualiza campos sin consultar reporte cuando no se envía', async () => {
+      repo.buscarPorId.mockResolvedValue({ id: 1 });
+      repo.actualizar.mockResolvedValue({ id: 1, cantidadTotalPedidos: 3 });
+
+      await service.update(1, { cantidadTotalPedidos: 3, zonasIds: [2] });
+
+      expect(repo.existeReporte).not.toHaveBeenCalled();
+      expect(repo.actualizar).toHaveBeenCalledWith(1, {
+        cantidadTotalPedidos: 3,
+        zonasIds: [2],
+      });
     });
   });
 
   describe('asignarRuta', () => {
     const dtoAsignar = { idRepartidor: 5, fecha: '2026-11-04T10:00:00Z' };
 
+    it('lanza NotFoundException si la ruta no existe', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue(null);
+
+      await expect(service.asignarRuta(1, dtoAsignar, 2)).rejects.toThrow(NotFoundException);
+    });
+
+    it('lanza error si la ruta no está Pendiente', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'En_Curso',
+        asignada: null,
+      });
+
+      await expect(service.asignarRuta(1, dtoAsignar, 2)).rejects.toThrow(
+        'Solo se pueden asignar rutas en estado Pendiente.',
+      );
+    });
+
     it('asigna la ruta si está Pendiente y el repartidor está libre', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({ id: 1, estado: EstadoRuta.Pendiente, asignada: null });
-      prisma.asignar.findFirst.mockResolvedValue(null);
-      prisma.asignar.create.mockResolvedValue({ idRuta: 1, idrepartidor: 5 });
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'Pendiente',
+        asignada: null,
+      });
+      repo.repartidorTieneRutaEnCurso.mockResolvedValue(false);
+      repo.crearAsignacion.mockResolvedValue({ idRuta: 1, idrepartidor: 5 });
 
       await expect(service.asignarRuta(1, dtoAsignar, 2)).resolves.toBeDefined();
-      expect(prisma.asignar.create).toHaveBeenCalled();
+      expect(repo.crearAsignacion).toHaveBeenCalledWith({
+        idRuta: 1,
+        idCoordinador: 2,
+        idRepartidor: 5,
+        fecha: new Date(dtoAsignar.fecha),
+      });
     });
 
     it('lanza error si la ruta ya fue asignada', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({ id: 1, estado: EstadoRuta.Pendiente, asignada: { idRuta: 1 } });
-      await expect(service.asignarRuta(1, dtoAsignar, 2)).rejects.toThrow('Esta ruta ya fue asignada a un repartidor.');
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'Pendiente',
+        asignada: { idrepartidor: 9 },
+      });
+      await expect(service.asignarRuta(1, dtoAsignar, 2)).rejects.toThrow(
+        'Esta ruta ya fue asignada a un repartidor.',
+      );
     });
 
     it('lanza error si el repartidor ya tiene una ruta En_Curso', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({ id: 1, estado: EstadoRuta.Pendiente, asignada: null });
-      prisma.asignar.findFirst.mockResolvedValue({ idRuta: 99 });
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'Pendiente',
+        asignada: null,
+      });
+      repo.repartidorTieneRutaEnCurso.mockResolvedValue(true);
 
-      await expect(service.asignarRuta(1, dtoAsignar, 2)).rejects.toThrow('El repartidor ya tiene una ruta en curso.');
+      await expect(service.asignarRuta(1, dtoAsignar, 2)).rejects.toThrow(
+        'El repartidor ya tiene una ruta en curso.',
+      );
     });
   });
 
   describe('validarRuta', () => {
     const dtoValidar = { fecha: '2026-11-04T10:00:00Z', aprobadoRechazado: true };
 
+    it('lanza NotFoundException si la ruta no existe', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue(null);
+
+      await expect(service.validarRuta(1, dtoValidar, 3)).rejects.toThrow(NotFoundException);
+    });
+
+    it('lanza error si la ruta no está Pendiente', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'En_Curso',
+        validada: null,
+      });
+
+      await expect(service.validarRuta(1, dtoValidar, 3)).rejects.toThrow(
+        'Solo se pueden validar rutas en estado Pendiente.',
+      );
+    });
+
     it('registra la validación sin cambiar el estado de la ruta', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({ id: 1, estado: EstadoRuta.Pendiente, validada: null });
-      prisma.validar.create.mockResolvedValue({ idRuta: 1, aprobadoRechazado: true });
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'Pendiente',
+        validada: null,
+      });
+      repo.crearValidacion.mockResolvedValue({ idRuta: 1, aprobadoRechazado: true });
 
       await expect(service.validarRuta(1, dtoValidar, 3)).resolves.toBeDefined();
-      expect(prisma.validar.create).toHaveBeenCalled();
-      expect(prisma.ruta.update).not.toHaveBeenCalled();
+      expect(repo.crearValidacion).toHaveBeenCalledWith({
+        idRuta: 1,
+        idSupervisor: 3,
+        fecha: new Date(dtoValidar.fecha),
+        observaciones: null,
+        aprobadoRechazado: true,
+      });
+      expect(repo.actualizar).not.toHaveBeenCalled();
     });
 
     it('lanza error si la ruta ya fue validada', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({ id: 1, estado: EstadoRuta.Pendiente, validada: { idRuta: 1 } });
-      await expect(service.validarRuta(1, dtoValidar, 3)).rejects.toThrow('Esta ruta ya fue validada.');
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'Pendiente',
+        validada: { aprobadoRechazado: true },
+      });
+      await expect(service.validarRuta(1, dtoValidar, 3)).rejects.toThrow(
+        'Esta ruta ya fue validada.',
+      );
     });
   });
 
   describe('iniciarRuta y terminarRuta', () => {
     it('inicia la ruta: crea el registro Realizar y cambia a En_Curso', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({ 
-        id: 1, 
-        estado: EstadoRuta.Pendiente, 
-        validada: { aprobadoRechazado: true }, 
-        asignada: { idrepartidor: 5 } 
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'Pendiente',
+        validada: { aprobadoRechazado: true },
+        asignada: { idrepartidor: 5 },
       });
-      prisma.realizar.create.mockResolvedValue({ idRuta: 1 });
-      prisma.ruta.update.mockResolvedValue({ id: 1, estado: EstadoRuta.En_Curso });
+      repo.iniciarRuta.mockResolvedValue({ id: 1, estado: 'En_Curso' });
 
       await expect(service.iniciarRuta(1, { idVehiculo: 10 }, 5)).resolves.toBeDefined();
-      
-      expect(prisma.realizar.create).toHaveBeenCalledWith({
-        data: { idRuta: 1, idRepartidor: 5, idVehiculo: 10 }
+
+      expect(repo.iniciarRuta).toHaveBeenCalledWith({
+        idRuta: 1,
+        idRepartidor: 5,
+        idVehiculo: 10,
       });
-      expect(prisma.ruta.update).toHaveBeenCalledWith({
-        where: { id: 1 },
-        data: { estado: EstadoRuta.En_Curso }
+    });
+
+    it('lanza NotFoundException si la ruta a iniciar no existe', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue(null);
+
+      await expect(service.iniciarRuta(1, { idVehiculo: 10 }, 5)).rejects.toThrow(NotFoundException);
+    });
+
+    it('no inicia la ruta si no está Pendiente', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'En_Curso',
+        validada: { aprobadoRechazado: true },
+        asignada: { idrepartidor: 5 },
       });
+
+      await expect(service.iniciarRuta(1, { idVehiculo: 10 }, 5)).rejects.toThrow(
+        'La ruta no está en estado Pendiente.',
+      );
     });
 
     it('no inicia la ruta si no fue aprobada', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({ 
-        id: 1, 
-        estado: EstadoRuta.Pendiente, 
-        validada: { aprobadoRechazado: false }, 
-        asignada: { idrepartidor: 5 } 
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'Pendiente',
+        validada: { aprobadoRechazado: false },
+        asignada: { idrepartidor: 5 },
       });
 
-      await expect(service.iniciarRuta(1, { idVehiculo: 10 }, 5)).rejects.toThrow('No se puede iniciar una ruta que no ha sido aprobada.');
+      await expect(service.iniciarRuta(1, { idVehiculo: 10 }, 5)).rejects.toThrow(
+        'No se puede iniciar una ruta que no ha sido aprobada.',
+      );
     });
 
     it('no inicia la ruta si el repartidor no es el asignado', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({ 
-        id: 1, 
-        estado: EstadoRuta.Pendiente, 
-        validada: { aprobadoRechazado: true }, 
-        asignada: { idrepartidor: 4 }
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'Pendiente',
+        validada: { aprobadoRechazado: true },
+        asignada: { idrepartidor: 4 },
       });
 
-      await expect(service.iniciarRuta(1, { idVehiculo: 10 }, 5)).rejects.toThrow('Esta ruta no está asignada a ti.');
+      await expect(service.iniciarRuta(1, { idVehiculo: 10 }, 5)).rejects.toThrow(
+        'Esta ruta no está asignada a ti.',
+      );
     });
 
     it('termina la ruta si está En_Curso', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({ 
-        id: 1, 
-        estado: EstadoRuta.En_Curso, 
-        realizada: { idRepartidor: 5 } 
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'En_Curso',
+        realizada: { idRepartidor: 5 },
       });
-      prisma.ruta.update.mockResolvedValue({ id: 1, estado: EstadoRuta.Terminada });
+      repo.terminarRuta.mockResolvedValue({ id: 1, estado: 'Terminada' });
 
       await expect(service.terminarRuta(1, 5)).resolves.toBeDefined();
-      expect(prisma.ruta.update).toHaveBeenCalledWith({
-        where: { id: 1 },
-        data: { estado: EstadoRuta.Terminada }
+      expect(repo.terminarRuta).toHaveBeenCalledWith(1);
+    });
+
+    it('lanza NotFoundException si la ruta a terminar no existe', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue(null);
+
+      await expect(service.terminarRuta(1, 5)).rejects.toThrow(NotFoundException);
+    });
+
+    it('no termina la ruta si no está En_Curso', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'Pendiente',
+        realizada: { idRepartidor: 5 },
       });
+
+      await expect(service.terminarRuta(1, 5)).rejects.toThrow('La ruta no está En_Curso.');
+    });
+
+    it('no termina la ruta si el repartidor no es el que la realiza', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'En_Curso',
+        realizada: { idRepartidor: 4 },
+      });
+
+      await expect(service.terminarRuta(1, 5)).rejects.toThrow(
+        'No eres el repartidor de esta ruta.',
+      );
     });
   });
 
   describe('remove', () => {
+    it('lanza NotFoundException si la ruta no existe', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue(null);
+
+      await expect(service.remove(1)).rejects.toThrow(NotFoundException);
+    });
+
     it('no elimina una ruta con pedidos o paradas asociadas', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({
+      repo.obtenerEstadoInfo.mockResolvedValue({
         id: 1,
-        _count: { pedidos: 1, paradas: 0 },
+        pedidosCount: 1,
+        paradasCount: 0,
         asignada: null,
-        validada: null
+        validada: null,
       });
       await expect(service.remove(1)).rejects.toThrow(BadRequestException);
+      expect(repo.eliminar).not.toHaveBeenCalled();
     });
 
     it('no elimina una ruta que ya fue asignada o validada', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({
+      repo.obtenerEstadoInfo.mockResolvedValue({
         id: 1,
-        _count: { pedidos: 0, paradas: 0 },
-        asignada: { idRuta: 1 },
-        validada: null
+        pedidosCount: 0,
+        paradasCount: 0,
+        asignada: { idrepartidor: 1 },
+        validada: null,
       });
       await expect(service.remove(1)).rejects.toThrow(BadRequestException);
+      expect(repo.eliminar).not.toHaveBeenCalled();
     });
 
     it('elimina la ruta si no tiene dependencias', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({
+      repo.obtenerEstadoInfo.mockResolvedValue({
         id: 1,
-        _count: { pedidos: 0, paradas: 0 },
+        pedidosCount: 0,
+        paradasCount: 0,
         asignada: null,
-        validada: null
+        validada: null,
       });
-      prisma.ruta.delete.mockResolvedValue({ id: 1 });
+      repo.eliminar.mockResolvedValue(undefined);
 
       await expect(service.remove(1)).resolves.toEqual({ id: 1 });
+      expect(repo.eliminar).toHaveBeenCalledWith(1);
     });
   });
 
   describe('findByCentro', () => {
-    
     it('lanza error si el usuario no está autorizado en el centro', async () => {
-      prisma.centroDeDistribucion.findFirst.mockResolvedValue(null);
+      repo.usuarioAutorizadoEnCentro.mockResolvedValue(false);
 
       await expect(service.findByCentro(1, 99)).rejects.toThrow(ForbiddenException);
-      
-      expect(prisma.ruta.findMany).not.toHaveBeenCalled();
+
+      expect(repo.listarPorCentro).not.toHaveBeenCalled();
     });
 
     it('devuelve las rutas y marca si fueron creadas por otro coordinador', async () => {
-      prisma.centroDeDistribucion.findFirst.mockResolvedValue({ id: 1 });
-      
+      repo.usuarioAutorizadoEnCentro.mockResolvedValue(true);
+
       const rutasSimuladas = [
         { id: 100, idLogistico: 5, estado: 'Pendiente' },
         { id: 101, idLogistico: 8, estado: 'Pendiente' },
       ];
-      prisma.ruta.findMany.mockResolvedValue(rutasSimuladas);
+      repo.listarPorCentro.mockResolvedValue(rutasSimuladas);
 
       const resultado = await service.findByCentro(1, 5);
 
+      expect(repo.listarPorCentro).toHaveBeenCalledWith(1);
       expect(resultado).toHaveLength(2);
-      
-      expect(resultado![0]!.creadoPorOtroCoordinador).toBe(false);
-      expect(resultado![1]!.creadoPorOtroCoordinador).toBe(true);
+
+      expect(resultado[0]!.creadoPorOtroCoordinador).toBe(false);
+      expect(resultado[1]!.creadoPorOtroCoordinador).toBe(true);
+    });
+  });
+
+  describe('getMisRutas', () => {
+    it('delega en el repositorio', async () => {
+      repo.listarMisRutas.mockResolvedValue([{ id: 1 }]);
+
+      await expect(service.getMisRutas(5)).resolves.toEqual([{ id: 1 }]);
+      expect(repo.listarMisRutas).toHaveBeenCalledWith(5);
     });
   });
 });
