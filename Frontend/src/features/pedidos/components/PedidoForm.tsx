@@ -1,20 +1,19 @@
-import { useState, type FormEvent, type ChangeEvent } from 'react';
+import { useMemo, useState, type FormEvent, type ChangeEvent } from 'react';
+import { useCentrosPedido } from '../hooks/useCentrosPedido';
 import type {
-  Pedido,
+  PedidoCreateInput,
   TipoEntrega,
   Prioridad,
-  EstadoPedido,
 } from '../types/pedido';
 import {
   TIPO_ENTREGA_LABELS,
   PRIORIDAD_LABELS,
-  ESTADO_LABELS,
 } from '../constants/pedidoLabels';
 import './PedidoForm.css';
 
 /**
  * Form data shape used internally by the form.
- * Matches the fields the user can edit.
+ * Numeric ids and dates stay as strings while the user edits.
  */
 interface PedidoFormData {
   destinatario: string;
@@ -23,75 +22,119 @@ interface PedidoFormData {
   zonaId: string;
   tipoEntrega: TipoEntrega;
   prioridad: Prioridad;
-  estado: EstadoPedido;
+  fechaPrevista: string;
 }
 
 interface PedidoFormProps {
-  /** Existing order to edit, or undefined to create a new one. */
-  initial?: Pedido;
-
-  /** Callback fired with the form data when the user submits. */
-  onSubmit: (data: PedidoFormData) => void;
+  /** Callback fired with the order payload when the user submits. */
+  onSubmit: (data: PedidoCreateInput) => void;
 
   /** Callback fired when the user cancels. */
   onCancel: () => void;
 
   /** Whether the submit is currently in progress. */
   isSubmitting?: boolean;
+
+  /** Existing values used when editing an order. */
+  initialData?: Partial<PedidoFormData>;
+
+  /** Label shown on the submit button. */
+  submitLabel?: string;
 }
 
 const EMPTY_FORM: PedidoFormData = {
   destinatario: '',
   direccion: '',
-  centroId: '1',
-  zonaId: 'Z-01',
+  centroId: '',
+  zonaId: '',
   tipoEntrega: 'paqueteria',
   prioridad: 'media',
-  estado: 'pendiente',
+  fechaPrevista: '',
 };
 
 /**
- * Form for creating and editing delivery orders.
+ * Form for creating or editing delivery orders.
  *
- * Validates the required fields locally before calling `onSubmit`.
+ * Centers and their zones come from the backend, so a coordinator can only
+ * choose from the centers they are authorized to use. The expected delivery
+ * date is optional: when omitted, the backend derives it from the priority.
  */
 export function PedidoForm({
-  initial,
   onSubmit,
   onCancel,
   isSubmitting = false,
+  initialData,
+  submitLabel = 'Crear pedido',
 }: PedidoFormProps) {
-  const [data, setData] = useState<PedidoFormData>(() =>
-    initial
-      ? {
-          destinatario: initial.destinatario,
-          direccion: initial.direccion,
-          centroId: initial.centroId,
-          zonaId: initial.zonaId,
-          tipoEntrega: initial.tipoEntrega,
-          prioridad: initial.prioridad,
-          estado: initial.estado,
-        }
-      : EMPTY_FORM
-  );
+  const { centros, isLoading: isLoadingCentros, error: centrosError } =
+    useCentrosPedido();
+  const [data, setData] = useState<PedidoFormData>({
+    ...EMPTY_FORM,
+    ...initialData,
+  });
+  const [errors, setErrors] = useState<
+    Partial<Record<keyof PedidoFormData, string>>
+  >({});
 
-  const [errors, setErrors] = useState<Partial<Record<keyof PedidoFormData, string>>>({});
+  const zonasDisponibles = useMemo(() => {
+    const centro = centros.find((item) => item.id === Number(data.centroId));
+    return centro?.zonas ?? [];
+  }, [centros, data.centroId]);
 
-  const update = <K extends keyof PedidoFormData>(key: K, value: PedidoFormData[K]) => {
+  const update = <K extends keyof PedidoFormData>(
+    key: K,
+    value: PedidoFormData[K],
+  ) => {
     setData((prev) => ({ ...prev, [key]: value }));
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
   };
 
-  const handleText = (key: 'destinatario' | 'direccion') =>
-    (e: ChangeEvent<HTMLInputElement>) => update(key, e.target.value);
+  const handleText =
+    (key: 'destinatario' | 'direccion') =>
+    (e: ChangeEvent<HTMLInputElement>) =>
+      update(key, e.target.value);
 
-  const handleSelect = <K extends keyof PedidoFormData>(key: K) =>
-    (e: ChangeEvent<HTMLSelectElement>) => update(key, e.target.value as PedidoFormData[K]);
+  const handleCentro = (e: ChangeEvent<HTMLSelectElement>) => {
+    setData((prev) => ({
+      ...prev,
+      centroId: e.target.value,
+      zonaId: '',
+    }));
+    setErrors((prev) => ({ ...prev, centroId: undefined, zonaId: undefined }));
+  };
+
+  const handleZona = (e: ChangeEvent<HTMLSelectElement>) =>
+    update('zonaId', e.target.value);
+
+  const handleTipoEntrega = (e: ChangeEvent<HTMLSelectElement>) =>
+    update('tipoEntrega', e.target.value as TipoEntrega);
+
+  const handlePrioridad = (e: ChangeEvent<HTMLSelectElement>) =>
+    update('prioridad', e.target.value as Prioridad);
+
+  const handleFechaPrevista = (e: ChangeEvent<HTMLInputElement>) =>
+    update('fechaPrevista', e.target.value);
 
   const validate = (): boolean => {
     const next: typeof errors = {};
-    if (!data.destinatario.trim()) next.destinatario = 'El destinatario es obligatorio.';
-    if (!data.direccion.trim()) next.direccion = 'La dirección es obligatoria.';
+    if (!data.destinatario.trim()) {
+      next.destinatario = 'El destinatario es obligatorio.';
+    }
+    if (!data.direccion.trim()) {
+      next.direccion = 'La dirección es obligatoria.';
+    }
+    if (!data.centroId) {
+      next.centroId = 'Seleccione un centro.';
+    }
+    if (!data.zonaId) {
+      next.zonaId = 'Seleccione una zona.';
+    }
+    if (
+      data.fechaPrevista &&
+      Number.isNaN(new Date(data.fechaPrevista).getTime())
+    ) {
+      next.fechaPrevista = 'La fecha prevista no es válida.';
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -99,11 +142,22 @@ export function PedidoForm({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
-    onSubmit(data);
+
+    onSubmit({
+      destinatario: data.destinatario.trim(),
+      direccion: data.direccion.trim(),
+      centroId: Number(data.centroId),
+      zonaId: Number(data.zonaId),
+      tipoEntrega: data.tipoEntrega,
+      prioridad: data.prioridad,
+      ...(data.fechaPrevista ? { fechaPrevista: data.fechaPrevista } : {}),
+    });
   };
 
   return (
     <form className="pedido-form" onSubmit={handleSubmit} noValidate>
+      {centrosError && <div className="alert-error">{centrosError}</div>}
+
       <div className="form-row">
         <div className="form-group">
           <label htmlFor="destinatario">Destinatario</label>
@@ -144,13 +198,21 @@ export function PedidoForm({
           <select
             id="centro"
             value={data.centroId}
-            onChange={handleSelect('centroId')}
-            disabled={isSubmitting}
+            onChange={handleCentro}
+            disabled={isSubmitting || isLoadingCentros}
           >
-            <option value="1">Centro Habana</option>
-            <option value="2">Centro Playa</option>
-            <option value="3">Centro Guanabacoa</option>
+            <option value="">
+              {isLoadingCentros ? 'Cargando centros...' : 'Seleccione un centro'}
+            </option>
+            {centros.map((centro) => (
+              <option key={centro.id} value={centro.id}>
+                {centro.nombre}
+              </option>
+            ))}
           </select>
+          {errors.centroId && (
+            <span className="form-error">{errors.centroId}</span>
+          )}
         </div>
 
         <div className="form-group">
@@ -158,14 +220,23 @@ export function PedidoForm({
           <select
             id="zona"
             value={data.zonaId}
-            onChange={handleSelect('zonaId')}
-            disabled={isSubmitting}
+            onChange={handleZona}
+            disabled={isSubmitting || !data.centroId}
           >
-            <option value="Z-01">Z-01</option>
-            <option value="Z-02">Z-02</option>
-            <option value="Z-03">Z-03</option>
-            <option value="Z-04">Z-04</option>
+            <option value="">
+              {data.centroId
+                ? 'Seleccione una zona'
+                : 'Seleccione un centro primero'}
+            </option>
+            {zonasDisponibles.map((zona) => (
+              <option key={zona.id} value={zona.id}>
+                {zona.nombre}
+              </option>
+            ))}
           </select>
+          {errors.zonaId && (
+            <span className="form-error">{errors.zonaId}</span>
+          )}
         </div>
       </div>
 
@@ -175,7 +246,7 @@ export function PedidoForm({
           <select
             id="tipoEntrega"
             value={data.tipoEntrega}
-            onChange={handleSelect('tipoEntrega')}
+            onChange={handleTipoEntrega}
             disabled={isSubmitting}
           >
             {(Object.keys(TIPO_ENTREGA_LABELS) as TipoEntrega[]).map((key) => (
@@ -191,7 +262,7 @@ export function PedidoForm({
           <select
             id="prioridad"
             value={data.prioridad}
-            onChange={handleSelect('prioridad')}
+            onChange={handlePrioridad}
             disabled={isSubmitting}
           >
             {(Object.keys(PRIORIDAD_LABELS) as Prioridad[]).map((key) => (
@@ -203,25 +274,24 @@ export function PedidoForm({
         </div>
       </div>
 
-      {initial && (
-        <div className="form-row">
-          <div className="form-group">
-            <label htmlFor="estado">Estado</label>
-            <select
-              id="estado"
-              value={data.estado}
-              onChange={handleSelect('estado')}
-              disabled={isSubmitting}
-            >
-              {(Object.keys(ESTADO_LABELS) as EstadoPedido[]).map((key) => (
-                <option key={key} value={key}>
-                  {ESTADO_LABELS[key]}
-                </option>
-              ))}
-            </select>
-          </div>
+      <div className="form-row">
+        <div className="form-group">
+          <label htmlFor="fechaPrevista">Fecha prevista</label>
+          <input
+            id="fechaPrevista"
+            type="datetime-local"
+            value={data.fechaPrevista}
+            onChange={handleFechaPrevista}
+            disabled={isSubmitting}
+          />
+          <span className="form-hint">
+            Opcional. Si se deja vacía, se calcula según la prioridad.
+          </span>
+          {errors.fechaPrevista && (
+            <span className="form-error">{errors.fechaPrevista}</span>
+          )}
         </div>
-      )}
+      </div>
 
       <div className="pedido-form-actions">
         <button
@@ -232,8 +302,12 @@ export function PedidoForm({
         >
           Cancelar
         </button>
-        <button type="submit" className="btn-primary" disabled={isSubmitting}>
-          {isSubmitting ? 'Guardando...' : initial ? 'Guardar cambios' : 'Crear pedido'}
+        <button
+          type="submit"
+          className="btn-primary"
+          disabled={isSubmitting || isLoadingCentros}
+        >
+          {isSubmitting ? 'Guardando...' : submitLabel}
         </button>
       </div>
     </form>

@@ -26,5 +26,4 @@ export const ESTADO_LABELS: Record<EstadoPedido, string> = {
   en_ruta: 'En ruta',
   entregado: 'Entregado',
   fallido: 'Fallido',
-  reprogramado: 'Reprogramado',
 };

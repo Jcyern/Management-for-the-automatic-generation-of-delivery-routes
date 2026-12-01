@@ -16,6 +16,12 @@
   min-width: 0; 
 }
 
+.pedido-form .form-hint {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+  margin-top: 0.2rem;
+}
+
 .pedido-form .form-error {
   font-size: 0.78rem;
   color: #c53030;
