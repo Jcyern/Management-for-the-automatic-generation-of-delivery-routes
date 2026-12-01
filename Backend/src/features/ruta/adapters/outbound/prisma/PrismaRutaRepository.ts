@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../../../../generated/prisma/client.js';
-import { PrismaService } from '../../../../prismaModule/prisma.service.js';
+import type { Prisma } from '../../../../../generated/prisma/client.js';
+import { PrismaService } from '../../../../../prismaModule/prisma.service.js';
 import type {
   ActualizarRutaData,
   CrearRutaData,
@@ -32,8 +32,12 @@ const RUTA_DETALLE_INCLUDE = {
   realizada: true,
 } satisfies Prisma.RutaInclude;
 
-type RutaResumenRow = Prisma.RutaGetPayload<{ include: typeof RUTA_RESUMEN_INCLUDE }>;
-type RutaDetalleRow = Prisma.RutaGetPayload<{ include: typeof RUTA_DETALLE_INCLUDE }>;
+type RutaResumenRow = Prisma.RutaGetPayload<{
+  include: typeof RUTA_RESUMEN_INCLUDE;
+}>;
+type RutaDetalleRow = Prisma.RutaGetPayload<{
+  include: typeof RUTA_DETALLE_INCLUDE;
+}>;
 type RutaMisRutasRow = Prisma.RutaGetPayload<{
   include: {
     paradas: { orderBy: { orden: 'asc' } };
@@ -59,8 +63,13 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
     const rows = await this.prisma.pedido.findMany({
       where: { id: { in: ids } },
       select: {
-        id: true, idZona: true, idCentro: true, idRuta: true,
-        tipoEntrega: true, latitud: true, longitud: true,
+        id: true,
+        idZona: true,
+        idCentro: true,
+        idRuta: true,
+        tipoEntrega: true,
+        latitud: true,
+        longitud: true,
       },
     });
     return rows.map((r) => ({
@@ -79,7 +88,9 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
       where: { id: idCentro },
       select: { id: true, latitud: true, longitud: true },
     });
-    return row ? { id: row.id, latitud: row.latitud, longitud: row.longitud } : null;
+    return row
+      ? { id: row.id, latitud: row.latitud, longitud: row.longitud }
+      : null;
   }
 
   async existeReporte(id: number): Promise<boolean> {
@@ -94,14 +105,18 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
     const row = await this.prisma.ruta.findFirst({
       where: {
         idReporte,
-        ...(excluirRutaId !== undefined ? { NOT: { id: excluirRutaId } } : {}),
+        ...(excluirRutaId !== undefined
+          ? { NOT: { id: excluirRutaId } }
+          : {}),
       },
       select: { id: true },
     });
     return row ? { id: row.id } : null;
   }
 
-  async crearRutaConParadas(data: CrearRutaData): Promise<RutaCreadaReadModel> {
+  async crearRutaConParadas(
+    data: CrearRutaData,
+  ): Promise<RutaCreadaReadModel> {
     return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const ruta = await tx.ruta.create({
         data: {
@@ -110,8 +125,12 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
           cantidadTotalPedidos: data.cantidadTotalPedidos,
           idLogistico: data.idLogistico,
           ...(data.idReporte !== undefined ? { idReporte: data.idReporte } : {}),
-          zonasCubiertas: { connect: data.zonasIds.map((id: number) => ({ id })) },
-          pedidos: { connect: data.pedidosIds.map((id: number) => ({ id })) },
+          zonasCubiertas: {
+            connect: data.zonasIds.map((id: number) => ({ id })),
+          },
+          pedidos: {
+            connect: data.pedidosIds.map((id: number) => ({ id })),
+          },
         },
       });
 
@@ -155,7 +174,9 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
     const row = await this.prisma.ruta.findUnique({
       where: { id },
       select: {
-        id: true, estado: true, idLogistico: true,
+        id: true,
+        estado: true,
+        idLogistico: true,
         asignada: { select: { idrepartidor: true } },
         validada: { select: { aprobadoRechazado: true } },
         realizada: { select: { idRepartidor: true } },
@@ -167,21 +188,33 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
       id: row.id,
       estado: row.estado as EstadoRuta,
       idLogistico: row.idLogistico,
-      asignada: row.asignada ? { idrepartidor: row.asignada.idrepartidor } : null,
-      validada: row.validada ? { aprobadoRechazado: row.validada.aprobadoRechazado } : null,
-      realizada: row.realizada ? { idRepartidor: row.realizada.idRepartidor } : null,
+      asignada: row.asignada
+        ? { idrepartidor: row.asignada.idrepartidor }
+        : null,
+      validada: row.validada
+        ? { aprobadoRechazado: row.validada.aprobadoRechazado }
+        : null,
+      realizada: row.realizada
+        ? { idRepartidor: row.realizada.idRepartidor }
+        : null,
       pedidosCount: row._count.pedidos,
       paradasCount: row._count.paradas,
     };
   }
 
-  async actualizar(id: number, data: ActualizarRutaData): Promise<RutaDetalleReadModel> {
+  async actualizar(
+    id: number,
+    data: ActualizarRutaData,
+  ): Promise<RutaDetalleReadModel> {
     const updateData: Prisma.RutaUpdateInput = {};
 
     if (data.estado !== undefined) updateData.estado = data.estado;
-    if (data.fechaRealizacion !== undefined) updateData.fechaRealizacion = data.fechaRealizacion;
+    if (data.fechaRealizacion !== undefined) {
+      updateData.fechaRealizacion = data.fechaRealizacion;
+    }
     if (data.proporcionPedidosTipoEntrega !== undefined) {
-      updateData.proporcionPedidosTipoEntrega = data.proporcionPedidosTipoEntrega;
+      updateData.proporcionPedidosTipoEntrega =
+        data.proporcionPedidosTipoEntrega;
     }
     if (data.cantidadTotalPedidos !== undefined) {
       updateData.cantidadTotalPedidos = data.cantidadTotalPedidos;
@@ -190,10 +223,14 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
       updateData.reporte = { connect: { id: data.idReporte } };
     }
     if (data.zonasIds !== undefined) {
-      updateData.zonasCubiertas = { set: data.zonasIds.map((zid: number) => ({ id: zid })) };
+      updateData.zonasCubiertas = {
+        set: data.zonasIds.map((zid: number) => ({ id: zid })),
+      };
     }
     if (data.pedidosIds !== undefined) {
-      updateData.pedidos = { set: data.pedidosIds.map((pid: number) => ({ id: pid })) };
+      updateData.pedidos = {
+        set: data.pedidosIds.map((pid: number) => ({ id: pid })),
+      };
     }
 
     const row: RutaDetalleRow = await this.prisma.ruta.update({
@@ -216,7 +253,12 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
     return row !== null;
   }
 
-  async crearAsignacion(input: { idRuta: number; idCoordinador: number; idRepartidor: number; fecha: Date }) {
+  async crearAsignacion(input: {
+    idRuta: number;
+    idCoordinador: number;
+    idRepartidor: number;
+    fecha: Date;
+  }) {
     return this.prisma.asignar.create({
       data: {
         idRuta: input.idRuta,
@@ -228,7 +270,13 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
     });
   }
 
-  async crearValidacion(input: { idRuta: number; idSupervisor: number; fecha: Date; observaciones: string | null; aprobadoRechazado: boolean }) {
+  async crearValidacion(input: {
+    idRuta: number;
+    idSupervisor: number;
+    fecha: Date;
+    observaciones: string | null;
+    aprobadoRechazado: boolean;
+  }) {
     return this.prisma.validar.create({
       data: {
         idRuta: input.idRuta,
@@ -241,7 +289,11 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
     });
   }
 
-  async iniciarRuta(input: { idRuta: number; idRepartidor: number; idVehiculo: number }): Promise<RutaResumenReadModel> {
+  async iniciarRuta(input: {
+    idRuta: number;
+    idRepartidor: number;
+    idVehiculo: number;
+  }): Promise<RutaResumenReadModel> {
     return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await tx.realizar.create({
         data: {
@@ -268,7 +320,10 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
     return this.aRutaResumen(row);
   }
 
-  async usuarioAutorizadoEnCentro(idCentro: number, userId: number): Promise<boolean> {
+  async usuarioAutorizadoEnCentro(
+    idCentro: number,
+    userId: number,
+  ): Promise<boolean> {
     const row = await this.prisma.centroDeDistribucion.findFirst({
       where: {
         id: idCentro,
@@ -312,7 +367,9 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
     return rows.map((r: RutaMisRutasRow) => this.aRutaDetalle(r));
   }
 
-  private aRutaResumen(row: RutaResumenRow | RutaDetalleRow | RutaMisRutasRow): RutaResumenReadModel {
+  private aRutaResumen(
+    row: RutaResumenRow | RutaDetalleRow | RutaMisRutasRow,
+  ): RutaResumenReadModel {
     return {
       id: row.id,
       estado: row.estado as EstadoRuta,
@@ -321,19 +378,35 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
       cantidadTotalPedidos: row.cantidadTotalPedidos,
       idLogistico: row.idLogistico,
       idReporte: row.idReporte ?? null,
-      ...('logistico' in row && row.logistico !== undefined ? { logistico: row.logistico } : {}),
-      ...('zonasCubiertas' in row && row.zonasCubiertas !== undefined ? { zonasCubiertas: row.zonasCubiertas } : {}),
-      ...('asignada' in row && row.asignada !== undefined ? { asignada: row.asignada } : {}),
-      ...('validada' in row && row.validada !== undefined ? { validada: row.validada } : {}),
+      ...('logistico' in row && row.logistico !== undefined
+        ? { logistico: row.logistico }
+        : {}),
+      ...('zonasCubiertas' in row && row.zonasCubiertas !== undefined
+        ? { zonasCubiertas: row.zonasCubiertas }
+        : {}),
+      ...('asignada' in row && row.asignada !== undefined
+        ? { asignada: row.asignada }
+        : {}),
+      ...('validada' in row && row.validada !== undefined
+        ? { validada: row.validada }
+        : {}),
     };
   }
 
-  private aRutaDetalle(row: RutaDetalleRow | RutaMisRutasRow): RutaDetalleReadModel {
+  private aRutaDetalle(
+    row: RutaDetalleRow | RutaMisRutasRow,
+  ): RutaDetalleReadModel {
     return {
       ...this.aRutaResumen(row),
-      ...('pedidos' in row && row.pedidos !== undefined ? { pedidos: row.pedidos } : {}),
-      ...('paradas' in row && row.paradas !== undefined ? { paradas: row.paradas } : {}),
-      ...('realizada' in row && row.realizada !== undefined ? { realizada: row.realizada } : {}),
+      ...('pedidos' in row && row.pedidos !== undefined
+        ? { pedidos: row.pedidos }
+        : {}),
+      ...('paradas' in row && row.paradas !== undefined
+        ? { paradas: row.paradas }
+        : {}),
+      ...('realizada' in row && row.realizada !== undefined
+        ? { realizada: row.realizada }
+        : {}),
     };
   }
 

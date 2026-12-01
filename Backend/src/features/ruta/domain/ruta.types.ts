@@ -1,10 +1,23 @@
-export const ESTADOS_RUTA = [
-  'Pendiente',
-  'En_Curso',
-  'Terminada',
-] as const;
+export const ESTADOS_RUTA = ['Pendiente', 'En_Curso', 'Terminada'] as const;
 
 export type EstadoRuta = (typeof ESTADOS_RUTA)[number];
+
+export const CRITERIOS_PLANIFICACION = ['distancia', 'tiempo'] as const;
+
+export type CriterioPlanificacion = (typeof CRITERIOS_PLANIFICACION)[number];
+
+export interface CoordenadasRuta {
+  latitud: number;
+  longitud: number;
+}
+
+export interface CostoZonas {
+  origen: number;
+  destino: number;
+  costo: number;
+  distanciaKm: number;
+  tiempoMin: number;
+}
 
 /** Datos mínimos de pedido que la regla de generación necesita. */
 export interface PedidoGeneracion {
@@ -24,8 +37,9 @@ export interface ParadaPlan {
   tiempoEstimadoMin: number;
 }
 
-/* Read models: lo que cruza el puerto hacia el servicio/controlador.
- * Mantienen la forma que ya expone la API para no romper el contrato. */
+/* Read models: lo que cruza el puerto hacia los casos de uso/controlador.
+ * Mantienen la forma que expone la API desde el PR #73 para no romper el
+ * contrato HTTP. */
 export interface RutaResumenReadModel {
   id: number;
   estado: EstadoRuta;
