@@ -7,6 +7,7 @@ import type { Criterio } from '../grafo/dto/camino.dto.js';
 import { CreateRutaDto, UpdateRutaDto, AsignarRutaDto, ValidarRutaDto, IniciarRutaDto } from './dto/Ruta.dto.js';
 import { EstadoRuta, Prisma } from '../generated/prisma/client.js';
 import { RolEfectivo } from '../Auth/roles.js';
+import { AsignarRutaUseCase } from '../features/ruta/application/use-cases/AsignarRutaUseCase.js';
 
 /** Identity and role of the user running a route operation. */
 export interface RutaContexto {
@@ -51,6 +52,7 @@ export class RutaService {
   constructor(
     private prisma: PrismaService,
     private grafoService: GrafoService,
+    private asignarRutaUseCase: AsignarRutaUseCase,
   ) {}
 
   /**
@@ -380,27 +382,13 @@ export class RutaService {
     if (ruta.estado !== EstadoRuta.Pendiente) {
       throw new BadRequestException('Solo se pueden asignar rutas en estado Pendiente.');
     }
-    if (ruta.asignada) {
-      throw new BadRequestException('Esta ruta ya fue asignada a un repartidor.');
-    }
 
-    // RF-19: Evitar doble asignación si ya está en la calle (En_Curso)
-    const rutasActivas = await this.prisma.asignar.findFirst({
-      where: {
-        idrepartidor: dto.idRepartidor,
-        ruta: { estado: EstadoRuta.En_Curso }
-      }
-    });
-    if (rutasActivas) throw new BadRequestException('El repartidor ya tiene una ruta en curso.');
-
-    return this.prisma.asignar.create({
-      data: {
-        idRuta: idRuta,
-        idcoordinador: idCoordinador,
-        idrepartidor: dto.idRepartidor,
-        fecha: new Date(dto.fecha),
-      },
-      include: { repartidor: true, coordinador: true }
+    return this.asignarRutaUseCase.execute({
+      idRuta,
+      idRepartidor: dto.idRepartidor,
+      idCoordinador,
+      fecha: new Date(dto.fecha),
+      idRepartidorAsignado: ruta.asignada?.idrepartidor ?? null,
     });
   }
 

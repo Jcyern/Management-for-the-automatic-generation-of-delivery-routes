@@ -48,7 +48,7 @@ export function usePermissions(): Permissions {
     canCreatePedido: role === 'logistico',
     canGenerateRuta: role === 'logistico',
     canValidateRuta: role === 'supervisor',
-    canAssignRuta: role === 'logistico',
+    canAssignRuta: role === 'logistico' || role === 'admin',
     canRequestReprogramacion: role === 'repartidor',
     canResolveReprogramacion: role === 'logistico',
     canManageUsers: role === 'admin',

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../prismaModule/prisma.service.js';
 import { GrafoService } from '../grafo/grafo.service.js';
 import { RutaService } from './Ruta.service.js';
+import { AsignarRutaUseCase } from '../features/ruta/application/use-cases/AsignarRutaUseCase.js';
 import { EstadoRuta } from '../generated/prisma/client.js';
 import { RolEfectivo } from '../Auth/roles.js';
 
@@ -35,6 +36,10 @@ const grafo = vi.hoisted(() => ({
   matrizCostos: vi.fn(),
 }));
 
+const asignarRutaUseCase = vi.hoisted(() => ({
+  execute: vi.fn(),
+}));
+
 describe('RutaService', () => {
   let service: RutaService;
 
@@ -48,6 +53,7 @@ describe('RutaService', () => {
         RutaService,
         { provide: PrismaService, useValue: prisma },
         { provide: GrafoService, useValue: grafo },
+        { provide: AsignarRutaUseCase, useValue: asignarRutaUseCase },
       ],
     }).compile();
     service = module.get(RutaService);
@@ -226,25 +232,52 @@ describe('RutaService', () => {
   describe('asignarRuta', () => {
     const dtoAsignar = { idRepartidor: 5, fecha: '2026-11-04T10:00:00Z' };
 
-    it('asigna la ruta si está Pendiente y el repartidor está libre', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({ id: 1, estado: EstadoRuta.Pendiente, asignada: null });
-      prisma.asignar.findFirst.mockResolvedValue(null);
-      prisma.asignar.create.mockResolvedValue({ idRuta: 1, idrepartidor: 5 });
+    beforeEach(() => {
+      asignarRutaUseCase.execute.mockResolvedValue({ idRuta: 1, idrepartidor: 5 });
+    });
+
+    it('delega la asignación al caso de uso cuando la ruta está Pendiente', async () => {
+      prisma.ruta.findUnique.mockResolvedValue({
+        id: 1,
+        estado: EstadoRuta.Pendiente,
+        asignada: null,
+      });
 
       await expect(service.asignarRuta(1, dtoAsignar, 2)).resolves.toBeDefined();
-      expect(prisma.asignar.create).toHaveBeenCalled();
+      expect(asignarRutaUseCase.execute).toHaveBeenCalledWith({
+        idRuta: 1,
+        idRepartidor: 5,
+        idCoordinador: 2,
+        fecha: new Date(dtoAsignar.fecha),
+        idRepartidorAsignado: null,
+      });
     });
 
-    it('lanza error si la ruta ya fue asignada', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({ id: 1, estado: EstadoRuta.Pendiente, asignada: { idRuta: 1 } });
-      await expect(service.asignarRuta(1, dtoAsignar, 2)).rejects.toThrow('Esta ruta ya fue asignada a un repartidor.');
+    it('envía el repartidor ya asignado al caso de uso', async () => {
+      prisma.ruta.findUnique.mockResolvedValue({
+        id: 1,
+        estado: EstadoRuta.Pendiente,
+        asignada: { idRuta: 1, idrepartidor: 9 },
+      });
+
+      await service.asignarRuta(1, dtoAsignar, 2);
+
+      expect(asignarRutaUseCase.execute).toHaveBeenCalledWith(
+        expect.objectContaining({ idRepartidorAsignado: 9 }),
+      );
     });
 
-    it('lanza error si el repartidor ya tiene una ruta En_Curso', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({ id: 1, estado: EstadoRuta.Pendiente, asignada: null });
-      prisma.asignar.findFirst.mockResolvedValue({ idRuta: 99 });
+    it('no delega la asignación si la ruta no está Pendiente', async () => {
+      prisma.ruta.findUnique.mockResolvedValue({
+        id: 1,
+        estado: EstadoRuta.En_Curso,
+        asignada: null,
+      });
 
-      await expect(service.asignarRuta(1, dtoAsignar, 2)).rejects.toThrow('El repartidor ya tiene una ruta en curso.');
+      await expect(service.asignarRuta(1, dtoAsignar, 2)).rejects.toThrow(
+        'Solo se pueden asignar rutas en estado Pendiente.',
+      );
+      expect(asignarRutaUseCase.execute).not.toHaveBeenCalled();
     });
   });
 

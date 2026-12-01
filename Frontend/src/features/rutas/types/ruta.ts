@@ -32,7 +32,12 @@ export interface RutaZona {
  * Delivery driver assignment attached to a route.
  */
 export interface RutaAsignacion {
+  idRuta?: number;
+  idcoordinador?: number;
   idrepartidor: number;
+  fecha?: string;
+  repartidor?: { idUser: number; nombre: string };
+  coordinador?: { idUser: number; nombre: string };
 }
 
 /**
@@ -66,6 +71,18 @@ export interface Ruta {
   asignada: RutaAsignacion | null;
   validada: RutaValidacion | null;
   realizada: RutaRealizacion | null;
+}
+
+/** Delivery driver available for route assignment. */
+export interface RepartidorOption {
+  idUser: number;
+  nombre: string;
+}
+
+/** Payload accepted by the route assignment endpoint. */
+export interface AsignarRutaInput {
+  idRepartidor: number;
+  fecha: string;
 }
 
 /**

@@ -1,10 +1,11 @@
 import { useState, useEffect, type FormEvent } from 'react';
-import { Pencil, Route, Settings2, Trash2, Truck } from 'lucide-react';
+import { Pencil, Route, Settings2, Trash2, Truck, UserPlus } from 'lucide-react';
 import { ApiError } from '../../../../lib/apiClient';
 import { Modal } from '../../../../components/common/Modal';
 import { useAuth } from '../../../auth/context/AuthContext';
 import { usePermissions } from '../../../../hooks/usePermissions';
 import { rutasService } from '../../services/rutasService';
+import { AsignarRutaForm } from '../../components/AsignarRutaForm';
 import type { Pedido } from '../../../pedidos/types/pedido';
 import type { EstadoRuta, Ruta } from '../../types/ruta';
 import './RutasList.css';
@@ -31,7 +32,7 @@ function toLocalInputValue(iso: string): string {
  */
 export function RutasList() {
   const { user } = useAuth();
-  const { canGenerateRuta } = usePermissions();
+  const { canAssignRuta, canGenerateRuta } = usePermissions();
   const role = user?.role;
 
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
@@ -45,6 +46,7 @@ export function RutasList() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [editingRuta, setEditingRuta] = useState<Ruta | null>(null);
+  const [assigningRuta, setAssigningRuta] = useState<Ruta | null>(null);
   const [editFecha, setEditFecha] = useState('');
   const [editEstado, setEditEstado] = useState<EstadoRuta>('Pendiente');
 
@@ -166,6 +168,19 @@ export function RutasList() {
   const closeEditRuta = () => {
     setEditingRuta(null);
     setEditFecha('');
+  };
+
+  const openAssignRuta = (ruta: Ruta) => {
+    setAssigningRuta(ruta);
+  };
+
+  const closeAssignRuta = () => {
+    setAssigningRuta(null);
+  };
+
+  const handleAssignedRuta = () => {
+    closeAssignRuta();
+    setReloadKey((key) => key + 1);
   };
 
   const handleUpdateRuta = async (event: FormEvent) => {
@@ -507,26 +522,43 @@ export function RutasList() {
                   </div>
                 </dl>
 
-                {canModifyRuta(ruta) && (
+                {(canAssignRuta || canModifyRuta(ruta)) && (
                   <div className="ruta-item-actions">
-                    <button
-                      type="button"
-                      className="btn-icon"
-                      title="Editar ruta"
-                      aria-label={`Editar ruta ${ruta.id}`}
-                      onClick={() => openEditRuta(ruta)}
-                    >
-                      <Pencil size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-icon btn-icon--danger"
-                      title="Eliminar ruta"
-                      aria-label={`Eliminar ruta ${ruta.id}`}
-                      onClick={() => handleDeleteRuta(ruta)}
-                    >
-                      <Trash2 size={15} />
-                    </button>
+                    {canAssignRuta &&
+                      ruta.estado === 'Pendiente' &&
+                      !ruta.asignada && (
+                        <button
+                          type="button"
+                          className="btn-icon"
+                          title="Asignar ruta"
+                          aria-label={`Asignar ruta ${ruta.id}`}
+                          onClick={() => openAssignRuta(ruta)}
+                        >
+                          <UserPlus size={15} />
+                        </button>
+                      )}
+                    {canModifyRuta(ruta) && (
+                      <button
+                        type="button"
+                        className="btn-icon"
+                        title="Editar ruta"
+                        aria-label={`Editar ruta ${ruta.id}`}
+                        onClick={() => openEditRuta(ruta)}
+                      >
+                        <Pencil size={15} />
+                      </button>
+                    )}
+                    {canModifyRuta(ruta) && (
+                      <button
+                        type="button"
+                        className="btn-icon btn-icon--danger"
+                        title="Eliminar ruta"
+                        aria-label={`Eliminar ruta ${ruta.id}`}
+                        onClick={() => handleDeleteRuta(ruta)}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
                   </div>
                 )}
               </article>
@@ -534,6 +566,20 @@ export function RutasList() {
           </div>
         )}
       </section>
+
+      <Modal
+        isOpen={assigningRuta !== null}
+        title={`Asignar ruta #${assigningRuta?.id ?? ''}`}
+        onClose={closeAssignRuta}
+      >
+        {assigningRuta && (
+          <AsignarRutaForm
+            ruta={assigningRuta}
+            onAssigned={handleAssignedRuta}
+            onCancel={closeAssignRuta}
+          />
+        )}
+      </Modal>
 
       <Modal
         isOpen={editingRuta !== null}
