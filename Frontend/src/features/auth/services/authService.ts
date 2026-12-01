@@ -18,12 +18,24 @@ const ROLE_MAP: Record<string, UserRole> = {
 /**
  * Raw user shape returned by the backend's POST /auth/login endpoint.
  */
+interface BackendCentro {
+  id: number;
+  nombre: string;
+}
+
 interface BackendUserResponse {
   id: number;
   correo: string;
   nombre: string;
   rol: string;
   rolEfectivo: string;
+  coordinador?: {
+    centrosCrearRuta?: BackendCentro[];
+    centrosValidarRuta?: BackendCentro[];
+  };
+  repartidor?: {
+    centros?: BackendCentro[];
+  };
 }
 
 /**
@@ -66,6 +78,21 @@ export const authService = {
     }
 
     const data: BackendLoginResponse = await response.json();
+    const centrosCrearIds =
+      data.user.coordinador?.centrosCrearRuta?.map((centro) => centro.id) ??
+      [];
+    const centrosValidarIds =
+      data.user.coordinador?.centrosValidarRuta?.map((centro) => centro.id) ??
+      [];
+    const centrosRepartidor =
+      data.user.repartidor?.centros?.map((centro) => centro.id) ?? [];
+    const centroIds = [
+      ...new Set([
+        ...centrosCrearIds,
+        ...centrosValidarIds,
+        ...centrosRepartidor,
+      ]),
+    ];
 
     return {
       user: {
@@ -73,6 +100,9 @@ export const authService = {
         email: data.user.correo,
         name: data.user.nombre || 'Usuario',
         role: ROLE_MAP[data.user.rolEfectivo] ?? 'logistico',
+        centrosCrearIds,
+        centrosValidarIds,
+        centroIds,
       },
       token: data.access_token,
     };

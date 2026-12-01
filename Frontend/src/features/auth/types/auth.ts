@@ -18,6 +18,15 @@ export interface User {
 
   /** Role that determines the user's permissions in the system. */
   role: UserRole;
+
+  /** Distribution centers where the user can create orders and routes. */
+  centrosCrearIds?: number[];
+
+  /** Distribution centers where the user can validate routes. */
+  centrosValidarIds?: number[];
+
+  /** Every distribution center associated with the user. */
+  centroIds?: number[];
 }
 
 /**

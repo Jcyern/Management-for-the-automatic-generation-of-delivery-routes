@@ -27,6 +27,9 @@ const mockUser: User = {
   name: 'Test User',
   email: 'test@test.com',
   role: 'logistico',
+  centrosCrearIds: [],
+  centrosValidarIds: [],
+  centroIds: [],
 };
 
 const mockLoginResult: LoginResult = {

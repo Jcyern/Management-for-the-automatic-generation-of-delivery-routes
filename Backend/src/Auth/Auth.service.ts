@@ -42,6 +42,8 @@ export class AuthService {
             logistico: true,
             supervisor: true,
             administrador: true,
+            centrosCrearRuta: { select: { id: true, nombre: true } },
+            centrosValidarRuta: { select: { id: true, nombre: true } },
           },
         },
         repartidor: {

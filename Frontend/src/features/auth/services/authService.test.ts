@@ -63,6 +63,9 @@ describe('authService.login', () => {
         email: 'coordinador@test.com',
         name: 'Ana Coordinadora',
         role: 'logistico',
+        centrosCrearIds: [],
+        centrosValidarIds: [],
+        centroIds: [],
       },
       token: 'jwt-token',
     });
