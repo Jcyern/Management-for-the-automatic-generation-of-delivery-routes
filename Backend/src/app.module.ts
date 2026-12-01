@@ -16,6 +16,8 @@ import { FlotaHexModule } from './features/flota/flota.module.js';
 import { VehiculoHexModule } from './features/vehiculo/vehiculo.module.js';
 import { RepartidorHexModule } from './features/repartidor/repartidor.module.js';
 import { RutaHexModule } from './features/ruta/ruta.module.js';
+import { ReporteHexModule } from './features/reporte/reporte.module.js';
+import { ReprogramacionHexModule } from './features/reprogramacion/reprogramacion.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { TiempoRealModule } from './tiempo-real/tiempo-real.module.js';
 import { DomainExceptionFilter } from './shared/adapters/inbound/http/DomainExceptionFilter.js';
@@ -33,7 +35,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     Neo4jModule, GrafoModule, RedisModule, TiempoRealModule,
     PrismaModule, AuthModule, PedidoHexModule, CentroHexModule,
     ZonaHexModule, CoordinadorHexModule, FlotaHexModule, VehiculoHexModule,
-    RepartidorHexModule, RutaHexModule,
+    RepartidorHexModule, RutaHexModule, ReporteHexModule, ReprogramacionHexModule,
   ],
   controllers: [AppController],
   providers: [
