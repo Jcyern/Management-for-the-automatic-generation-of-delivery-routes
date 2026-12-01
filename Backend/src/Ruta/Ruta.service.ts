@@ -5,7 +5,24 @@ import { haversineKm, tiempoEstimadoMin } from '../geo/geo.utils.js';
 import type { Coordenadas } from '../geo/geo.types.js';
 import type { Criterio } from '../grafo/dto/camino.dto.js';
 import { CreateRutaDto, UpdateRutaDto, AsignarRutaDto, ValidarRutaDto, IniciarRutaDto } from './dto/Ruta.dto.js';
-import { EstadoRuta } from '../generated/prisma/client.js';
+import { EstadoRuta, Prisma } from '../generated/prisma/client.js';
+import { RolEfectivo } from '../Auth/roles.js';
+
+/** Identity and role of the user running a route operation. */
+export interface RutaContexto {
+  userId: number;
+  rol: RolEfectivo;
+}
+
+const CONTEXTO_ADMIN: RutaContexto = {
+  userId: 0,
+  rol: RolEfectivo.ADMINISTRADOR,
+};
+
+interface RutaConCentros {
+  pedidos: Array<{ idCentro: number }>;
+  zonasCubiertas: Array<{ centros: Array<{ id: number }> }>;
+}
 
 interface PedidoGeneracion {
   id: number;
@@ -49,7 +66,10 @@ export class RutaService {
    * Persiste en una transacción la ruta, su vínculo con pedidos/zonas y una
    * parada nueva por pedido con orden y métricas desde la ubicación anterior.
    */
-  async create(dto: CreateRutaDto) {
+  async create(
+    dto: CreateRutaDto,
+    contexto: RutaContexto = CONTEXTO_ADMIN,
+  ) {
     const criterio: Criterio = dto.criterio ?? 'distancia';
     const pedidosIds = [...new Set(dto.pedidosIds)];
 
@@ -88,6 +108,15 @@ export class RutaService {
 
     if (pedidos.some((p) => p.idRuta !== null)) {
       throw new BadRequestException('Algunos pedidos ya pertenecen a otra ruta.');
+    }
+
+    if (!this.esAdmin(contexto)) {
+      if (dto.idLogistico !== contexto.userId) {
+        throw new ForbiddenException(
+          'Solo puedes generar rutas con tu propia cuenta de logístico.',
+        );
+      }
+      await this.verificarAutorizacionCentro(idCentro, contexto.userId, contexto.rol);
     }
 
     const centro = await this.prisma.centroDeDistribucion.findUnique({ where: { id: idCentro } });
@@ -157,37 +186,79 @@ export class RutaService {
     });
   }
 
-  async findAll() {
+  /**
+   * Lists routes visible to the user. Administrators see every route, while
+   * other roles only see routes whose orders or zones belong to their centers.
+   */
+  async findAll(contexto: RutaContexto = CONTEXTO_ADMIN) {
+    let where: Prisma.RutaWhereInput = {};
+    if (!this.esAdmin(contexto)) {
+      const ids = await this.centrosAutorizados(contexto.userId, contexto.rol);
+      if (ids.length === 0) return [];
+      where = {
+        OR: [
+          { pedidos: { some: { idCentro: { in: ids } } } },
+          { zonasCubiertas: { some: { centros: { some: { id: { in: ids } } } } } },
+        ],
+      };
+    }
+
     return this.prisma.ruta.findMany({
-      include: { 
-        logistico: true, 
-        zonasCubiertas: true, 
-        asignada: true, 
-        validada: true 
+      where,
+      include: {
+        logistico: true,
+        zonasCubiertas: { include: { centros: { select: { id: true } } } },
+        pedidos: true,
+        asignada: true,
+        validada: true,
+        realizada: true,
       },
-      orderBy: { id: 'asc' }
+      orderBy: { id: 'asc' },
     });
   }
 
-  async findOne(id: number) {
-    const ruta = await this.prisma.ruta.findUnique({
-      where: { id },
-      include: { 
-        logistico: true, 
-        zonasCubiertas: true, 
-        pedidos: true, 
-        paradas: { orderBy: { orden: 'asc' } },
-        asignada: true,
-        validada: true,
-        realizada: true
+  /**
+   * Retrieves a route and enforces center or assignment visibility.
+   */
+  async findOne(id: number, contexto: RutaContexto = CONTEXTO_ADMIN) {
+    const ruta = await this.cargarRuta(id);
+
+    if (!this.esAdmin(contexto)) {
+      if (contexto.rol === RolEfectivo.REPARTIDOR) {
+        const esSuya =
+          ruta.asignada?.idrepartidor === contexto.userId ||
+          ruta.realizada?.idRepartidor === contexto.userId;
+        if (!esSuya) {
+          throw new ForbiddenException(
+            'No estás autorizado para consultar esta ruta.',
+          );
+        }
+        return ruta;
       }
-    });
-    if (!ruta) throw new NotFoundException(`Ruta ${id} no encontrada`);
+
+      await this.asegurarCentroDeRuta(ruta, contexto.userId, contexto.rol);
+    }
+
     return ruta;
   }
 
-  async update(id: number, dto: UpdateRutaDto) {
-    await this.findOne(id);
+  /**
+   * Overwrites a route when the user is an administrator or the supervisor
+   * that validated it. New orders must still belong to the route center and
+   * must not be assigned to another route.
+   */
+  async update(
+    id: number,
+    dto: UpdateRutaDto,
+    contexto: RutaContexto = CONTEXTO_ADMIN,
+  ) {
+    const ruta = await this.cargarRuta(id);
+    this.asegurarPuedeModificarRuta(ruta, contexto);
+
+    if (!this.esAdmin(contexto)) {
+      await this.asegurarCentroDeRuta(ruta, contexto.userId, contexto.rol);
+    }
+
     const { zonasIds, pedidosIds, fechaRealizacion, idReporte, ...data } = dto;
 
     // Si se asigna un reporte, debe existir y no estar usado por otra ruta.
@@ -199,6 +270,15 @@ export class RutaService {
       if (rutaConReporte) throw new BadRequestException(`El reporte ${idReporte} ya está asignado a la ruta ${rutaConReporte.id}.`);
     }
 
+    let cantidadTotalPedidos = ruta.cantidadTotalPedidos;
+    let proporcionPedidosTipoEntrega = ruta.proporcionPedidosTipoEntrega;
+
+    if (pedidosIds) {
+      const pedidos = await this.pedidosParaRuta(pedidosIds, id, ruta);
+      cantidadTotalPedidos = pedidos.length;
+      proporcionPedidosTipoEntrega = this.calcularProporcionClasificados(pedidos);
+    }
+
     return this.prisma.ruta.update({
       where: { id },
       data: {
@@ -206,36 +286,96 @@ export class RutaService {
         ...(idReporte !== undefined ? { idReporte } : {}),
         ...(fechaRealizacion ? { fechaRealizacion: new Date(fechaRealizacion) } : {}),
         ...(zonasIds ? { zonasCubiertas: { set: zonasIds.map(id => ({ id })) } } : {}),
-        ...(pedidosIds ? { pedidos: { set: pedidosIds.map(id => ({ id })) } } : {}),
+        ...(pedidosIds
+          ? {
+              pedidos: { set: pedidosIds.map(pedidoId => ({ id: pedidoId })) },
+              cantidadTotalPedidos,
+              proporcionPedidosTipoEntrega,
+            }
+          : {}),
       },
-      include: { logistico: true, zonasCubiertas: true, pedidos: true }
-    });
-  }
-
-  async remove(id: number) {
-    const ruta = await this.prisma.ruta.findUnique({
-      where: { id },
-      include: { 
-        _count: { select: { pedidos: true, paradas: true } },
-        asignada: true,
-        validada: true
+      include: {
+        logistico: true,
+        zonasCubiertas: { include: { centros: { select: { id: true } } } },
+        pedidos: true,
       }
     });
-
-    if (!ruta) throw new NotFoundException(`Ruta ${id} no encontrada`);
-
-    if (ruta._count.pedidos > 0 || ruta._count.paradas > 0) {
-      throw new BadRequestException('No se puede eliminar la ruta porque tiene pedidos o paradas asociadas.');
-    }
-    if (ruta.asignada || ruta.validada) {
-      throw new BadRequestException('No se puede eliminar la ruta porque ya tiene asignaciones o validaciones.');
-    }
-
-    return this.prisma.ruta.delete({ where: { id } });
   }
 
-  async asignarRuta(idRuta: number, dto: AsignarRutaDto, idCoordinador: number) {
-    const ruta = await this.findOne(idRuta);
+  /**
+   * Deletes a route and its dependent assignments, validations and stops.
+   *
+   * Administrators may remove assigned routes as an override. Other users must
+   * be the supervisor that validated the route and may not delete it while it
+   * is assigned or running.
+   */
+  async remove(id: number, contexto: RutaContexto = CONTEXTO_ADMIN) {
+    const ruta = await this.cargarRuta(id);
+    const esAdmin = this.esAdmin(contexto);
+
+    if (!esAdmin) {
+      const esSupervisorValidador =
+        contexto.rol === RolEfectivo.SUPERVISOR &&
+        ruta.validada?.idSupervisor === contexto.userId;
+
+      if (!esSupervisorValidador) {
+        throw new ForbiddenException(
+          'Solo un administrador o el supervisor que validó la ruta puede eliminarla.',
+        );
+      }
+
+      await this.asegurarCentroDeRuta(ruta, contexto.userId, contexto.rol);
+
+      if (ruta.asignada || ruta.realizada) {
+        throw new ForbiddenException(
+          'No se puede eliminar una ruta asignada o en ejecución. Contacta a un administrador.',
+        );
+      }
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      await tx.asignar.deleteMany({ where: { idRuta: id } });
+      await tx.validar.deleteMany({ where: { idRuta: id } });
+      await tx.realizar.deleteMany({ where: { idRuta: id } });
+
+      const paradaIds = ruta.paradas.map((parada) => parada.id);
+
+      await tx.ruta.update({
+        where: { id },
+        data: {
+          pedidos: { disconnect: ruta.pedidos.map((pedido) => ({ id: pedido.id })) },
+          paradas: { disconnect: paradaIds.map((paradaId) => ({ id: paradaId })) },
+          zonasCubiertas: { set: [] },
+        },
+      });
+
+      if (paradaIds.length > 0) {
+        const paradasEnUso = await tx.parada.findMany({
+          where: { id: { in: paradaIds }, rutas: { some: {} } },
+          select: { id: true },
+        });
+        const idsEnUso = new Set(paradasEnUso.map((parada) => parada.id));
+        const idsLibres = paradaIds.filter((paradaId) => !idsEnUso.has(paradaId));
+        if (idsLibres.length > 0) {
+          await tx.parada.deleteMany({ where: { id: { in: idsLibres } } });
+        }
+      }
+
+      return tx.ruta.delete({ where: { id } });
+    });
+  }
+
+  async asignarRuta(
+    idRuta: number,
+    dto: AsignarRutaDto,
+    idCoordinador: number,
+    rol: RolEfectivo = RolEfectivo.ADMINISTRADOR,
+  ) {
+    const ruta = await this.cargarRuta(idRuta);
+
+    if (!this.esAdmin({ userId: idCoordinador, rol })) {
+      await this.asegurarCentroDeRuta(ruta, idCoordinador, rol);
+    }
 
     if (ruta.estado !== EstadoRuta.Pendiente) {
       throw new BadRequestException('Solo se pueden asignar rutas en estado Pendiente.');
@@ -264,8 +404,17 @@ export class RutaService {
     });
   }
 
-  async validarRuta(idRuta: number, dto: ValidarRutaDto, idSupervisor: number) {
-    const ruta = await this.findOne(idRuta);
+  async validarRuta(
+    idRuta: number,
+    dto: ValidarRutaDto,
+    idSupervisor: number,
+    rol: RolEfectivo = RolEfectivo.ADMINISTRADOR,
+  ) {
+    const ruta = await this.cargarRuta(idRuta);
+
+    if (!this.esAdmin({ userId: idSupervisor, rol })) {
+      await this.asegurarCentroDeRuta(ruta, idSupervisor, rol);
+    }
 
     if (ruta.estado !== EstadoRuta.Pendiente) {
       throw new BadRequestException('Solo se pueden validar rutas en estado Pendiente.');
@@ -285,7 +434,7 @@ export class RutaService {
   }
 
   async iniciarRuta(idRuta: number, dto: IniciarRutaDto, idRepartidor: number) {
-    const ruta = await this.findOne(idRuta);
+    const ruta = await this.cargarRuta(idRuta);
 
     if (ruta.estado !== EstadoRuta.Pendiente) {
       throw new BadRequestException('La ruta no está en estado Pendiente.');
@@ -313,7 +462,7 @@ export class RutaService {
   }
 
   async terminarRuta(idRuta: number, idRepartidor: number) {
-    const ruta = await this.findOne(idRuta);
+    const ruta = await this.cargarRuta(idRuta);
 
     if (ruta.estado !== EstadoRuta.En_Curso) {
       throw new BadRequestException('La ruta no está En_Curso.');
@@ -328,14 +477,15 @@ export class RutaService {
     });
   }
 
-  private async verificarAutorizacionCentro(centroId: number, userId: number) {
+  private async verificarAutorizacionCentro(
+    centroId: number,
+    userId: number,
+    rol?: RolEfectivo,
+  ) {
     const centroAutorizado = await this.prisma.centroDeDistribucion.findFirst({
       where: {
         id: centroId,
-        OR: [
-          { coordinadorCrearRutas: { some: { idUser: userId } } },
-          { coordinadorValidadRutas: { some: { idUser: userId } } },
-        ],
+        ...this.filtroCentrosPorRol(userId, rol),
       },
     });
 
@@ -346,22 +496,48 @@ export class RutaService {
     }
   }
 
-  async findByCentro(idCentro: number, userId: number) {
-    await this.verificarAutorizacionCentro(idCentro, userId);
+  private filtroCentrosPorRol(userId: number, rol?: RolEfectivo) {
+    if (rol === RolEfectivo.SUPERVISOR) {
+      return {
+        coordinadorValidadRutas: { some: { idUser: userId } },
+      };
+    }
+    if (rol === RolEfectivo.LOGISTICO) {
+      return {
+        coordinadorCrearRutas: { some: { idUser: userId } },
+      };
+    }
+    return {
+      OR: [
+        { coordinadorCrearRutas: { some: { idUser: userId } } },
+        { coordinadorValidadRutas: { some: { idUser: userId } } },
+      ],
+    };
+  }
+
+  async findByCentro(
+    idCentro: number,
+    userId: number,
+    rol: RolEfectivo = RolEfectivo.LOGISTICO,
+  ) {
+    if (!this.esAdmin({ userId, rol })) {
+      await this.verificarAutorizacionCentro(idCentro, userId, rol);
+    }
 
     const rutas = await this.prisma.ruta.findMany({
       where: {
-        logistico: {
-          coordinador: {
-            centrosCrearRuta: { some: { id: idCentro } }
-          }
-        }
+        OR: [
+          { pedidos: { some: { idCentro } } },
+          { zonasCubiertas: { some: { centros: { some: { id: idCentro } } } } },
+        ],
       },
-      include: { 
-        logistico: true, 
-        zonasCubiertas: true, 
-        asignada: true, 
-        validada: true 
+      include: {
+        logistico: true,
+        zonasCubiertas: { include: { centros: { select: { id: true } } } },
+        pedidos: true,
+        asignada: true,
+        validada: true,
+        realizada: true,
       }
     });
 
@@ -369,6 +545,128 @@ export class RutaService {
       ...ruta,
       creadoPorOtroCoordinador: ruta.idLogistico !== userId
     }));
+  }
+
+  /** Loads a route with every relation needed by authorization rules. */
+  private async cargarRuta(id: number) {
+    const ruta = await this.prisma.ruta.findUnique({
+      where: { id },
+      include: {
+        logistico: true,
+        zonasCubiertas: { include: { centros: { select: { id: true } } } },
+        pedidos: true,
+        paradas: { orderBy: { orden: 'asc' } },
+        asignada: true,
+        validada: true,
+        realizada: true,
+      },
+    });
+    if (!ruta) throw new NotFoundException(`Ruta ${id} no encontrada`);
+    return ruta;
+  }
+
+  private esAdmin(contexto: RutaContexto): boolean {
+    return contexto.rol === RolEfectivo.ADMINISTRADOR;
+  }
+
+  private async centrosAutorizados(
+    userId: number,
+    rol?: RolEfectivo,
+  ): Promise<number[]> {
+    const centros = await this.prisma.centroDeDistribucion.findMany({
+      where: this.filtroCentrosPorRol(userId, rol),
+      select: { id: true },
+    });
+    return centros.map((centro) => centro.id);
+  }
+
+  private centrosDeRuta(ruta: RutaConCentros): number[] {
+    const ids = new Set<number>();
+    for (const pedido of ruta.pedidos) ids.add(pedido.idCentro);
+    for (const zona of ruta.zonasCubiertas) {
+      for (const centro of zona.centros) ids.add(centro.id);
+    }
+    return [...ids];
+  }
+
+  private async asegurarCentroDeRuta(
+    ruta: RutaConCentros,
+    userId: number,
+    rol?: RolEfectivo,
+  ): Promise<void> {
+    const autorizados = await this.centrosAutorizados(userId, rol);
+    const centros = this.centrosDeRuta(ruta);
+    const autorizado = centros.some((centro) => autorizados.includes(centro));
+
+    if (!autorizado) {
+      throw new ForbiddenException(
+        'No estás autorizado para operar rutas de este centro de distribución.',
+      );
+    }
+  }
+
+  private asegurarPuedeModificarRuta(
+    ruta: { validada: { idSupervisor: number } | null },
+    contexto: RutaContexto,
+  ): void {
+    if (this.esAdmin(contexto)) return;
+
+    const esSupervisorValidador =
+      contexto.rol === RolEfectivo.SUPERVISOR &&
+      ruta.validada?.idSupervisor === contexto.userId;
+
+    if (!esSupervisorValidador) {
+      throw new ForbiddenException(
+        'Solo un administrador o el supervisor que validó la ruta puede modificarla.',
+      );
+    }
+  }
+
+  private async pedidosParaRuta(
+    pedidosIds: number[],
+    idRuta: number,
+    ruta: RutaConCentros,
+  ): Promise<Array<{ id: number; idCentro: number; tipoEntrega: string }>> {
+    const ids = [...new Set(pedidosIds)];
+    const pedidos = await this.prisma.pedido.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, idCentro: true, idRuta: true, tipoEntrega: true },
+    });
+
+    if (pedidos.length !== ids.length) {
+      const encontrados = new Set(pedidos.map((pedido) => pedido.id));
+      const faltantes = ids.filter((id) => !encontrados.has(id));
+      throw new BadRequestException(`Pedidos no encontrados: ${faltantes.join(', ')}.`);
+    }
+
+    if (pedidos.some((pedido) => pedido.idRuta !== null && pedido.idRuta !== idRuta)) {
+      throw new BadRequestException('Algunos pedidos ya pertenecen a otra ruta.');
+    }
+
+    const centros = [...new Set(pedidos.map((pedido) => pedido.idCentro))];
+    if (centros.length !== 1) {
+      throw new BadRequestException(
+        'No se pueden mezclar pedidos de diferentes centros de distribución en una misma ruta.',
+      );
+    }
+
+    const centrosRuta = this.centrosDeRuta(ruta);
+    if (centrosRuta.length > 0 && !centrosRuta.includes(centros[0]!)) {
+      throw new BadRequestException(
+        'Los pedidos deben pertenecer al mismo centro de distribución de la ruta.',
+      );
+    }
+
+    return pedidos;
+  }
+
+  private calcularProporcionClasificados(
+    pedidos: Array<{ tipoEntrega: string }>,
+  ): number {
+    const clasificados = pedidos.filter(
+      (pedido) => pedido.tipoEntrega !== 'Sin_Clasificar',
+    ).length;
+    return Math.max(1, Math.round((clasificados / pedidos.length) * 100));
   }
 
   async getMisRutas(idRepartidor: number) {

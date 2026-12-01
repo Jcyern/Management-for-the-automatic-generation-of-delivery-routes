@@ -5,6 +5,7 @@ import { PrismaService } from '../prismaModule/prisma.service.js';
 import { GrafoService } from '../grafo/grafo.service.js';
 import { RutaService } from './Ruta.service.js';
 import { EstadoRuta } from '../generated/prisma/client.js';
+import { RolEfectivo } from '../Auth/roles.js';
 
 const prisma = vi.hoisted(() => ({
   ruta: { 
@@ -18,11 +19,15 @@ const prisma = vi.hoisted(() => ({
   logistico: { findUnique: vi.fn() },
   reporte: { findUnique: vi.fn() },
   pedido: { findMany: vi.fn() },
-  asignar: { findFirst: vi.fn(), create: vi.fn() },
-  validar: { create: vi.fn() },
-  realizar: { create: vi.fn() },
-  centroDeDistribucion: { findFirst: vi.fn(), findUnique: vi.fn() },
-  parada: { create: vi.fn() },
+  asignar: { findFirst: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
+  validar: { create: vi.fn(), deleteMany: vi.fn() },
+  realizar: { create: vi.fn(), deleteMany: vi.fn() },
+  centroDeDistribucion: { findFirst: vi.fn(), findMany: vi.fn(), findUnique: vi.fn() },
+  parada: {
+    create: vi.fn(),
+    findMany: vi.fn(),
+    deleteMany: vi.fn(),
+  },
   $transaction: vi.fn(),
 }));
 
@@ -322,36 +327,76 @@ describe('RutaService', () => {
   });
 
   describe('remove', () => {
-    it('no elimina una ruta con pedidos o paradas asociadas', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({
-        id: 1,
-        _count: { pedidos: 1, paradas: 0 },
-        asignada: null,
-        validada: null
-      });
-      await expect(service.remove(1)).rejects.toThrow(BadRequestException);
-    });
+    const rutaBase = {
+      id: 1,
+      cantidadTotalPedidos: 2,
+      proporcionPedidosTipoEntrega: 100,
+      pedidos: [{ id: 10, idCentro: 1 }],
+      paradas: [{ id: 20 }],
+      zonasCubiertas: [{ id: 30, centros: [{ id: 1 }] }],
+      asignada: null,
+      validada: null,
+      realizada: null,
+    };
 
-    it('no elimina una ruta que ya fue asignada o validada', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({
-        id: 1,
-        _count: { pedidos: 0, paradas: 0 },
-        asignada: { idRuta: 1 },
-        validada: null
-      });
-      await expect(service.remove(1)).rejects.toThrow(BadRequestException);
-    });
-
-    it('elimina la ruta si no tiene dependencias', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({
-        id: 1,
-        _count: { pedidos: 0, paradas: 0 },
-        asignada: null,
-        validada: null
-      });
+    beforeEach(() => {
+      prisma.ruta.findUnique.mockResolvedValue(rutaBase);
+      prisma.ruta.update.mockResolvedValue({ id: 1 });
       prisma.ruta.delete.mockResolvedValue({ id: 1 });
+      prisma.parada.findMany.mockResolvedValue([]);
+      prisma.centroDeDistribucion.findMany.mockResolvedValue([{ id: 1 }]);
+    });
 
-      await expect(service.remove(1)).resolves.toEqual({ id: 1 });
+    it('permite al administrador eliminar una ruta con pedidos y limpiar dependencias', async () => {
+      await expect(
+        service.remove(1, { userId: 9, rol: RolEfectivo.ADMINISTRADOR }),
+      ).resolves.toEqual({ id: 1 });
+
+      expect(prisma.asignar.deleteMany).toHaveBeenCalledWith({ where: { idRuta: 1 } });
+      expect(prisma.validar.deleteMany).toHaveBeenCalledWith({ where: { idRuta: 1 } });
+      expect(prisma.realizar.deleteMany).toHaveBeenCalledWith({ where: { idRuta: 1 } });
+      expect(prisma.parada.deleteMany).toHaveBeenCalledWith({ where: { id: { in: [20] } } });
+    });
+
+    it('rechaza a un supervisor que no validó la ruta', async () => {
+      await expect(
+        service.remove(1, { userId: 3, rol: RolEfectivo.SUPERVISOR }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('impide que el supervisor validador elimine una ruta asignada', async () => {
+      prisma.ruta.findUnique.mockResolvedValue({
+        ...rutaBase,
+        validada: { idSupervisor: 3 },
+        asignada: { idrepartidor: 5 },
+      });
+
+      await expect(
+        service.remove(1, { userId: 3, rol: RolEfectivo.SUPERVISOR }),
+      ).rejects.toThrow('No se puede eliminar una ruta asignada o en ejecución');
+    });
+
+    it('permite al supervisor validador eliminar una ruta sin asignar', async () => {
+      prisma.ruta.findUnique.mockResolvedValue({
+        ...rutaBase,
+        validada: { idSupervisor: 3 },
+      });
+
+      await expect(
+        service.remove(1, { userId: 3, rol: RolEfectivo.SUPERVISOR }),
+      ).resolves.toEqual({ id: 1 });
+    });
+
+    it('permite al administrador eliminar una ruta asignada como excepción', async () => {
+      prisma.ruta.findUnique.mockResolvedValue({
+        ...rutaBase,
+        asignada: { idrepartidor: 5 },
+        realizada: { idRepartidor: 5 },
+      });
+
+      await expect(
+        service.remove(1, { userId: 9, rol: RolEfectivo.ADMINISTRADOR }),
+      ).resolves.toEqual({ id: 1 });
     });
   });
 
