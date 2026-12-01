@@ -6,12 +6,13 @@ describe('Pedido (dominio)', () => {
   const datos = {
     destinatario: 'Ana Pérez',
     direccion: 'Calle 23 #10',
+    fechaPrevista: new Date('2026-12-01T12:00:00.000Z'),
     idCentro: 1,
     idCoordinador: 2,
     idZona: 3,
   };
 
-  it('crea un pedido sin id ni relaciones persistidas', () => {
+  it('crea un pedido sin id, pendiente y sin fecha de entrega', () => {
     const pedido = Pedido.crear({ ...datos, coordenadas: null });
 
     expect(pedido.id).toBeNull();
@@ -19,6 +20,18 @@ describe('Pedido (dominio)', () => {
     expect(pedido.coordinador).toBeNull();
     expect(pedido.coordenadas).toBeNull();
     expect(pedido.idParada).toBeNull();
+    expect(pedido.estado).toBe('pendiente');
+    expect(pedido.fechaEntrega).toBeNull();
+  });
+
+  it('rechaza una fecha prevista inválida', () => {
+    expect(() =>
+      Pedido.crear({
+        ...datos,
+        fechaPrevista: new Date('invalid'),
+        coordenadas: null,
+      }),
+    ).toThrow(ReglaDeNegocioViolada);
   });
 
   it('rechaza destinatario o dirección vacíos', () => {
@@ -54,10 +67,10 @@ describe('Pedido (dominio)', () => {
       coordenadas: { latitud: 23.1, longitud: -82.4 },
     });
 
-    const actualizado = pedido.actualizar({ prioridad: 'Urgente' });
+    const actualizado = pedido.actualizar({ prioridad: 'urgente' });
 
     expect(actualizado.coordenadas).toEqual({ latitud: 23.1, longitud: -82.4 });
-    expect(actualizado.prioridad).toBe('Urgente');
+    expect(actualizado.prioridad).toBe('urgente');
     expect(pedido.prioridad).toBeNull();
   });
 

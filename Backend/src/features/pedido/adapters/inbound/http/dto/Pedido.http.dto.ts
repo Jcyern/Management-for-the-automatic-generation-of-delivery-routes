@@ -1,6 +1,7 @@
+import { Type } from 'class-transformer';
 import {
   IsDateString,
-  IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -8,28 +9,26 @@ import {
   IsString,
 } from 'class-validator';
 import {
-  EstadoPedido,
-  Prioridad,
-  TipoPedido,
-} from '../../../../../../generated/prisma/client.js';
-import type {
-  EstadoPedidoDominio,
-  PrioridadPedido,
-  TipoEntregaPedido,
+  ESTADOS_PEDIDO,
+  PRIORIDADES_PEDIDO,
+  TIPOS_ENTREGA_PEDIDO,
+  type EstadoPedidoDominio,
+  type PrioridadPedido,
+  type TipoEntregaPedido,
 } from '../../../../domain/Pedido.js';
 
 /**
- * DTO HTTP para crear un pedido. Se mantiene la forma del antiguo
- * `CreateOrderDto`; la ruta pública sigue siendo `/order`.
+ * HTTP DTO for creating an order. The public route remains `/order` for
+ * compatibility with the existing contract.
  */
 export class CreatePedidoHttpDto {
   @IsOptional()
-  @IsEnum(Prioridad)
-  prioridad?: Prioridad;
+  @IsIn(PRIORIDADES_PEDIDO)
+  prioridad?: PrioridadPedido;
 
   @IsOptional()
-  @IsEnum(TipoPedido)
-  tipoEntrega?: TipoPedido;
+  @IsIn(TIPOS_ENTREGA_PEDIDO)
+  tipoEntrega?: TipoEntregaPedido;
 
   @IsString()
   @IsNotEmpty()
@@ -42,10 +41,6 @@ export class CreatePedidoHttpDto {
   @IsInt()
   @IsPositive()
   idCentro: number;
-
-  @IsInt()
-  @IsPositive()
-  idCoordinador: number;
 
   @IsInt()
   @IsPositive()
@@ -64,25 +59,17 @@ export class CreatePedidoHttpDto {
   @IsOptional()
   @IsDateString()
   fechaPrevista?: string;
-
-  @IsOptional()
-  @IsDateString()
-  fechaEntrega?: string;
-
-  @IsOptional()
-  @IsEnum(EstadoPedido)
-  estado?: EstadoPedido;
 }
 
-/** DTO HTTP para actualizar un pedido. Todos los campos son opcionales. */
+/** HTTP DTO for updating an order. Every field is optional. */
 export class UpdatePedidoHttpDto {
   @IsOptional()
-  @IsEnum(Prioridad)
-  prioridad?: Prioridad;
+  @IsIn(PRIORIDADES_PEDIDO)
+  prioridad?: PrioridadPedido;
 
   @IsOptional()
-  @IsEnum(TipoPedido)
-  tipoEntrega?: TipoPedido;
+  @IsIn(TIPOS_ENTREGA_PEDIDO)
+  tipoEntrega?: TipoEntregaPedido;
 
   @IsOptional()
   @IsString()
@@ -98,11 +85,6 @@ export class UpdatePedidoHttpDto {
   @IsInt()
   @IsPositive()
   idCentro?: number;
-
-  @IsOptional()
-  @IsInt()
-  @IsPositive()
-  idCoordinador?: number;
 
   @IsOptional()
   @IsInt()
@@ -124,23 +106,36 @@ export class UpdatePedidoHttpDto {
   fechaPrevista?: string;
 
   @IsOptional()
-  @IsDateString()
-  fechaEntrega?: string;
-
-  @IsOptional()
-  @IsEnum(EstadoPedido)
-  estado?: EstadoPedido;
+  @IsIn(ESTADOS_PEDIDO)
+  estado?: EstadoPedidoDominio;
 }
 
-/** Filtro opcional por estado en `GET /order`. `null` devuelve todos. */
+/**
+ * Filters for `GET /order`. `idZona` is the canonical name; `zona` is
+ * accepted as an alias for clients that use the resource name.
+ */
 export class FilterPedidoHttpDto {
   @IsOptional()
-  @IsEnum(EstadoPedido)
-  estado?: EstadoPedido | null;
-}
+  @IsIn(ESTADOS_PEDIDO)
+  estado?: EstadoPedidoDominio;
 
-// Los enums del cliente Prisma y los del dominio tienen los mismos valores;
-// estos aliases documentan la conversión que hace el controller.
-export type PrioridadHttp = PrioridadPedido;
-export type TipoEntregaHttp = TipoEntregaPedido;
-export type EstadoPedidoHttp = EstadoPedidoDominio;
+  @IsOptional()
+  @IsIn(TIPOS_ENTREGA_PEDIDO)
+  tipoEntrega?: TipoEntregaPedido;
+
+  @IsOptional()
+  @IsIn(PRIORIDADES_PEDIDO)
+  prioridad?: PrioridadPedido;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @IsPositive()
+  idZona?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @IsPositive()
+  zona?: number;
+}
