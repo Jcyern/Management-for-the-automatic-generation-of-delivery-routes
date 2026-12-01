@@ -49,7 +49,6 @@ export function PedidosList() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [editingPedido, setEditingPedido] = useState<Pedido | null>(null);
 
@@ -60,36 +59,25 @@ export function PedidosList() {
 
   const openModal = () => {
     setEditingPedido(null);
-    setCreateError(null);
     setIsModalOpen(true);
   };
 
   const openEditModal = (pedido: Pedido) => {
     setEditingPedido(pedido);
-    setCreateError(null);
     setIsModalOpen(true);
   };
 
   const closeModal = () => {
-    setCreateError(null);
     setEditingPedido(null);
     setIsModalOpen(false);
   };
 
   const handleCreate = async (data: PedidoCreateInput) => {
     setIsSubmitting(true);
-    setCreateError(null);
     try {
       await pedidosService.create(data);
       closeModal();
       refresh();
-    } catch (err) {
-      console.error('[PedidosList] Error al crear el pedido', err);
-      setCreateError(
-        err instanceof ApiError
-          ? err.message
-          : 'Error al crear el pedido',
-      );
     } finally {
       setIsSubmitting(false);
     }
@@ -99,18 +87,10 @@ export function PedidosList() {
     if (!editingPedido) return;
 
     setIsSubmitting(true);
-    setCreateError(null);
     try {
       await pedidosService.update(editingPedido.id, data);
       closeModal();
       refresh();
-    } catch (err) {
-      console.error('[PedidosList] Error al actualizar el pedido', err);
-      setCreateError(
-        err instanceof ApiError
-          ? err.message
-          : 'Error al actualizar el pedido',
-      );
     } finally {
       setIsSubmitting(false);
     }
@@ -183,7 +163,6 @@ export function PedidosList() {
         title={editingPedido ? 'Editar pedido' : 'Nuevo pedido'}
         onClose={closeModal}
       >
-        {createError && <div className="alert-error">{createError}</div>}
         <PedidoForm
           key={editingPedido?.id ?? 'new'}
           onSubmit={editingPedido ? handleUpdate : handleCreate}

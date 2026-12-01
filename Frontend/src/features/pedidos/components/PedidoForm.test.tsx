@@ -10,6 +10,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PedidoForm } from './PedidoForm';
 import { useCentrosPedido } from '../hooks/useCentrosPedido';
+import { DuplicatePedidoError } from '../services/pedidosService';
 
 vi.mock('../hooks/useCentrosPedido', () => ({
   useCentrosPedido: vi.fn(),
@@ -110,6 +111,33 @@ describe('PedidoForm', () => {
     });
   });
 
+  it('shows the duplicate message returned by the service', async () => {
+    const user = userEvent.setup();
+    const message =
+      'Ya existe un pedido con estos datos (centro, zona, dirección, destinatario y fecha prevista). Por favor, modifique la información.';
+    const serviceCreate = vi
+      .fn()
+      .mockRejectedValue(new DuplicatePedidoError(message));
+
+    render(
+      <PedidoForm
+        onSubmit={async (data) => {
+          await serviceCreate(data);
+        }}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    await user.type(screen.getByLabelText('Destinatario'), 'Ana Pérez');
+    await user.type(screen.getByLabelText('Dirección'), 'Calle 23 #10');
+    await user.selectOptions(screen.getByLabelText('Centro'), '1');
+    await user.selectOptions(screen.getByLabelText('Zona'), '10');
+    await user.click(screen.getByRole('button', { name: 'Crear pedido' }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(serviceCreate).toHaveBeenCalledTimes(1);
+  });
+
   it('loads initial values when editing an order', () => {
     render(
       <PedidoForm
@@ -142,6 +170,16 @@ describe('PedidoForm', () => {
     expect(
       screen.getByRole('button', { name: 'Guardar cambios' }),
     ).toBeInTheDocument();
+  });
+
+  it('disables the submit button while the request is in progress', () => {
+    render(
+      <PedidoForm onSubmit={vi.fn()} onCancel={vi.fn()} isSubmitting />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Guardando...' }),
+    ).toBeDisabled();
   });
 
   it('calls onCancel when the cancel button is clicked', async () => {

@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import {
   AccesoDenegado,
   RecursoNoEncontrado,
@@ -7,6 +8,7 @@ import type {
   CambiosPedido,
   CoordenadasPedido,
 } from '../../domain/Pedido.js';
+import { DUPLICATE_PEDIDO_MESSAGE } from '../../domain/PedidoMessages.js';
 import type {
   ActualizarPedidoInput,
   ContextoPedido,
@@ -66,14 +68,18 @@ export class ActualizarPedidoUseCase {
       contexto,
     );
 
+    const destinatario = input.destinatario?.trim();
+    const direccion = input.direccion?.trim();
+    const idCentro = input.idCentro ?? pedido.idCentro;
+    const idZona = input.idZona ?? pedido.idZona;
+    const fechaPrevista = input.fechaPrevista ?? pedido.fechaPrevista;
+
     const cambios: CambiosPedido = {
       ...(input.prioridad !== undefined ? { prioridad: input.prioridad } : {}),
       ...(input.tipoEntrega !== undefined
         ? { tipoEntrega: input.tipoEntrega }
         : {}),
-      ...(input.destinatario !== undefined
-        ? { destinatario: input.destinatario }
-        : {}),
+      ...(destinatario !== undefined ? { destinatario } : {}),
       ...(input.idCentro !== undefined ? { idCentro: input.idCentro } : {}),
       ...(input.idZona !== undefined ? { idZona: input.idZona } : {}),
       ...(input.idParada !== undefined ? { idParada: input.idParada } : {}),
@@ -83,6 +89,20 @@ export class ActualizarPedidoUseCase {
         : {}),
       ...(input.estado !== undefined ? { estado: input.estado } : {}),
     };
+
+    if (fechaPrevista) {
+      const duplicado = await this.repo.findDuplicate({
+        idCentro,
+        idZona,
+        direccion: direccion ?? pedido.direccion,
+        destinatario: destinatario ?? pedido.destinatario,
+        fechaPrevista,
+      });
+
+      if (duplicado && duplicado.id !== id) {
+        throw new ConflictException(DUPLICATE_PEDIDO_MESSAGE);
+      }
+    }
 
     if (input.estado !== undefined) {
       if (input.estado === 'entregado') {
@@ -94,9 +114,9 @@ export class ActualizarPedidoUseCase {
       }
     }
 
-    if (input.direccion !== undefined) {
-      const coordenadas = await this.resolverCoordenadas(input.direccion);
-      cambios.direccion = input.direccion;
+    if (direccion !== undefined) {
+      const coordenadas = await this.resolverCoordenadas(direccion);
+      cambios.direccion = direccion;
       cambios.coordenadas = coordenadas;
     }
 

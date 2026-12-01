@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AccesoDenegado,
@@ -8,12 +9,14 @@ import {
   Pedido,
   type PedidoParams,
 } from '../../domain/Pedido.js';
+import { DUPLICATE_PEDIDO_MESSAGE } from '../../domain/PedidoMessages.js';
 import type { ContextoPedido } from '../dto/PedidoDtos.js';
 import { CrearPedidoUseCase } from './CrearPedidoUseCase.js';
 
 const repo = vi.hoisted(() => ({
   guardar: vi.fn(),
   buscarPorId: vi.fn(),
+  findDuplicate: vi.fn(),
   listar: vi.fn(),
   eliminar: vi.fn(),
 }));
@@ -81,6 +84,7 @@ describe('CrearPedidoUseCase', () => {
     geocodificacion.modoEstricto = false;
     centros.puedeCrearPedidos.mockResolvedValue(true);
     centros.zonaPerteneceAlCentro.mockResolvedValue(true);
+    repo.findDuplicate.mockResolvedValue(null);
     repo.guardar.mockResolvedValue(pedidoPersistido());
     useCase = new CrearPedidoUseCase(
       repo as any,
@@ -111,6 +115,24 @@ describe('CrearPedidoUseCase', () => {
     expect(guardado.estado).toBe('pendiente');
     expect(guardado.fechaEntrega).toBeNull();
     expect(resultado.id).toBe(1);
+  });
+
+  it('rechaza duplicados antes de geocodificar y persistir', async () => {
+    repo.findDuplicate.mockResolvedValue(pedidoPersistido());
+
+    const ejecucion = useCase.execute(input, contexto);
+    await expect(ejecucion).rejects.toBeInstanceOf(ConflictException);
+    await expect(ejecucion).rejects.toThrow(DUPLICATE_PEDIDO_MESSAGE);
+
+    expect(repo.findDuplicate).toHaveBeenCalledWith({
+      idCentro: input.idCentro,
+      idZona: input.idZona,
+      direccion: input.direccion,
+      destinatario: input.destinatario,
+      fechaPrevista: new Date('2026-12-02T12:00:00.000Z'),
+    });
+    expect(geocodificacion.geocodificar).not.toHaveBeenCalled();
+    expect(repo.guardar).not.toHaveBeenCalled();
   });
 
   it('calcula la fecha prevista según la prioridad urgente', async () => {

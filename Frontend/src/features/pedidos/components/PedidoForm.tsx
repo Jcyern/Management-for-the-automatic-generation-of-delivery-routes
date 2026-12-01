@@ -27,7 +27,7 @@ interface PedidoFormData {
 
 interface PedidoFormProps {
   /** Callback fired with the order payload when the user submits. */
-  onSubmit: (data: PedidoCreateInput) => void;
+  onSubmit: (data: PedidoCreateInput) => void | Promise<void>;
 
   /** Callback fired when the user cancels. */
   onCancel: () => void;
@@ -75,6 +75,7 @@ export function PedidoForm({
   const [errors, setErrors] = useState<
     Partial<Record<keyof PedidoFormData, string>>
   >({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const zonasDisponibles = useMemo(() => {
     const centro = centros.find((item) => item.id === Number(data.centroId));
@@ -86,6 +87,7 @@ export function PedidoForm({
     value: PedidoFormData[K],
   ) => {
     setData((prev) => ({ ...prev, [key]: value }));
+    setSubmitError(null);
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
   };
 
@@ -100,6 +102,7 @@ export function PedidoForm({
       centroId: e.target.value,
       zonaId: '',
     }));
+    setSubmitError(null);
     setErrors((prev) => ({ ...prev, centroId: undefined, zonaId: undefined }));
   };
 
@@ -139,19 +142,29 @@ export function PedidoForm({
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (isSubmitting || !validate()) return;
 
-    onSubmit({
-      destinatario: data.destinatario.trim(),
-      direccion: data.direccion.trim(),
-      centroId: Number(data.centroId),
-      zonaId: Number(data.zonaId),
-      tipoEntrega: data.tipoEntrega,
-      prioridad: data.prioridad,
-      ...(data.fechaPrevista ? { fechaPrevista: data.fechaPrevista } : {}),
-    });
+    setSubmitError(null);
+
+    try {
+      await onSubmit({
+        destinatario: data.destinatario.trim(),
+        direccion: data.direccion.trim(),
+        centroId: Number(data.centroId),
+        zonaId: Number(data.zonaId),
+        tipoEntrega: data.tipoEntrega,
+        prioridad: data.prioridad,
+        ...(data.fechaPrevista ? { fechaPrevista: data.fechaPrevista } : {}),
+      });
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo guardar el pedido.',
+      );
+    }
   };
 
   return (
@@ -292,6 +305,8 @@ export function PedidoForm({
           )}
         </div>
       </div>
+
+      {submitError && <div className="alert-error">{submitError}</div>}
 
       <div className="pedido-form-actions">
         <button

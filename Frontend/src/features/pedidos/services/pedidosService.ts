@@ -1,4 +1,4 @@
-import { request } from '../../../lib/apiClient';
+import { ApiError, request } from '../../../lib/apiClient';
 import type {
   CentroPedidoOption,
   EstadoPedido,
@@ -77,6 +77,30 @@ function buildQuery(filters: PedidoFilters): string {
 }
 
 /**
+ * Raised when the backend rejects an order because it already exists.
+ */
+export class DuplicatePedidoError extends Error {
+  /**
+   * @param message Human-readable duplicate message.
+   */
+  constructor(message: string) {
+    super(message);
+    this.name = 'DuplicatePedidoError';
+  }
+}
+
+/**
+ * Converts a 409 response into a duplicate-order error.
+ *
+ * @param error Error thrown by the API client.
+ */
+function throwIfDuplicate(error: unknown): void {
+  if (error instanceof ApiError && error.status === 409) {
+    throw new DuplicatePedidoError(error.message);
+  }
+}
+
+/**
  * Service for the order (Pedido) endpoints.
  *
  * Only knows paths, HTTP methods and payloads. The base URL, JWT and
@@ -140,22 +164,27 @@ export const pedidosService = {
    * @returns The created order.
    */
   async create(data: PedidoCreateInput): Promise<Pedido> {
-    const created = await request<BackendPedido>('/order', {
-      method: 'POST',
-      body: JSON.stringify({
-        destinatario: data.destinatario,
-        direccion: data.direccion,
-        idCentro: data.centroId,
-        idZona: data.zonaId,
-        tipoEntrega: data.tipoEntrega,
-        prioridad: data.prioridad,
-        ...(data.fechaPrevista
-          ? { fechaPrevista: new Date(data.fechaPrevista).toISOString() }
-          : {}),
-      }),
-    });
+    try {
+      const created = await request<BackendPedido>('/order', {
+        method: 'POST',
+        body: JSON.stringify({
+          destinatario: data.destinatario,
+          direccion: data.direccion,
+          idCentro: data.centroId,
+          idZona: data.zonaId,
+          tipoEntrega: data.tipoEntrega,
+          prioridad: data.prioridad,
+          ...(data.fechaPrevista
+            ? { fechaPrevista: new Date(data.fechaPrevista).toISOString() }
+            : {}),
+        }),
+      });
 
-    return aPedido(created);
+      return aPedido(created);
+    } catch (error) {
+      throwIfDuplicate(error);
+      throw error;
+    }
   },
 
   /**
@@ -169,28 +198,35 @@ export const pedidosService = {
    * @returns The updated order.
    */
   async update(id: string, data: PedidoUpdateInput): Promise<Pedido> {
-    const updated = await request<BackendPedido>(`/order/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        ...(data.destinatario !== undefined
-          ? { destinatario: data.destinatario }
-          : {}),
-        ...(data.direccion !== undefined ? { direccion: data.direccion } : {}),
-        ...(data.centroId !== undefined ? { idCentro: data.centroId } : {}),
-        ...(data.zonaId !== undefined ? { idZona: data.zonaId } : {}),
-        ...(data.tipoEntrega !== undefined
-          ? { tipoEntrega: data.tipoEntrega }
-          : {}),
-        ...(data.prioridad !== undefined
-          ? { prioridad: data.prioridad }
-          : {}),
-        ...(data.fechaPrevista
-          ? { fechaPrevista: new Date(data.fechaPrevista).toISOString() }
-          : {}),
-      }),
-    });
+    try {
+      const updated = await request<BackendPedido>(`/order/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          ...(data.destinatario !== undefined
+            ? { destinatario: data.destinatario }
+            : {}),
+          ...(data.direccion !== undefined
+            ? { direccion: data.direccion }
+            : {}),
+          ...(data.centroId !== undefined ? { idCentro: data.centroId } : {}),
+          ...(data.zonaId !== undefined ? { idZona: data.zonaId } : {}),
+          ...(data.tipoEntrega !== undefined
+            ? { tipoEntrega: data.tipoEntrega }
+            : {}),
+          ...(data.prioridad !== undefined
+            ? { prioridad: data.prioridad }
+            : {}),
+          ...(data.fechaPrevista
+            ? { fechaPrevista: new Date(data.fechaPrevista).toISOString() }
+            : {}),
+        }),
+      });
 
-    return aPedido(updated);
+      return aPedido(updated);
+    } catch (error) {
+      throwIfDuplicate(error);
+      throw error;
+    }
   },
 
   /**

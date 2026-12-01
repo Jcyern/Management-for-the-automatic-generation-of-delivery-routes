@@ -58,9 +58,7 @@ export class PedidoController {
   ) {
     return this.crear.execute(
       {
-        ...(dto.prioridad !== undefined
-          ? { prioridad: dto.prioridad }
-          : {}),
+        ...(dto.prioridad !== undefined ? { prioridad: dto.prioridad } : {}),
         ...(dto.tipoEntrega !== undefined
           ? { tipoEntrega: dto.tipoEntrega }
           : {}),

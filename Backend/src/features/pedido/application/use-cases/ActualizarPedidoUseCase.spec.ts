@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AccesoDenegado,
@@ -8,12 +9,14 @@ import {
   Pedido,
   type PedidoParams,
 } from '../../domain/Pedido.js';
+import { DUPLICATE_PEDIDO_MESSAGE } from '../../domain/PedidoMessages.js';
 import type { ContextoPedido } from '../dto/PedidoDtos.js';
 import { ActualizarPedidoUseCase } from './ActualizarPedidoUseCase.js';
 
 const repo = vi.hoisted(() => ({
   guardar: vi.fn(),
   buscarPorId: vi.fn(),
+  findDuplicate: vi.fn(),
   listar: vi.fn(),
   eliminar: vi.fn(),
 }));
@@ -74,6 +77,7 @@ describe('ActualizarPedidoUseCase', () => {
     centros.puedeCrearPedidos.mockResolvedValue(true);
     centros.zonaPerteneceAlCentro.mockResolvedValue(true);
     repo.buscarPorId.mockResolvedValue(pedidoPersistido());
+    repo.findDuplicate.mockResolvedValue(null);
     repo.guardar.mockImplementation(async (pedido: Pedido) => pedido);
     useCase = new ActualizarPedidoUseCase(
       repo as any,
@@ -151,6 +155,42 @@ describe('ActualizarPedidoUseCase', () => {
       useCase.execute(1, { idZona: 4 }, contexto),
     ).rejects.toBeInstanceOf(ReglaDeNegocioViolada);
     expect(repo.guardar).not.toHaveBeenCalled();
+  });
+
+  it('rechaza un pedido duplicado antes de persistir', async () => {
+    repo.findDuplicate.mockResolvedValue(pedidoPersistido({ id: 2 }));
+
+    const ejecucion = useCase.execute(
+      1,
+      { destinatario: 'Luis Gómez' },
+      contexto,
+    );
+    await expect(ejecucion).rejects.toBeInstanceOf(ConflictException);
+    await expect(ejecucion).rejects.toThrow(DUPLICATE_PEDIDO_MESSAGE);
+
+    expect(repo.findDuplicate).toHaveBeenCalledWith({
+      idCentro: 1,
+      idZona: 3,
+      direccion: 'Calle 23 #10',
+      destinatario: 'Luis Gómez',
+      fechaPrevista: new Date('2026-01-01T00:00:00.000Z'),
+    });
+    expect(repo.guardar).not.toHaveBeenCalled();
+  });
+
+  it('ignora el propio pedido al comprobar duplicados', async () => {
+    repo.findDuplicate.mockResolvedValue(pedidoPersistido({ id: 1 }));
+
+    await useCase.execute(1, { prioridad: 'urgente' }, contexto);
+
+    expect(repo.findDuplicate).toHaveBeenCalledWith({
+      idCentro: 1,
+      idZona: 3,
+      direccion: 'Calle 23 #10',
+      destinatario: 'Ana Pérez',
+      fechaPrevista: new Date('2026-01-01T00:00:00.000Z'),
+    });
+    expect(repo.guardar).toHaveBeenCalledTimes(1);
   });
 
   it('registra la fecha de entrega al marcar el pedido como entregado', async () => {
