@@ -41,5 +41,6 @@ import { PrismaModule } from '../../prismaModule/prisma.module.js';
       inject: [FLOTA_REPOSITORY],
     },
   ],
+  exports: [FLOTA_REPOSITORY],
 })
 export class FlotaHexModule {}

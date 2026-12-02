@@ -3,6 +3,14 @@ import { Repartidor } from '../../../domain/Repartidor.js';
 import type { RepartidorRepositoryPort, RepartidorConRelaciones } from '../../../application/ports/RepartidorRepositoryPort.js';
 import { PrismaService } from '../../../../../prismaModule/prisma.service.js';
 
+interface RepartidorConRelacionesRow {
+  idUser: number;
+  nombre: string;
+  edad: number;
+  flota: { id: number; nombre: string };
+  centros: Array<{ id: number; nombre: string }>;
+}
+
 @Injectable()
 export class PrismaRepartidorRepository implements RepartidorRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
@@ -54,7 +62,7 @@ export class PrismaRepartidorRepository implements RepartidorRepositoryPort {
     const rows = await this.prisma.repartidor.findMany({
       include: { flota: { select: { id: true, nombre: true } }, centros: { select: { id: true, nombre: true } } },
     });
-    return rows.map(this.mapearConRelaciones);
+    return rows.map((row) => this.mapearConRelaciones(row));
   }
 
   async obtenerConRelaciones(idUser: number): Promise<RepartidorConRelaciones | null> {
@@ -78,7 +86,18 @@ export class PrismaRepartidorRepository implements RepartidorRepositoryPort {
     return Repartidor.rehidratar({ idUser: row.idUser, nombre: row.nombre, edad: row.edad, idFlota: row.idFlota, centrosIds: [] });
   }
 
-  private mapearConRelaciones(r: any): RepartidorConRelaciones {
-    return { idUser: r.idUser, nombre: r.nombre, edad: r.edad, flota: r.flota, centros: r.centros };
+  private mapearConRelaciones(
+    r: RepartidorConRelacionesRow,
+  ): RepartidorConRelaciones {
+    return {
+      idUser: r.idUser,
+      nombre: r.nombre,
+      edad: r.edad,
+      flota: { id: r.flota.id, nombre: r.flota.nombre },
+      centros: r.centros.map((centro) => ({
+        id: centro.id,
+        nombre: centro.nombre,
+      })),
+    };
   }
 }
