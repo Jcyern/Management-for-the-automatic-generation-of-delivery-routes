@@ -8,6 +8,8 @@ import {
   Building2,
   Users,
   MapPin,
+  Layers,
+  Truck,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../../features/auth/context/AuthContext';
@@ -23,6 +25,8 @@ const ICON_MAP: Record<string, LucideIcon> = {
   Building2,
   Users,
   MapPin,
+  Layers,
+  Truck,
 };
 
 /**

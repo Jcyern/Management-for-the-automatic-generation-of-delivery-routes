@@ -9,6 +9,8 @@ import { PedidosList } from './features/pedidos/pages/PedidosList/PedidosList';
 import { ZonasList } from './features/zonas/pages/ZonasList/ZonasList';
 import { CentrosList } from './features/centros/pages/CentrosList/CentrosList';
 import { RutasList } from './features/rutas/pages/RutasList/RutasList';
+import { FlotasList } from './features/flotas/pages/FlotasList/FlotasList';
+import { VehiculosList } from './features/vehiculos/pages/VehiculosList/VehiculosList';
 
 /**
  * Route wrapper that only allows access to authenticated users.
@@ -87,6 +89,22 @@ function AppRoutes() {
           element={
             <RoleRoute allowedRoles={['admin', 'supervisor', 'logistico', 'repartidor']}>
               <CentrosList />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/dashboard/flotas"
+          element={
+            <RoleRoute allowedRoles={['admin']}>
+              <FlotasList />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/dashboard/vehiculos"
+          element={
+            <RoleRoute allowedRoles={['admin']}>
+              <VehiculosList />
             </RoleRoute>
           }
         />
