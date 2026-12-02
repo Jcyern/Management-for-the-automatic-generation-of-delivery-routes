@@ -16,7 +16,35 @@ export interface CrearAsignacionRutaInput {
   fecha: Date;
 }
 
-/** Persistence operations required by the route-assignment use case. */
+/** Route data required before registering a supervisor validation. */
+export interface RutaParaValidacion {
+  id: number;
+  estado: string;
+  validada: { idSupervisor: number; aprobadoRechazado: boolean } | null;
+  pedidos: Array<{ idCentro: number }>;
+  zonasCubiertas: Array<{ centros: Array<{ id: number }> }>;
+}
+
+/** Data required to persist a supervisor validation. */
+export interface CrearValidacionRutaInput {
+  idRuta: number;
+  idSupervisor: number;
+  fecha: Date;
+  observaciones: string | null;
+  aprobadoRechazado: boolean;
+}
+
+/** Supervisor validation returned after persistence. */
+export interface ValidacionRutaCreada {
+  idRuta: number;
+  idSupervisor: number;
+  fecha: Date;
+  observaciones: string | null;
+  aprobadoRechazado: boolean;
+  supervisor: unknown;
+}
+
+/** Persistence operations required by the route use cases. */
 export interface RutaRepositoryPort {
   findAssignment(
     idRuta: number,
@@ -28,4 +56,9 @@ export interface RutaRepositoryPort {
   createAssignment(
     data: CrearAsignacionRutaInput,
   ): Promise<AsignacionRuta>;
+  findRutaParaValidacion(idRuta: number): Promise<RutaParaValidacion | null>;
+  findCentrosAutorizados(userId: number, rol: string): Promise<number[]>;
+  createValidation(
+    data: CrearValidacionRutaInput,
+  ): Promise<ValidacionRutaCreada>;
 }

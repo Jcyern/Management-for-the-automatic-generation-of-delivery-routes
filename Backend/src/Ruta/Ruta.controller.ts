@@ -3,6 +3,7 @@ import { RutaService, type RutaContexto } from './Ruta.service.js';
 import { CreateRutaDto, UpdateRutaDto, AsignarRutaDto, ValidarRutaDto, IniciarRutaDto } from './dto/Ruta.dto.js';
 import { Roles } from '../features/auth/adapters/inbound/http/RolesDecorator.js';
 import { RolEfectivo } from '../features/auth/domain/RolEfectivo.js';
+import { ValidarRutaUseCase } from '../features/ruta/application/use-cases/ValidarRutaUseCase.js';
 
 interface PeticionAutenticada {
   user: { userId: number; rol: RolEfectivo };
@@ -10,7 +11,10 @@ interface PeticionAutenticada {
 
 @Controller('ruta')
 export class RutaController {
-  constructor(private readonly rutaService: RutaService) {}
+  constructor(
+    private readonly rutaService: RutaService,
+    private readonly validarRutaUseCase: ValidarRutaUseCase,
+  ) {}
 
   /**
    * Crea una ruta generada automáticamente a partir de los pedidos indicados.
@@ -61,7 +65,11 @@ export class RutaController {
   }
 
   @Put(':id')
-  @Roles(RolEfectivo.SUPERVISOR, RolEfectivo.ADMINISTRADOR)
+  @Roles(
+    RolEfectivo.LOGISTICO,
+    RolEfectivo.SUPERVISOR,
+    RolEfectivo.ADMINISTRADOR,
+  )
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateRutaDto,
@@ -71,7 +79,11 @@ export class RutaController {
   }
 
   @Delete(':id')
-  @Roles(RolEfectivo.SUPERVISOR, RolEfectivo.ADMINISTRADOR)
+  @Roles(
+    RolEfectivo.LOGISTICO,
+    RolEfectivo.SUPERVISOR,
+    RolEfectivo.ADMINISTRADOR,
+  )
   remove(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: PeticionAutenticada,
@@ -101,12 +113,14 @@ export class RutaController {
     @Body() dto: ValidarRutaDto,
     @Req() req: PeticionAutenticada,
   ) {
-    return this.rutaService.validarRuta(
-      id,
-      dto,
-      req.user.userId,
-      req.user.rol,
-    );
+    return this.validarRutaUseCase.execute({
+      idRuta: id,
+      idSupervisor: req.user.userId,
+      rol: req.user.rol,
+      fecha: new Date(dto.fecha),
+      observaciones: dto.observaciones,
+      aprobadoRechazado: dto.aprobadoRechazado,
+    });
   }
 
   @Put(':id/iniciar')

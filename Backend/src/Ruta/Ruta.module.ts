@@ -10,6 +10,7 @@ import {
   type RutaRepositoryPort,
 } from '../features/ruta/application/ports/RutaRepositoryPort.js';
 import { AsignarRutaUseCase } from '../features/ruta/application/use-cases/AsignarRutaUseCase.js';
+import { ValidarRutaUseCase } from '../features/ruta/application/use-cases/ValidarRutaUseCase.js';
 
 @Module({
   imports: [GrafoModule],
@@ -20,6 +21,11 @@ import { AsignarRutaUseCase } from '../features/ruta/application/use-cases/Asign
     {
       provide: AsignarRutaUseCase,
       useFactory: (repo: RutaRepositoryPort) => new AsignarRutaUseCase(repo),
+      inject: [RUTA_REPOSITORY],
+    },
+    {
+      provide: ValidarRutaUseCase,
+      useFactory: (repo: RutaRepositoryPort) => new ValidarRutaUseCase(repo),
       inject: [RUTA_REPOSITORY],
     },
   ],

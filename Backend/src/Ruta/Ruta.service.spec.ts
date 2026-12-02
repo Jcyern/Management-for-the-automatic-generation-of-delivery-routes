@@ -227,6 +227,47 @@ describe('RutaService', () => {
         expect.objectContaining({ data: expect.objectContaining({ idReporte: 5 }) }),
       );
     });
+    it('permite al coordinador creador modificar una ruta rechazada y reinicia la validación', async () => {
+      prisma.ruta.findUnique.mockResolvedValue({
+        id: 1,
+        idLogistico: 5,
+        pedidos: [{ id: 10, idCentro: 1 }],
+        zonasCubiertas: [{ id: 30, centros: [{ id: 1 }] }],
+        validada: { idSupervisor: 3, aprobadoRechazado: false },
+      });
+      prisma.centroDeDistribucion.findMany.mockResolvedValue([{ id: 1 }]);
+      prisma.ruta.update.mockResolvedValue({ id: 1 });
+
+      await expect(
+        service.update(
+          1,
+          { fechaRealizacion: '2026-12-04T10:00:00Z' },
+          { userId: 5, rol: RolEfectivo.LOGISTICO },
+        ),
+      ).resolves.toEqual({ id: 1 });
+
+      expect(prisma.validar.deleteMany).toHaveBeenCalledWith({
+        where: { idRuta: 1 },
+      });
+    });
+
+    it('no permite al coordinador creador modificar una ruta que aún no fue rechazada', async () => {
+      prisma.ruta.findUnique.mockResolvedValue({
+        id: 1,
+        idLogistico: 5,
+        pedidos: [{ id: 10, idCentro: 1 }],
+        zonasCubiertas: [{ id: 30, centros: [{ id: 1 }] }],
+        validada: null,
+      });
+
+      await expect(
+        service.update(
+          1,
+          { fechaRealizacion: '2026-12-04T10:00:00Z' },
+          { userId: 5, rol: RolEfectivo.LOGISTICO },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+    });
   });
 
   describe('asignarRuta', () => {
@@ -279,23 +320,19 @@ describe('RutaService', () => {
       );
       expect(asignarRutaUseCase.execute).not.toHaveBeenCalled();
     });
-  });
 
-  describe('validarRuta', () => {
-    const dtoValidar = { fecha: '2026-11-04T10:00:00Z', aprobadoRechazado: true };
+    it('no delega la asignación si la ruta fue rechazada', async () => {
+      prisma.ruta.findUnique.mockResolvedValue({
+        id: 1,
+        estado: EstadoRuta.Pendiente,
+        asignada: null,
+        validada: { aprobadoRechazado: false },
+      });
 
-    it('registra la validación sin cambiar el estado de la ruta', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({ id: 1, estado: EstadoRuta.Pendiente, validada: null });
-      prisma.validar.create.mockResolvedValue({ idRuta: 1, aprobadoRechazado: true });
-
-      await expect(service.validarRuta(1, dtoValidar, 3)).resolves.toBeDefined();
-      expect(prisma.validar.create).toHaveBeenCalled();
-      expect(prisma.ruta.update).not.toHaveBeenCalled();
-    });
-
-    it('lanza error si la ruta ya fue validada', async () => {
-      prisma.ruta.findUnique.mockResolvedValue({ id: 1, estado: EstadoRuta.Pendiente, validada: { idRuta: 1 } });
-      await expect(service.validarRuta(1, dtoValidar, 3)).rejects.toThrow('Esta ruta ya fue validada.');
+      await expect(service.asignarRuta(1, dtoAsignar, 2)).rejects.toThrow(
+        'No se puede asignar una ruta rechazada.',
+      );
+      expect(asignarRutaUseCase.execute).not.toHaveBeenCalled();
     });
   });
 
@@ -430,6 +467,29 @@ describe('RutaService', () => {
       await expect(
         service.remove(1, { userId: 9, rol: RolEfectivo.ADMINISTRADOR }),
       ).resolves.toEqual({ id: 1 });
+    });
+    it('permite al coordinador creador eliminar una ruta rechazada', async () => {
+      prisma.ruta.findUnique.mockResolvedValue({
+        ...rutaBase,
+        idLogistico: 5,
+        validada: { idSupervisor: 3, aprobadoRechazado: false },
+      });
+
+      await expect(
+        service.remove(1, { userId: 5, rol: RolEfectivo.LOGISTICO }),
+      ).resolves.toEqual({ id: 1 });
+    });
+
+    it('rechaza al coordinador que no creó la ruta rechazada', async () => {
+      prisma.ruta.findUnique.mockResolvedValue({
+        ...rutaBase,
+        idLogistico: 8,
+        validada: { idSupervisor: 3, aprobadoRechazado: false },
+      });
+
+      await expect(
+        service.remove(1, { userId: 5, rol: RolEfectivo.LOGISTICO }),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 

@@ -4,7 +4,7 @@ import { GrafoService } from '../grafo/grafo.service.js';
 import { haversineKm, tiempoEstimadoMin } from '../geo/geo.utils.js';
 import type { Coordenadas } from '../geo/geo.types.js';
 import type { Criterio } from '../grafo/dto/camino.dto.js';
-import { CreateRutaDto, UpdateRutaDto, AsignarRutaDto, ValidarRutaDto, IniciarRutaDto } from './dto/Ruta.dto.js';
+import { CreateRutaDto, UpdateRutaDto, AsignarRutaDto, IniciarRutaDto } from './dto/Ruta.dto.js';
 import { EstadoRuta, Prisma } from '../generated/prisma/client.js';
 import { RolEfectivo } from '../features/auth/domain/RolEfectivo.js';
 import { AsignarRutaUseCase } from '../features/ruta/application/use-cases/AsignarRutaUseCase.js';
@@ -180,7 +180,9 @@ export class RutaService {
         where: { id: ruta.id },
         include: {
           logistico: true,
-          zonasCubiertas: true,
+          zonasCubiertas: {
+            include: { centros: { select: { id: true, nombre: true } } },
+          },
           pedidos: true,
           paradas: { orderBy: { orden: 'asc' }, include: { pedidoAsociados: true } },
         },
@@ -209,7 +211,7 @@ export class RutaService {
       where,
       include: {
         logistico: true,
-        zonasCubiertas: { include: { centros: { select: { id: true } } } },
+        zonasCubiertas: { include: { centros: { select: { id: true, nombre: true } } } },
         pedidos: true,
         asignada: true,
         validada: true,
@@ -245,9 +247,11 @@ export class RutaService {
   }
 
   /**
-   * Overwrites a route when the user is an administrator or the supervisor
-   * that validated it. New orders must still belong to the route center and
-   * must not be assigned to another route.
+   * Overwrites a route when the user is an administrator, the supervisor that
+   * validated it, or the coordinator that created it after a rejection.
+   * Coordinator edits clear the previous rejection so the route can be
+   * validated again. New orders must still belong to the route center and must
+   * not be assigned to another route.
    */
   async update(
     id: number,
@@ -255,7 +259,7 @@ export class RutaService {
     contexto: RutaContexto = CONTEXTO_ADMIN,
   ) {
     const ruta = await this.cargarRuta(id);
-    this.asegurarPuedeModificarRuta(ruta, contexto);
+    const reiniciarValidacion = this.asegurarPuedeModificarRuta(ruta, contexto);
 
     if (!this.esAdmin(contexto)) {
       await this.asegurarCentroDeRuta(ruta, contexto.userId, contexto.rol);
@@ -281,26 +285,34 @@ export class RutaService {
       proporcionPedidosTipoEntrega = this.calcularProporcionClasificados(pedidos);
     }
 
-    return this.prisma.ruta.update({
-      where: { id },
-      data: {
-        ...data,
-        ...(idReporte !== undefined ? { idReporte } : {}),
-        ...(fechaRealizacion ? { fechaRealizacion: new Date(fechaRealizacion) } : {}),
-        ...(zonasIds ? { zonasCubiertas: { set: zonasIds.map(id => ({ id })) } } : {}),
-        ...(pedidosIds
-          ? {
-              pedidos: { set: pedidosIds.map(pedidoId => ({ id: pedidoId })) },
-              cantidadTotalPedidos,
-              proporcionPedidosTipoEntrega,
-            }
-          : {}),
-      },
-      include: {
-        logistico: true,
-        zonasCubiertas: { include: { centros: { select: { id: true } } } },
-        pedidos: true,
+    return this.prisma.$transaction(async (tx) => {
+      const actualizada = await tx.ruta.update({
+        where: { id },
+        data: {
+          ...data,
+          ...(idReporte !== undefined ? { idReporte } : {}),
+          ...(fechaRealizacion ? { fechaRealizacion: new Date(fechaRealizacion) } : {}),
+          ...(zonasIds ? { zonasCubiertas: { set: zonasIds.map(id => ({ id })) } } : {}),
+          ...(pedidosIds
+            ? {
+                pedidos: { set: pedidosIds.map(pedidoId => ({ id: pedidoId })) },
+                cantidadTotalPedidos,
+                proporcionPedidosTipoEntrega,
+              }
+            : {}),
+        },
+        include: {
+          logistico: true,
+          zonasCubiertas: { include: { centros: { select: { id: true, nombre: true } } } },
+          pedidos: true,
+        }
+      });
+
+      if (reiniciarValidacion) {
+        await tx.validar.deleteMany({ where: { idRuta: id } });
       }
+
+      return actualizada;
     });
   }
 
@@ -308,8 +320,8 @@ export class RutaService {
    * Deletes a route and its dependent assignments, validations and stops.
    *
    * Administrators may remove assigned routes as an override. Other users must
-   * be the supervisor that validated the route and may not delete it while it
-   * is assigned or running.
+   * be the supervisor that validated the route or the coordinator that created
+   * a rejected route, and may not delete it while it is assigned or running.
    */
   async remove(id: number, contexto: RutaContexto = CONTEXTO_ADMIN) {
     const ruta = await this.cargarRuta(id);
@@ -319,10 +331,15 @@ export class RutaService {
       const esSupervisorValidador =
         contexto.rol === RolEfectivo.SUPERVISOR &&
         ruta.validada?.idSupervisor === contexto.userId;
+      const esCoordinadorCreadorRechazado =
+        contexto.rol === RolEfectivo.LOGISTICO &&
+        ruta.idLogistico === contexto.userId &&
+        ruta.validada !== null &&
+        !ruta.validada.aprobadoRechazado;
 
-      if (!esSupervisorValidador) {
+      if (!esSupervisorValidador && !esCoordinadorCreadorRechazado) {
         throw new ForbiddenException(
-          'Solo un administrador o el supervisor que validó la ruta puede eliminarla.',
+          'Solo un administrador, el supervisor que validó la ruta o el coordinador creador de una ruta rechazada puede eliminarla.',
         );
       }
 
@@ -382,6 +399,9 @@ export class RutaService {
     if (ruta.estado !== EstadoRuta.Pendiente) {
       throw new BadRequestException('Solo se pueden asignar rutas en estado Pendiente.');
     }
+    if (ruta.validada && !ruta.validada.aprobadoRechazado) {
+      throw new BadRequestException('No se puede asignar una ruta rechazada.');
+    }
 
     return this.asignarRutaUseCase.execute({
       idRuta,
@@ -389,35 +409,6 @@ export class RutaService {
       idCoordinador,
       fecha: new Date(dto.fecha),
       idRepartidorAsignado: ruta.asignada?.idrepartidor ?? null,
-    });
-  }
-
-  async validarRuta(
-    idRuta: number,
-    dto: ValidarRutaDto,
-    idSupervisor: number,
-    rol: RolEfectivo = RolEfectivo.ADMINISTRADOR,
-  ) {
-    const ruta = await this.cargarRuta(idRuta);
-
-    if (!this.esAdmin({ userId: idSupervisor, rol })) {
-      await this.asegurarCentroDeRuta(ruta, idSupervisor, rol);
-    }
-
-    if (ruta.estado !== EstadoRuta.Pendiente) {
-      throw new BadRequestException('Solo se pueden validar rutas en estado Pendiente.');
-    }
-    if (ruta.validada) throw new BadRequestException('Esta ruta ya fue validada.');
-
-    return this.prisma.validar.create({
-      data: {
-        idRuta: idRuta,
-        idSupervisor: idSupervisor,
-        fecha: new Date(dto.fecha),
-        observaciones: dto.observaciones ?? null,
-        aprobadoRechazado: dto.aprobadoRechazado,
-      },
-      include: { supervisor: true }
     });
   }
 
@@ -521,7 +512,7 @@ export class RutaService {
       },
       include: {
         logistico: true,
-        zonasCubiertas: { include: { centros: { select: { id: true } } } },
+        zonasCubiertas: { include: { centros: { select: { id: true, nombre: true } } } },
         pedidos: true,
         asignada: true,
         validada: true,
@@ -541,9 +532,12 @@ export class RutaService {
       where: { id },
       include: {
         logistico: true,
-        zonasCubiertas: { include: { centros: { select: { id: true } } } },
+        zonasCubiertas: { include: { centros: { select: { id: true, nombre: true } } } },
         pedidos: true,
-        paradas: { orderBy: { orden: 'asc' } },
+        paradas: {
+          orderBy: { orden: 'asc' },
+          include: { pedidoAsociados: true },
+        },
         asignada: true,
         validada: true,
         realizada: true,
@@ -594,20 +588,32 @@ export class RutaService {
   }
 
   private asegurarPuedeModificarRuta(
-    ruta: { validada: { idSupervisor: number } | null },
+    ruta: {
+      idLogistico: number;
+      validada: {
+        idSupervisor: number;
+        aprobadoRechazado: boolean;
+      } | null;
+    },
     contexto: RutaContexto,
-  ): void {
-    if (this.esAdmin(contexto)) return;
+  ): boolean {
+    if (this.esAdmin(contexto)) return false;
 
     const esSupervisorValidador =
       contexto.rol === RolEfectivo.SUPERVISOR &&
       ruta.validada?.idSupervisor === contexto.userId;
+    if (esSupervisorValidador) return false;
 
-    if (!esSupervisorValidador) {
-      throw new ForbiddenException(
-        'Solo un administrador o el supervisor que validó la ruta puede modificarla.',
-      );
-    }
+    const esCoordinadorCreadorRechazado =
+      contexto.rol === RolEfectivo.LOGISTICO &&
+      ruta.idLogistico === contexto.userId &&
+      ruta.validada !== null &&
+      !ruta.validada.aprobadoRechazado;
+    if (esCoordinadorCreadorRechazado) return true;
+
+    throw new ForbiddenException(
+      'Solo un administrador, el supervisor que validó la ruta o el coordinador creador de una ruta rechazada puede modificarla.',
+    );
   }
 
   private async pedidosParaRuta(
