@@ -11,8 +11,8 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { Roles } from '../../../../../Auth/roles.decorator.js';
-import { RolEfectivo } from '../../../../../Auth/roles.js';
+import { Roles } from '../../../../auth/adapters/inbound/http/RolesDecorator.js';
+import { RolEfectivo } from '../../../../auth/domain/RolEfectivo.js';
 import type { ContextoPedido } from '../../../application/dto/PedidoDtos.js';
 import {
   CENTRO_PEDIDO_PORT,

@@ -1,8 +1,8 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put, Req } from '@nestjs/common';
 import { RutaService, type RutaContexto } from './Ruta.service.js';
 import { CreateRutaDto, UpdateRutaDto, AsignarRutaDto, ValidarRutaDto, IniciarRutaDto } from './dto/Ruta.dto.js';
-import { Roles } from '../Auth/roles.decorator.js';
-import { RolEfectivo } from '../Auth/roles.js';
+import { Roles } from '../features/auth/adapters/inbound/http/RolesDecorator.js';
+import { RolEfectivo } from '../features/auth/domain/RolEfectivo.js';
 
 interface PeticionAutenticada {
   user: { userId: number; rol: RolEfectivo };

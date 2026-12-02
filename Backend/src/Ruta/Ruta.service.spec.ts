@@ -6,7 +6,7 @@ import { GrafoService } from '../grafo/grafo.service.js';
 import { RutaService } from './Ruta.service.js';
 import { AsignarRutaUseCase } from '../features/ruta/application/use-cases/AsignarRutaUseCase.js';
 import { EstadoRuta } from '../generated/prisma/client.js';
-import { RolEfectivo } from '../Auth/roles.js';
+import { RolEfectivo } from '../features/auth/domain/RolEfectivo.js';
 
 const prisma = vi.hoisted(() => ({
   ruta: { 

@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
-import { Roles } from '../../../../../Auth/roles.decorator.js';
-import { RolEfectivo } from '../../../../../Auth/roles.js';
+import { Roles } from '../../../../auth/adapters/inbound/http/RolesDecorator.js';
+import { RolEfectivo } from '../../../../auth/domain/RolEfectivo.js';
 import { CrearFlotaUseCase } from '../../../application/use-cases/CrearFlotaUseCase.js';
 import { ActualizarFlotaUseCase } from '../../../application/use-cases/ActualizarFlotaUseCase.js';
 import { ObtenerFlotaUseCase } from '../../../application/use-cases/ObtenerFlotaUseCase.js';

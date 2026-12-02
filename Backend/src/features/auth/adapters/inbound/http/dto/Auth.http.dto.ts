@@ -10,7 +10,17 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import { RolEfectivo } from '../roles.js';
+import { RolEfectivo } from '../../../../domain/RolEfectivo.js';
+
+export class LoginDto {
+  @IsEmail()
+  @IsNotEmpty()
+  email: string;
+
+  @IsString()
+  @IsNotEmpty()
+  password: string;
+}
 
 export class RegisterDto {
   @IsEmail()
@@ -27,7 +37,6 @@ export class RegisterDto {
   @IsEnum(RolEfectivo)
   rol: RolEfectivo;
 
-  // --- Repartidor ---
   @ValidateIf((o: RegisterDto) => o.rol === RolEfectivo.REPARTIDOR)
   @IsInt()
   @IsPositive()
@@ -43,7 +52,6 @@ export class RegisterDto {
   @IsInt({ each: true })
   centrosIds?: number[];
 
-  // --- Coordinador / Supervisor / Administrador ---
   @IsOptional()
   @IsArray()
   @IsInt({ each: true })

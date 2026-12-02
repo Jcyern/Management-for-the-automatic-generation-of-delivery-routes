@@ -1,6 +1,7 @@
 import type { ArgumentsHost } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  AutenticacionFallida,
   Conflicto,
   DomainError,
   RecursoNoEncontrado,
@@ -61,6 +62,22 @@ describe('DomainExceptionFilter', () => {
         message: 'No se puede eliminar la zona.',
         error: 'Bad Request',
         codigo: 'REGLA_VIOLADA',
+      }),
+    );
+  });
+
+  it('mapea AutenticacionFallida a 401', () => {
+    const { host, status, json } = crearHost();
+
+    filtro.catch(new AutenticacionFallida('Credenciales incorrectas'), host);
+
+    expect(status).toHaveBeenCalledWith(401);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 401,
+        message: 'Credenciales incorrectas',
+        error: 'Unauthorized',
+        codigo: 'AUTENTICACION_FALLIDA',
       }),
     );
   });

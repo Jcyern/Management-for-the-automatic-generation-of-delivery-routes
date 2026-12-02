@@ -6,7 +6,7 @@ import type { Coordenadas } from '../geo/geo.types.js';
 import type { Criterio } from '../grafo/dto/camino.dto.js';
 import { CreateRutaDto, UpdateRutaDto, AsignarRutaDto, ValidarRutaDto, IniciarRutaDto } from './dto/Ruta.dto.js';
 import { EstadoRuta, Prisma } from '../generated/prisma/client.js';
-import { RolEfectivo } from '../Auth/roles.js';
+import { RolEfectivo } from '../features/auth/domain/RolEfectivo.js';
 import { AsignarRutaUseCase } from '../features/ruta/application/use-cases/AsignarRutaUseCase.js';
 
 /** Identity and role of the user running a route operation. */

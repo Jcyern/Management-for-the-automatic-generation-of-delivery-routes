@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { JWT_SECRET_FALLBACK } from './jwt.constants.js';
-import { RolEfectivo } from './roles.js';
+import { RolEfectivo } from '../../../domain/RolEfectivo.js';
+import { JWT_SECRET_FALLBACK } from './auth.constants.js';
 
 export interface JwtPayload {
   sub: number;
@@ -11,6 +11,9 @@ export interface JwtPayload {
   rol: RolEfectivo;
 }
 
+/**
+ * Passport strategy that validates bearer tokens and exposes the payload.
+ */
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   constructor(config: ConfigService) {

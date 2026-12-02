@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import {
   AccesoDenegado,
+  AutenticacionFallida,
   Conflicto,
   DomainError,
   EntidadNoProcesable,
@@ -24,6 +25,7 @@ interface HttpResponseLike {
 
 const TEXTO_ESTADO: Record<number, string> = {
   [HttpStatus.BAD_REQUEST]: 'Bad Request',
+  [HttpStatus.UNAUTHORIZED]: 'Unauthorized',
   [HttpStatus.FORBIDDEN]: 'Forbidden',
   [HttpStatus.NOT_FOUND]: 'Not Found',
   [HttpStatus.CONFLICT]: 'Conflict',
@@ -63,6 +65,9 @@ export class DomainExceptionFilter implements ExceptionFilter {
     }
     if (exception instanceof Conflicto) {
       return HttpStatus.CONFLICT;
+    }
+    if (exception instanceof AutenticacionFallida) {
+      return HttpStatus.UNAUTHORIZED;
     }
     if (exception instanceof AccesoDenegado) {
       return HttpStatus.FORBIDDEN;

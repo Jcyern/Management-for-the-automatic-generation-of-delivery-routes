@@ -8,8 +8,8 @@ import {
   Post,
   Put,
 } from '@nestjs/common';
-import { Roles } from '../../../../../Auth/roles.decorator.js';
-import { RolEfectivo } from '../../../../../Auth/roles.js';
+import { Roles } from '../../../../auth/adapters/inbound/http/RolesDecorator.js';
+import { RolEfectivo } from '../../../../auth/domain/RolEfectivo.js';
 import { CrearZonaUseCase } from '../../../application/use-cases/CrearZonaUseCase.js';
 import { ActualizarZonaUseCase } from '../../../application/use-cases/ActualizarZonaUseCase.js';
 import { ObtenerZonaUseCase } from '../../../application/use-cases/ObtenerZonaUseCase.js';

@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { AuthModule } from '../../Auth/Auth.module.js';
+import { AuthModule } from '../auth/auth.module.js';
 import { PrismaModule } from '../../prismaModule/prisma.module.js';
 import { CoordinadorController } from './adapters/inbound/http/CoordinadorController.js';
 import { AuthRegistroCoordinadorAdapter } from './adapters/outbound/auth/AuthRegistroCoordinadorAdapter.js';

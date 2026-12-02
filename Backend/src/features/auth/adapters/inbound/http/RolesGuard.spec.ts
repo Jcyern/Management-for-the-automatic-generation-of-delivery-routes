@@ -1,8 +1,8 @@
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { RolesGuard } from './roles.guard.js';
-import { RolEfectivo } from './roles.js';
+import { RolEfectivo } from '../../../domain/RolEfectivo.js';
+import { RolesGuard } from './RolesGuard.js';
 
 const reflector = {
   getAllAndOverride: vi.fn(),

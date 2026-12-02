@@ -9,8 +9,8 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
-import { Roles } from '../../../../../Auth/roles.decorator.js';
-import { RolEfectivo } from '../../../../../Auth/roles.js';
+import { Roles } from '../../../../auth/adapters/inbound/http/RolesDecorator.js';
+import { RolEfectivo } from '../../../../auth/domain/RolEfectivo.js';
 import { CrearCentroUseCase } from '../../../application/use-cases/CrearCentroUseCase.js';
 import { ListarCentrosUseCase } from '../../../application/use-cases/ListarCentrosUseCase.js';
 import { ObtenerCentroUseCase } from '../../../application/use-cases/ObtenerCentroUseCase.js';

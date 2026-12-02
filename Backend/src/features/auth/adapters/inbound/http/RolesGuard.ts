@@ -5,8 +5,12 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { ROLES_KEY, RolEfectivo } from './roles.js';
+import { RolEfectivo } from '../../../domain/RolEfectivo.js';
+import { ROLES_KEY } from './auth.constants.js';
 
+/**
+ * Authorizes requests against the effective roles declared on the handler.
+ */
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}

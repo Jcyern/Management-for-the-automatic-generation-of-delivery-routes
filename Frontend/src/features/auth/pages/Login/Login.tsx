@@ -90,7 +90,7 @@ export function Login() {
       const dy = e.clientY - naturalButtonY;
 
       const rx = 220;
-      const ry = 90;
+      const ry = 50;
       const inDanger = (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) < 1;
 
       if (inDanger) {
