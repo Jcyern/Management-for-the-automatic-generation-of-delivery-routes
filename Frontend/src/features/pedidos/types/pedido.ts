@@ -27,6 +27,9 @@ export interface Pedido {
   /** Distribution center the order belongs to. */
   centroId: number;
 
+  /** Distribution center name. */
+  centroNombre: string;
+
   /** Zone within the distribution center. */
   zonaId: number;
 
@@ -38,6 +41,9 @@ export interface Pedido {
 
   /** Current lifecycle state. */
   estado: EstadoPedido;
+
+  /** Route currently containing the order, if any. */
+  idRuta: number | null;
 
   /** Delivery address. */
   direccion: string;
@@ -71,6 +77,7 @@ export interface PedidoFilters {
   tipoEntrega?: TipoEntrega;
   prioridad?: Prioridad;
   estado?: EstadoPedido;
+  centroId?: number;
   zonaId?: number;
   search?: string;
 }

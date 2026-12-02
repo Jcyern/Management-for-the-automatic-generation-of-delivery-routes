@@ -78,6 +78,13 @@
   color: #4a5568;
 }
 
+.cell-centro {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-primary-dark);
+  white-space: nowrap;
+}
+
 .cell-destinatario {
   font-weight: 600;
   color: var(--color-text-main);

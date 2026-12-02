@@ -27,6 +27,7 @@ interface BackendPedido {
   idCentro: number;
   idCoordinador: number;
   idZona: number;
+  idRuta: number | null;
   centro?: { nombre: string };
   coordinador?: { nombre: string };
 }
@@ -41,10 +42,12 @@ function aPedido(pedido: BackendPedido): Pedido {
   return {
     id: String(pedido.id),
     centroId: pedido.idCentro,
+    centroNombre: pedido.centro?.nombre ?? `Centro #${pedido.idCentro}`,
     zonaId: pedido.idZona,
     tipoEntrega: pedido.tipoEntrega,
     prioridad: pedido.prioridad,
     estado: pedido.estado,
+    idRuta: pedido.idRuta,
     direccion: pedido.direccion,
     destinatario: pedido.destinatario,
     idCoordinador: pedido.idCoordinador,

@@ -24,7 +24,8 @@ interface PedidoFiltersBarProps {
 /**
  * Filter bar for the orders list.
  *
- * Provides a search input and dropdowns for zone, type, priority and state.
+ * Provides a search input and dropdowns for center, zone, type, priority and
+ * state.
  */
 export function PedidoFiltersBar({ filters, onChange }: PedidoFiltersBarProps) {
   const { centros } = useCentrosPedido('visible');
@@ -33,6 +34,13 @@ export function PedidoFiltersBar({ filters, onChange }: PedidoFiltersBarProps) {
     const byId = new Map<number, string>();
 
     for (const centro of centros) {
+      if (
+        filters.centroId !== undefined &&
+        centro.id !== filters.centroId
+      ) {
+        continue;
+      }
+
       for (const zona of centro.zonas) {
         byId.set(zona.id, zona.nombre);
       }
@@ -41,7 +49,7 @@ export function PedidoFiltersBar({ filters, onChange }: PedidoFiltersBarProps) {
     return [...byId.entries()]
       .map(([id, nombre]) => ({ id, nombre }))
       .sort((a, b) => a.nombre.localeCompare(b.nombre));
-  }, [centros]);
+  }, [centros, filters.centroId]);
 
   const update = (patch: Partial<PedidoFilters>) => {
     onChange({ ...filters, ...patch });
@@ -55,6 +63,21 @@ export function PedidoFiltersBar({ filters, onChange }: PedidoFiltersBarProps) {
     (e: ChangeEvent<HTMLSelectElement>) => {
       update({ [key]: e.target.value || undefined } as Partial<PedidoFilters>);
     };
+
+  const handleCentro = (e: ChangeEvent<HTMLSelectElement>) => {
+    const centroId = e.target.value
+      ? Number(e.target.value)
+      : undefined;
+    const centro = centros.find((item) => item.id === centroId);
+    const zonaValida =
+      centroId === undefined ||
+      centro?.zonas.some((zona) => zona.id === filters.zonaId);
+
+    update({
+      centroId,
+      ...(zonaValida ? {} : { zonaId: undefined }),
+    });
+  };
 
   const handleZona = (e: ChangeEvent<HTMLSelectElement>) => {
     update({
@@ -71,6 +94,19 @@ export function PedidoFiltersBar({ filters, onChange }: PedidoFiltersBarProps) {
         value={filters.search ?? ''}
         onChange={handleSearch}
       />
+
+      <select
+        className="filters-select"
+        value={filters.centroId ?? ''}
+        onChange={handleCentro}
+      >
+        <option value="">Centro</option>
+        {centros.map((centro) => (
+          <option key={centro.id} value={centro.id}>
+            {centro.nombre}
+          </option>
+        ))}
+      </select>
 
       <select
         className="filters-select"

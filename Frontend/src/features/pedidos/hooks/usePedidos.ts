@@ -127,15 +127,25 @@ export function usePedidos(): UsePedidosResult {
 
   const filtered = useMemo(() => {
     const term = filters.search?.trim().toLowerCase();
-    if (!term) return allPedidos;
 
-    return allPedidos.filter(
-      (pedido) =>
+    return allPedidos.filter((pedido) => {
+      if (
+        filters.centroId !== undefined &&
+        pedido.centroId !== filters.centroId
+      ) {
+        return false;
+      }
+
+      if (!term) return true;
+
+      return (
         pedido.id.toLowerCase().includes(term) ||
         pedido.destinatario.toLowerCase().includes(term) ||
-        pedido.direccion.toLowerCase().includes(term),
-    );
-  }, [allPedidos, filters.search]);
+        pedido.direccion.toLowerCase().includes(term) ||
+        pedido.centroNombre.toLowerCase().includes(term)
+      );
+    });
+  }, [allPedidos, filters.centroId, filters.search]);
 
   const sorted = useMemo(() => {
     const copy = [...filtered];

@@ -15,10 +15,12 @@ function buildPedido(overrides: Partial<Pedido> = {}): Pedido {
   return {
     id: '1',
     centroId: 1,
+    centroNombre: 'Centro Habana',
     zonaId: 3,
     tipoEntrega: 'paqueteria',
     prioridad: 'media',
     estado: 'pendiente',
+    idRuta: null,
     direccion: 'Calle 23 #10',
     destinatario: 'Ana Pérez',
     idCoordinador: 2,
