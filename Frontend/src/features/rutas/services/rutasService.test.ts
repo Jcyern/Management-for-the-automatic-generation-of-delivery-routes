@@ -49,3 +49,43 @@ describe('rutasService.assign', () => {
     ).rejects.toBe(error);
   });
 });
+
+describe('rutasService.getById', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('requests the route detail endpoint', async () => {
+    const ruta = { id: 7, paradas: [] };
+    mockRequest.mockResolvedValue(ruta);
+
+    await expect(rutasService.getById(7)).resolves.toBe(ruta);
+    expect(mockRequest).toHaveBeenCalledWith('/ruta/7');
+  });
+});
+
+describe('rutasService.validate', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('sends the supervisor decision to the validation endpoint', async () => {
+    const validacion = {
+      idRuta: 7,
+      idSupervisor: 3,
+      aprobadoRechazado: false,
+    };
+    const data = {
+      fecha: '2026-12-02T10:00:00.000Z',
+      observaciones: 'Zona saturada',
+      aprobadoRechazado: false,
+    };
+    mockRequest.mockResolvedValue(validacion);
+
+    await expect(rutasService.validate(7, data)).resolves.toBe(validacion);
+    expect(mockRequest).toHaveBeenCalledWith('/ruta/7/validar', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  });
+});

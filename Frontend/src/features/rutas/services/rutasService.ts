@@ -8,6 +8,8 @@ import type {
   RutaAsignacion,
   RutaCreateInput,
   RutaUpdateInput,
+  RutaValidacion,
+  RutaValidacionInput,
 } from '../types/ruta';
 
 /** Raised when the backend rejects a duplicated route assignment. */
@@ -41,6 +43,16 @@ export const rutasService = {
    */
   async getAll(): Promise<Ruta[]> {
     return request<Ruta[]>('/ruta');
+  },
+
+  /**
+   * Retrieves a single route with its stops and associated order data.
+   *
+   * @param id Route identifier.
+   * @returns The requested route.
+   */
+  async getById(id: number): Promise<Ruta> {
+    return request<Ruta>(`/ruta/${id}`);
   },
 
   /**
@@ -84,6 +96,23 @@ export const rutasService = {
       }
       throw error;
     }
+  },
+
+  /**
+   * Registers the supervisor approval or rejection of a pending route.
+   *
+   * @param id Route identifier.
+   * @param data Validation date, observations and decision.
+   * @returns The persisted validation.
+   */
+  async validate(
+    id: number,
+    data: RutaValidacionInput,
+  ): Promise<RutaValidacion> {
+    return request<RutaValidacion>(`/ruta/${id}/validar`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
   },
 
   /**
