@@ -29,6 +29,12 @@ export interface Permissions {
   /** Admin: create, edit and delete zones. */
   canManageZonas: boolean;
 
+  /** Admin: create, edit and delete fleets. */
+  canManageFlotas: boolean;
+
+  /** Admin: create, edit and delete vehicles. */
+  canManageVehiculos: boolean;
+
   /** Admin: resolve duplicate orders and double assignments. */
   canResolveConflicts: boolean;
 }
@@ -54,6 +60,8 @@ export function usePermissions(): Permissions {
     canManageUsers: role === 'admin',
     canManageCentros: role === 'admin',
     canManageZonas: role === 'admin',
+    canManageFlotas: role === 'admin',
+    canManageVehiculos: role === 'admin',
     canResolveConflicts: role === 'admin',
   };
 }

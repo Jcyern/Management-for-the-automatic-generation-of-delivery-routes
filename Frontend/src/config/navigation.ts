@@ -66,6 +66,18 @@ export const NAV_ITEMS: NavItem[] = [
     allowedRoles: ['admin', 'supervisor', 'logistico', 'repartidor'],
   },
   {
+    label: 'Flotas',
+    path: '/dashboard/flotas',
+    icon: 'Layers',
+    allowedRoles: ['admin'],
+  },
+  {
+    label: 'Vehículos',
+    path: '/dashboard/vehiculos',
+    icon: 'Truck',
+    allowedRoles: ['admin'],
+  },
+  {
     label: 'Usuarios',
     path: '/dashboard/usuarios',
     icon: 'Users',
