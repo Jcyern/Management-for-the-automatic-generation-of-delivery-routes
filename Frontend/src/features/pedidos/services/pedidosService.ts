@@ -1,111 +1,207 @@
-import type { Pedido, PedidoFilters } from '../types/pedido';
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+import { request } from '../../../lib/apiClient';
+import type {
+  CentroPedidoOption,
+  EstadoPedido,
+  Pedido,
+  PedidoCreateInput,
+  PedidoFilters,
+  PedidoUpdateInput,
+  Prioridad,
+  TipoEntrega,
+} from '../types/pedido';
 
 /**
  * Raw response shape from the backend's /order endpoint.
- * (Based on the Prisma schema and the NestJS service)
  */
 interface BackendPedido {
   id: number;
-  prioridad: string;
-  tipoEntrega: string;
-  zona: string;
-  idCentro: number;
-  idCoordinador: number;
+  prioridad: Prioridad;
+  tipoEntrega: TipoEntrega;
+  fechaPrevista: string;
+  fechaEntrega: string | null;
+  estado: EstadoPedido;
   destinatario: string;
   direccion: string;
-  estado: string;
-  fechaCreado: string;
-  fechaLimite: string | null;
+  latitud: number | null;
+  longitud: number | null;
+  idCentro: number;
+  idCoordinador: number;
+  idZona: number;
   centro?: { nombre: string };
   coordinador?: { nombre: string };
 }
 
+/**
+ * Maps an order from the backend contract to the frontend model.
+ *
+ * @param pedido Raw order returned by the API.
+ * @returns The order in the shape used by the UI.
+ */
+function aPedido(pedido: BackendPedido): Pedido {
+  return {
+    id: String(pedido.id),
+    centroId: pedido.idCentro,
+    zonaId: pedido.idZona,
+    tipoEntrega: pedido.tipoEntrega,
+    prioridad: pedido.prioridad,
+    estado: pedido.estado,
+    direccion: pedido.direccion,
+    destinatario: pedido.destinatario,
+    idCoordinador: pedido.idCoordinador,
+    creadoPor: pedido.coordinador?.nombre ?? 'Desconocido',
+    fechaPrevista: pedido.fechaPrevista,
+    fechaEntrega: pedido.fechaEntrega,
+    latitud: pedido.latitud,
+    longitud: pedido.longitud,
+  };
+}
+
+/**
+ * Builds the query string for the supported backend filters.
+ *
+ * @param filters Filters selected in the UI.
+ * @returns A query string beginning with `?`, or an empty string.
+ */
+function buildQuery(filters: PedidoFilters): string {
+  const params = new URLSearchParams();
+
+  if (filters.estado) params.set('estado', filters.estado);
+  if (filters.tipoEntrega) params.set('tipoEntrega', filters.tipoEntrega);
+  if (filters.prioridad) params.set('prioridad', filters.prioridad);
+  if (filters.zonaId !== undefined) {
+    params.set('idZona', String(filters.zonaId));
+  }
+
+  const query = params.toString();
+  return query ? `?${query}` : '';
+}
+
+/**
+ * Service for the order (Pedido) endpoints.
+ *
+ * Only knows paths, HTTP methods and payloads. The base URL, JWT and
+ * error handling are resolved by `apiClient`.
+ */
 export const pedidosService = {
   /**
-   * Retrieves all orders from the backend.
+   * Retrieves orders from the backend, applying the server-side filters.
+   *
+   * @param filters Optional filters for estado, tipoEntrega, prioridad and zona.
+   * @returns The matching orders.
    */
-  async getAll(filters?: PedidoFilters): Promise<Pedido[]> {
-    const response = await fetch(`${API_URL}/order`);
-    if (!response.ok) throw new Error('Error al cargar pedidos');
-    
-    const data: BackendPedido[] = await response.json();
+  async getAll(filters: PedidoFilters = {}): Promise<Pedido[]> {
+    const data = await request<BackendPedido[]>(
+      `/order${buildQuery(filters)}`,
+    );
 
-    let result = data.map((p) => ({
-      id: String(p.id),
-      centroId: String(p.idCentro),
-      zonaId: p.zona,
-      tipoEntrega: p.tipoEntrega as any, 
-      prioridad: p.prioridad as any,
-      estado: p.estado.toLowerCase() as any,
-      direccion: p.direccion,
-      destinatario: p.destinatario,
-      creadoPor: p.coordinador?.nombre || 'Desconocido',
-      fechaCreacion: p.fechaCreado, 
+    return data.map(aPedido);
+  },
+
+  /**
+   * Retrieves the centers and zones where the current user can create orders.
+   *
+   * @returns The authorized centers with their zones.
+   */
+  async getCentros(): Promise<CentroPedidoOption[]> {
+    return request<CentroPedidoOption[]>('/order/centros');
+  },
+
+  /**
+   * Retrieves every center and zone the current user can read.
+   *
+   * Unlike `getCentros`, this includes centers a supervisor can validate or a
+   * driver is assigned to, which is what the order filters need.
+   *
+   * @returns The visible centers with their zones.
+   */
+  async getCentrosVisibles(): Promise<CentroPedidoOption[]> {
+    const centros = await request<
+      Array<{
+        id: number;
+        nombre: string;
+        zonas: { id: number; nombre: string }[];
+      }>
+    >('/centro');
+
+    return centros.map((centro) => ({
+      id: centro.id,
+      nombre: centro.nombre,
+      zonas: centro.zonas,
     }));
-
-    if (filters?.tipoEntrega) {
-      result = result.filter((p) => p.tipoEntrega === filters.tipoEntrega);
-    }
-    if (filters?.prioridad) {
-      result = result.filter((p) => p.prioridad === filters.prioridad);
-    }
-    if (filters?.estado) {
-      result = result.filter((p) => p.estado === filters.estado);
-    }
-    if (filters?.search) {
-      const term = filters.search.toLowerCase();
-      result = result.filter(
-        (p) =>
-          p.id.toLowerCase().includes(term) ||
-          p.destinatario.toLowerCase().includes(term) ||
-          p.direccion.toLowerCase().includes(term)
-      );
-    }
-
-    return result;
   },
 
   /**
    * Creates a new order in the backend.
+   *
+   * The coordinator and any delivery timestamp are derived by the backend.
+   * An optional expected date is converted to ISO before being sent.
+   *
+   * @param data Order fields to create.
+   * @returns The created order.
    */
-  async create(
-    data: Omit<Pedido, 'id' | 'creadoPor' | 'fechaCreacion' | 'estado'>,
-    creadoPor: string
-  ): Promise<Pedido> {
-    const backendPayload = {
-      prioridad: data.prioridad,
-      tipoEntrega: data.tipoEntrega,
-      zona: data.zonaId,
-      idCentro: Number(data.centroId),
-      idCoordinador: 1, // TODO: When there's a JWT, this will come from the user's token
-      destinatario: data.destinatario,
-      direccion: data.direccion,
-    };
-
-    const response = await fetch(`${API_URL}/order`, {
+  async create(data: PedidoCreateInput): Promise<Pedido> {
+    const created = await request<BackendPedido>('/order', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(backendPayload),
+      body: JSON.stringify({
+        destinatario: data.destinatario,
+        direccion: data.direccion,
+        idCentro: data.centroId,
+        idZona: data.zonaId,
+        tipoEntrega: data.tipoEntrega,
+        prioridad: data.prioridad,
+        ...(data.fechaPrevista
+          ? { fechaPrevista: new Date(data.fechaPrevista).toISOString() }
+          : {}),
+      }),
     });
 
-    if (!response.ok) throw new Error('Error al crear el pedido');
-
-    const created = await response.json();
-    
-    return {
-      id: String(created.id),
-      centroId: String(created.idCentro),
-      zonaId: created.zona,
-      tipoEntrega: created.tipoEntrega,
-      prioridad: created.prioridad,
-      estado: created.estado.toLowerCase(),
-      direccion: created.direccion,
-      destinatario: created.destinatario,
-      creadoPor: creadoPor,
-      fechaCreacion: created.fechaCreado,
-    };
+    return aPedido(created);
   },
 
+  /**
+   * Updates an existing order.
+   *
+   * Only the coordinator that created the order or an administrator may
+   * modify it. The backend enforces that rule and returns a 403 otherwise.
+   *
+   * @param id Order identifier.
+   * @param data Fields to update.
+   * @returns The updated order.
+   */
+  async update(id: string, data: PedidoUpdateInput): Promise<Pedido> {
+    const updated = await request<BackendPedido>(`/order/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        ...(data.destinatario !== undefined
+          ? { destinatario: data.destinatario }
+          : {}),
+        ...(data.direccion !== undefined ? { direccion: data.direccion } : {}),
+        ...(data.centroId !== undefined ? { idCentro: data.centroId } : {}),
+        ...(data.zonaId !== undefined ? { idZona: data.zonaId } : {}),
+        ...(data.tipoEntrega !== undefined
+          ? { tipoEntrega: data.tipoEntrega }
+          : {}),
+        ...(data.prioridad !== undefined
+          ? { prioridad: data.prioridad }
+          : {}),
+        ...(data.fechaPrevista
+          ? { fechaPrevista: new Date(data.fechaPrevista).toISOString() }
+          : {}),
+      }),
+    });
+
+    return aPedido(updated);
+  },
+
+  /**
+   * Deletes an order.
+   *
+   * The backend rejects deletion when the requester is not the creator or when
+   * a non-admin tries to remove an order already assigned to a route.
+   *
+   * @param id Order identifier.
+   */
+  async delete(id: string): Promise<void> {
+    await request<void>(`/order/${id}`, { method: 'DELETE' });
+  },
 };

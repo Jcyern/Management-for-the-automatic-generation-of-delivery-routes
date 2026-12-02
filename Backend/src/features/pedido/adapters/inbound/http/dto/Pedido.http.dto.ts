@@ -1,3 +1,4 @@
+import { Type } from 'class-transformer';
 import {
   IsDateString,
   IsIn,
@@ -17,8 +18,8 @@ import {
 } from '../../../../domain/Pedido.js';
 
 /**
- * DTO HTTP para crear un pedido. Se mantiene la forma del antiguo
- * `CreateOrderDto`; la ruta pública sigue siendo `/order`.
+ * HTTP DTO for creating an order. The public route remains `/order` for
+ * compatibility with the existing contract.
  */
 export class CreatePedidoHttpDto {
   @IsOptional()
@@ -43,10 +44,6 @@ export class CreatePedidoHttpDto {
 
   @IsInt()
   @IsPositive()
-  idCoordinador: number;
-
-  @IsInt()
-  @IsPositive()
   idZona: number;
 
   @IsOptional()
@@ -62,17 +59,9 @@ export class CreatePedidoHttpDto {
   @IsOptional()
   @IsDateString()
   fechaPrevista?: string;
-
-  @IsOptional()
-  @IsDateString()
-  fechaEntrega?: string;
-
-  @IsOptional()
-  @IsIn(ESTADOS_PEDIDO)
-  estado?: EstadoPedidoDominio;
 }
 
-/** DTO HTTP para actualizar un pedido. Todos los campos son opcionales. */
+/** HTTP DTO for updating an order. Every field is optional. */
 export class UpdatePedidoHttpDto {
   @IsOptional()
   @IsIn(PRIORIDADES_PEDIDO)
@@ -96,11 +85,6 @@ export class UpdatePedidoHttpDto {
   @IsInt()
   @IsPositive()
   idCentro?: number;
-
-  @IsOptional()
-  @IsInt()
-  @IsPositive()
-  idCoordinador?: number;
 
   @IsOptional()
   @IsInt()
@@ -130,11 +114,34 @@ export class UpdatePedidoHttpDto {
   estado?: EstadoPedidoDominio;
 }
 
-/** Filtro opcional por estado en `GET /order`. `null` devuelve todos. */
+/**
+ * Filters for `GET /order`. `idZona` is the canonical name; `zona` is
+ * accepted as an alias for clients that use the resource name.
+ */
 export class FilterPedidoHttpDto {
   @IsOptional()
   @IsIn(ESTADOS_PEDIDO)
-  estado?: EstadoPedidoDominio | null;
+  estado?: EstadoPedidoDominio;
+
+  @IsOptional()
+  @IsIn(TIPOS_ENTREGA_PEDIDO)
+  tipoEntrega?: TipoEntregaPedido;
+
+  @IsOptional()
+  @IsIn(PRIORIDADES_PEDIDO)
+  prioridad?: PrioridadPedido;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @IsPositive()
+  idZona?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @IsPositive()
+  zona?: number;
 }
 
 // Alias HTTP de los tipos del dominio; el contrato público no depende de Prisma.

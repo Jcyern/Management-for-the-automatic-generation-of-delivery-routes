@@ -147,7 +147,7 @@ model Pedido {
   id          Int           @id @default(autoincrement())
   prioridad   Prioridad     @default(Baja)
   tipoEntrega TipoPedido   @default(Sin_Clasificar)
-  fechaPrevista DateTime      @default(now())
+  fechaPrevista DateTime
   fechaEntrega DateTime?
   estado      EstadoPedido @default(Pendiente)
 

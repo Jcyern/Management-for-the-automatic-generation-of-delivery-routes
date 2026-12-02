@@ -33,7 +33,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Pedidos',
     path: '/dashboard/pedidos',
     icon: 'Package',
-    allowedRoles: ['logistico', 'admin'],
+    allowedRoles: ['logistico', 'supervisor', 'admin'],
   },
   {
     label: 'Zonas',

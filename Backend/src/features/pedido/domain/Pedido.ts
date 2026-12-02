@@ -1,25 +1,24 @@
 import { ReglaDeNegocioViolada } from '../../../shared/domain/DomainError.js';
 
-export const PRIORIDADES_PEDIDO = ['Baja', 'Media', 'Urgente'] as const;
+export const PRIORIDADES_PEDIDO = ['baja', 'media', 'urgente'] as const;
 export type PrioridadPedido = (typeof PRIORIDADES_PEDIDO)[number];
 
 export const TIPOS_ENTREGA_PEDIDO = [
-  'Paqueteria',
-  'Perecederos',
-  'Documentos',
-  'Sin_Clasificar',
+  'paqueteria',
+  'documentos',
+  'perecederos',
 ] as const;
 export type TipoEntregaPedido = (typeof TIPOS_ENTREGA_PEDIDO)[number];
 
 export const ESTADOS_PEDIDO = [
-  'Pendiente',
-  'Entregado',
-  'Fallido',
-  'En_Ruta',
+  'pendiente',
+  'entregado',
+  'fallido',
+  'en_ruta',
 ] as const;
 export type EstadoPedidoDominio = (typeof ESTADOS_PEDIDO)[number];
 
-/** Coordenadas own del contexto, sin depender del contrato del proveedor geo. */
+/** Coordinates owned by the domain, independent from the geo provider contract. */
 export interface CoordenadasPedido {
   latitud: number;
   longitud: number;
@@ -40,7 +39,7 @@ export interface CoordinadorDelPedido {
   especialidad: string;
 }
 
-/** Datos necesarios para crear o rehidratar un pedido. */
+/** Data required to create or rehydrate an order. */
 export interface DatosPedido {
   prioridad?: PrioridadPedido | null;
   tipoEntrega?: TipoEntregaPedido | null;
@@ -63,7 +62,18 @@ export interface PedidoParams extends DatosPedido {
   coordinador: CoordinadorDelPedido | null;
 }
 
-/** Cambios permitidos en una actualización. `undefined` significa "no enviado". */
+/**
+ * Data required to create a new order. The expected date must already be
+ * resolved, and the delivery date and state are controlled by the system.
+ */
+export type NuevoPedidoData = Omit<
+  DatosPedido,
+  'fechaPrevista' | 'fechaEntrega' | 'estado'
+> & {
+  fechaPrevista: Date;
+};
+
+/** Changes allowed in an update. `undefined` means "not provided". */
 export interface CambiosPedido {
   prioridad?: PrioridadPedido;
   tipoEntrega?: TipoEntregaPedido;
@@ -76,26 +86,32 @@ export interface CambiosPedido {
   idParada?: number;
   idRuta?: number;
   fechaPrevista?: Date;
-  fechaEntrega?: Date;
+  fechaEntrega?: Date | null;
   estado?: EstadoPedidoDominio;
 }
 
 /**
- * Pedido del dominio. No conoce Prisma, NestJS ni HTTP.
- * Las reglas que existían en el servicio se conservan aquí: textos
- * obligatorios, ids positivos, enums válidos y coordenadas válidas.
+ * Order domain entity. It does not know about Prisma, NestJS or HTTP.
+ * The rules that used to live in the service are preserved here: required
+ * text, positive ids, valid enums and valid coordinates.
  */
 export class Pedido {
   private constructor(private readonly params: PedidoParams) {
     Pedido.validar(params);
   }
 
-  static crear(datos: DatosPedido): Pedido {
+  /**
+   * Creates a new pending order without a delivery date.
+   * The expected delivery date must already be resolved by the caller.
+   */
+  static crear(datos: NuevoPedidoData): Pedido {
     return new Pedido({
       id: null,
       centro: null,
       coordinador: null,
       ...datos,
+      fechaEntrega: null,
+      estado: 'pendiente',
     });
   }
 
@@ -168,9 +184,9 @@ export class Pedido {
   }
 
   /**
-   * Devuelve una nueva instancia con los cambios aplicados.
-   * Solo se reemplazan coordenadas cuando también cambia la dirección,
-   * preservando el comportamiento del CRUD anterior.
+   * Returns a new instance with the changes applied.
+   * Coordinates are only replaced when the address also changes,
+   * preserving the previous CRUD behavior.
    */
   actualizar(cambios: CambiosPedido): Pedido {
     const { coordenadas: _coordenadas, ...resto } = cambios;
@@ -210,6 +226,15 @@ export class Pedido {
     }
     if (params.estado != null) {
       Pedido.validarEnum(params.estado, ESTADOS_PEDIDO, 'estado');
+    }
+    if (
+      params.fechaPrevista != null &&
+      (!(params.fechaPrevista instanceof Date) ||
+        Number.isNaN(params.fechaPrevista.getTime()))
+    ) {
+      throw new ReglaDeNegocioViolada(
+        'La fecha prevista del pedido no es válida.',
+      );
     }
 
     if (params.coordenadas != null) {

@@ -1,9 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { RecursoNoEncontrado } from '../../../../shared/domain/DomainError.js';
+import {
+  AccesoDenegado,
+  RecursoNoEncontrado,
+  ReglaDeNegocioViolada,
+} from '../../../../shared/domain/DomainError.js';
 import {
   Pedido,
   type PedidoParams,
 } from '../../domain/Pedido.js';
+import type { ContextoPedido } from '../dto/PedidoDtos.js';
 import { ActualizarPedidoUseCase } from './ActualizarPedidoUseCase.js';
 
 const repo = vi.hoisted(() => ({
@@ -18,14 +23,19 @@ const geocodificacion = vi.hoisted(() => ({
   modoEstricto: false,
 }));
 
+const centros = vi.hoisted(() => ({
+  puedeCrearPedidos: vi.fn(),
+  zonaPerteneceAlCentro: vi.fn(),
+}));
+
 function pedidoPersistido(overrides: Partial<PedidoParams> = {}): Pedido {
   return Pedido.rehidratar({
     id: 1,
-    prioridad: 'Baja',
-    tipoEntrega: 'Sin_Clasificar',
+    prioridad: 'baja',
+    tipoEntrega: 'paqueteria',
     fechaPrevista: new Date('2026-01-01T00:00:00.000Z'),
     fechaEntrega: null,
-    estado: 'Pendiente',
+    estado: 'pendiente',
     destinatario: 'Ana Pérez',
     direccion: 'Calle 23 #10',
     coordenadas: { latitud: 23.1, longitud: -82.4 },
@@ -52,15 +62,25 @@ function pedidoGuardado(): Pedido {
   return repo.guardar.mock.calls[0]![0]! as Pedido;
 }
 
+const contexto: ContextoPedido = { idCoordinador: 2, esAdmin: false };
+const ahora = new Date('2026-11-30T15:00:00.000Z');
+
 describe('ActualizarPedidoUseCase', () => {
   let useCase: ActualizarPedidoUseCase;
 
   beforeEach(() => {
     vi.resetAllMocks();
     geocodificacion.modoEstricto = false;
+    centros.puedeCrearPedidos.mockResolvedValue(true);
+    centros.zonaPerteneceAlCentro.mockResolvedValue(true);
     repo.buscarPorId.mockResolvedValue(pedidoPersistido());
     repo.guardar.mockImplementation(async (pedido: Pedido) => pedido);
-    useCase = new ActualizarPedidoUseCase(repo as any, geocodificacion as any);
+    useCase = new ActualizarPedidoUseCase(
+      repo as any,
+      geocodificacion as any,
+      centros as any,
+      () => ahora,
+    );
   });
 
   it('vuelve a geocodificar y actualiza coordenadas al cambiar la dirección', async () => {
@@ -69,7 +89,7 @@ describe('ActualizarPedidoUseCase', () => {
       longitud: -82.5,
     });
 
-    await useCase.execute(1, { direccion: 'Calle 25 #12' });
+    await useCase.execute(1, { direccion: 'Calle 25 #12' }, contexto);
 
     expect(geocodificacion.geocodificar).toHaveBeenCalledWith('Calle 25 #12');
     const guardado = pedidoGuardado();
@@ -80,27 +100,88 @@ describe('ActualizarPedidoUseCase', () => {
   it('limpia coordenadas si la nueva dirección no se puede geocodificar', async () => {
     geocodificacion.geocodificar.mockResolvedValue(null);
 
-    await useCase.execute(1, { direccion: 'Dirección rara' });
+    await useCase.execute(1, { direccion: 'Dirección rara' }, contexto);
 
     const guardado = pedidoGuardado();
     expect(guardado.coordenadas).toBeNull();
   });
 
   it('no geocodifica si la dirección no cambia', async () => {
-    await useCase.execute(1, { prioridad: 'Urgente' });
+    await useCase.execute(1, { prioridad: 'urgente' }, contexto);
 
     expect(geocodificacion.geocodificar).not.toHaveBeenCalled();
     const guardado = pedidoGuardado();
     expect(guardado.coordenadas).toEqual({ latitud: 23.1, longitud: -82.4 });
-    expect(guardado.prioridad).toBe('Urgente');
+    expect(guardado.prioridad).toBe('urgente');
   });
 
   it('falla con 404 de dominio si el pedido no existe', async () => {
     repo.buscarPorId.mockResolvedValue(null);
 
-    await expect(useCase.execute(99, { prioridad: 'Urgente' })).rejects.toBeInstanceOf(
-      RecursoNoEncontrado,
-    );
+    await expect(
+      useCase.execute(99, { prioridad: 'urgente' }, contexto),
+    ).rejects.toBeInstanceOf(RecursoNoEncontrado);
     expect(repo.guardar).not.toHaveBeenCalled();
+  });
+
+  it('rechaza actualizar pedidos de centros no autorizados', async () => {
+    centros.puedeCrearPedidos.mockResolvedValue(false);
+
+    await expect(
+      useCase.execute(1, { prioridad: 'urgente' }, contexto),
+    ).rejects.toBeInstanceOf(AccesoDenegado);
+    expect(repo.guardar).not.toHaveBeenCalled();
+  });
+
+  it('rechaza mover el pedido a un centro no autorizado', async () => {
+    centros.puedeCrearPedidos.mockImplementation(
+      async (idCentro: number) => idCentro === 1,
+    );
+
+    await expect(
+      useCase.execute(1, { idCentro: 2 }, contexto),
+    ).rejects.toBeInstanceOf(AccesoDenegado);
+    expect(repo.guardar).not.toHaveBeenCalled();
+  });
+
+  it('rechaza cambiar a una zona que no pertenece al centro', async () => {
+    centros.zonaPerteneceAlCentro.mockResolvedValue(false);
+
+    await expect(
+      useCase.execute(1, { idZona: 4 }, contexto),
+    ).rejects.toBeInstanceOf(ReglaDeNegocioViolada);
+    expect(repo.guardar).not.toHaveBeenCalled();
+  });
+
+  it('registra la fecha de entrega al marcar el pedido como entregado', async () => {
+    await useCase.execute(1, { estado: 'entregado' }, contexto);
+
+    const guardado = pedidoGuardado();
+    expect(guardado.estado).toBe('entregado');
+    expect(guardado.fechaEntrega).toEqual(ahora);
+  });
+
+  it('conserva la fecha de entrega si el pedido ya estaba entregado', async () => {
+    const fechaEntrega = new Date('2026-11-29T10:00:00.000Z');
+    repo.buscarPorId.mockResolvedValue(
+      pedidoPersistido({ estado: 'entregado', fechaEntrega }),
+    );
+
+    await useCase.execute(1, { estado: 'entregado' }, contexto);
+
+    expect(pedidoGuardado().fechaEntrega).toEqual(fechaEntrega);
+  });
+
+  it('limpia la fecha de entrega al salir del estado entregado', async () => {
+    repo.buscarPorId.mockResolvedValue(
+      pedidoPersistido({
+        estado: 'entregado',
+        fechaEntrega: new Date('2026-11-29T10:00:00.000Z'),
+      }),
+    );
+
+    await useCase.execute(1, { estado: 'en_ruta' }, contexto);
+
+    expect(pedidoGuardado().fechaEntrega).toBeNull();
   });
 });

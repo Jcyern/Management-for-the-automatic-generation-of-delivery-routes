@@ -61,7 +61,7 @@ function AppRoutes() {
         <Route
           path="/dashboard/pedidos"
           element={
-            <RoleRoute allowedRoles={['logistico', 'admin']}>
+            <RoleRoute allowedRoles={['logistico', 'supervisor', 'admin']}>
               <PedidosList />
             </RoleRoute>
           }

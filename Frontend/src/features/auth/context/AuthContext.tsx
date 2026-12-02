@@ -37,7 +37,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (storedUser && storedToken) {
       try {
-        setUser(JSON.parse(storedUser));
+        const parsed = JSON.parse(storedUser) as User;
+        setUser({
+          ...parsed,
+          centrosCrearIds: parsed.centrosCrearIds ?? [],
+          centrosValidarIds: parsed.centrosValidarIds ?? [],
+          centroIds: parsed.centroIds ?? [],
+        });
         setToken(storedToken);
       } catch {
         localStorage.removeItem('user');

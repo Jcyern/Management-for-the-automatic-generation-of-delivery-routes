@@ -1,5 +1,11 @@
-import type { ChangeEvent } from 'react';
-import type { PedidoFilters, TipoEntrega, Prioridad, EstadoPedido } from '../types/pedido';
+import { useMemo, type ChangeEvent } from 'react';
+import { useCentrosPedido } from '../hooks/useCentrosPedido';
+import type {
+  PedidoFilters,
+  TipoEntrega,
+  Prioridad,
+  EstadoPedido,
+} from '../types/pedido';
 import {
   TIPO_ENTREGA_LABELS,
   PRIORIDAD_LABELS,
@@ -18,9 +24,25 @@ interface PedidoFiltersBarProps {
 /**
  * Filter bar for the orders list.
  *
- * Provides a search input and dropdowns for type, priority and state.
+ * Provides a search input and dropdowns for zone, type, priority and state.
  */
 export function PedidoFiltersBar({ filters, onChange }: PedidoFiltersBarProps) {
+  const { centros } = useCentrosPedido('visible');
+
+  const zonas = useMemo(() => {
+    const byId = new Map<number, string>();
+
+    for (const centro of centros) {
+      for (const zona of centro.zonas) {
+        byId.set(zona.id, zona.nombre);
+      }
+    }
+
+    return [...byId.entries()]
+      .map(([id, nombre]) => ({ id, nombre }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre));
+  }, [centros]);
+
   const update = (patch: Partial<PedidoFilters>) => {
     onChange({ ...filters, ...patch });
   };
@@ -34,6 +56,12 @@ export function PedidoFiltersBar({ filters, onChange }: PedidoFiltersBarProps) {
       update({ [key]: e.target.value || undefined } as Partial<PedidoFilters>);
     };
 
+  const handleZona = (e: ChangeEvent<HTMLSelectElement>) => {
+    update({
+      zonaId: e.target.value ? Number(e.target.value) : undefined,
+    });
+  };
+
   return (
     <div className="filters-bar">
       <input
@@ -43,6 +71,19 @@ export function PedidoFiltersBar({ filters, onChange }: PedidoFiltersBarProps) {
         value={filters.search ?? ''}
         onChange={handleSearch}
       />
+
+      <select
+        className="filters-select"
+        value={filters.zonaId ?? ''}
+        onChange={handleZona}
+      >
+        <option value="">Zona</option>
+        {zonas.map((zona) => (
+          <option key={zona.id} value={zona.id}>
+            {zona.nombre}
+          </option>
+        ))}
+      </select>
 
       <select className="filters-select" value={filters.tipoEntrega ?? ''} onChange={handleSelect('tipoEntrega')}>
         <option value="">Tipo de entrega</option>

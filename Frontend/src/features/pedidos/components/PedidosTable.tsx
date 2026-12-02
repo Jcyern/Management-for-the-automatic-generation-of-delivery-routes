@@ -1,4 +1,4 @@
-import { ArrowUp, ArrowDown } from 'lucide-react';
+import { ArrowUp, ArrowDown, Pencil, Trash2 } from 'lucide-react';
 import type { Pedido } from '../types/pedido';
 import type { PedidoSortKey, SortDirection } from '../hooks/usePedidos';
 import {
@@ -20,12 +20,30 @@ interface PedidosTableProps {
 
   /** Callback fired when a sortable column header is clicked. */
   onSort: (key: PedidoSortKey) => void;
+
+  /** Callback fired when the user chooses to edit an order. */
+  onEdit?: (pedido: Pedido) => void;
+
+  /** Callback fired when the user chooses to delete an order. */
+  onDelete?: (pedido: Pedido) => void;
+
+  /** Whether the current user may modify a specific order. */
+  canModify?: (pedido: Pedido) => boolean;
 }
 
 /**
  * Table that displays delivery orders with sortable columns.
  */
-export function PedidosTable({ pedidos, sortKey, sortDirection, onSort }: PedidosTableProps) {
+export function PedidosTable({
+  pedidos,
+  sortKey,
+  sortDirection,
+  onSort,
+  onEdit,
+  onDelete,
+  canModify,
+}: PedidosTableProps) {
+  const showActions = Boolean(onEdit || onDelete);
   const renderSortIcon = (key: PedidoSortKey) => {
     if (key !== sortKey) return null;
     return sortDirection === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />;
@@ -61,7 +79,8 @@ export function PedidosTable({ pedidos, sortKey, sortDirection, onSort }: Pedido
             {header('Tipo')}
             {header('Prioridad', 'prioridad')}
             {header('Estado', 'estado')}
-            {header('Fecha', 'fechaCreacion')}
+            {header('Fecha prevista', 'fechaPrevista')}
+            {showActions && header('Acciones')}
           </tr>
         </thead>
         <tbody>
@@ -84,12 +103,44 @@ export function PedidosTable({ pedidos, sortKey, sortDirection, onSort }: Pedido
                 </span>
               </td>
               <td className="cell-fecha">
-                {new Date(p.fechaCreacion).toLocaleDateString('es-ES', {
+                {new Date(p.fechaPrevista).toLocaleString('es-ES', {
                   day: '2-digit',
                   month: 'short',
                   year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
                 })}
               </td>
+              {showActions && (
+                <td className="cell-actions">
+                  {canModify?.(p) && (
+                    <div className="table-actions">
+                      {onEdit && (
+                        <button
+                          type="button"
+                          className="btn-icon"
+                          title="Editar pedido"
+                          aria-label={`Editar pedido ${p.id}`}
+                          onClick={() => onEdit(p)}
+                        >
+                          <Pencil size={15} />
+                        </button>
+                      )}
+                      {onDelete && (
+                        <button
+                          type="button"
+                          className="btn-icon btn-icon--danger"
+                          title="Eliminar pedido"
+                          aria-label={`Eliminar pedido ${p.id}`}
+                          onClick={() => onDelete(p)}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

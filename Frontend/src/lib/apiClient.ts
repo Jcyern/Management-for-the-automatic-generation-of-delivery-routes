@@ -99,12 +99,17 @@ export async function request<T>(
       ...options,
       headers,
     });
-  } catch {
+  } catch (error) {
+    console.error(`[apiClient] No se pudo conectar con ${API_URL}${path}`, error);
     throw new ApiError('No se pudo conectar con el servidor', 0);
   }
 
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
+    console.error(
+      `[apiClient] ${options.method ?? 'GET'} ${path} respondió ${response.status}`,
+      body,
+    );
     throw new ApiError(getErrorMessage(body, response.status), response.status);
   }
 

@@ -12,11 +12,19 @@ const repo = vi.hoisted(() => ({
   eliminar: vi.fn(),
 }));
 
+const centros = vi.hoisted(() => ({
+  puedeCrearPedidos: vi.fn(),
+  zonaPerteneceAlCentro: vi.fn(),
+  listarCentrosParaPedidos: vi.fn(),
+  listarCentrosAutorizados: vi.fn(),
+  puedeAccederAlCentro: vi.fn(),
+}));
+
 function pedidoPersistido(id: number, estado: PedidoParams['estado']): Pedido {
   return Pedido.rehidratar({
     id,
-    prioridad: 'Baja',
-    tipoEntrega: 'Sin_Clasificar',
+    prioridad: 'baja',
+    tipoEntrega: 'paqueteria',
     fechaPrevista: new Date('2026-01-01T00:00:00.000Z'),
     fechaEntrega: null,
     estado: estado ?? null,
@@ -46,29 +54,36 @@ describe('ListarPedidosUseCase', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     repo.listar.mockResolvedValue([
-      pedidoPersistido(1, 'Pendiente'),
-      pedidoPersistido(2, 'Entregado'),
+      pedidoPersistido(1, 'pendiente'),
+      pedidoPersistido(2, 'entregado'),
     ]);
-    useCase = new ListarPedidosUseCase(repo as any);
+    centros.listarCentrosAutorizados.mockResolvedValue([1]);
+    useCase = new ListarPedidosUseCase(repo as any, centros as any);
   });
 
-  it('devuelve todos los pedidos cuando no se envía estado', async () => {
+  it('devuelve todos los pedidos cuando no se envían filtros', async () => {
     const resultado = await useCase.execute();
 
-    expect(repo.listar).toHaveBeenCalledWith(undefined);
+    expect(repo.listar).toHaveBeenCalledWith({});
     expect(resultado).toHaveLength(2);
   });
 
-  it('devuelve todos los pedidos cuando el estado es null', async () => {
-    const resultado = await useCase.execute(null);
+  it('envía el filtro de estado al repositorio', async () => {
+    await useCase.execute({ estado: 'pendiente' });
 
-    expect(repo.listar).toHaveBeenCalledWith(undefined);
-    expect(resultado).toHaveLength(2);
+    expect(repo.listar).toHaveBeenCalledWith({ estado: 'pendiente' });
   });
 
-  it('filtra por estado cuando se envía un valor válido', async () => {
-    await useCase.execute('Pendiente');
+  it('envía todos los filtros soportados al repositorio', async () => {
+    const filtro = {
+      estado: 'pendiente',
+      tipoEntrega: 'paqueteria',
+      prioridad: 'urgente',
+      idZona: 3,
+    } as const;
 
-    expect(repo.listar).toHaveBeenCalledWith('Pendiente');
+    await useCase.execute(filtro);
+
+    expect(repo.listar).toHaveBeenCalledWith(filtro);
   });
 });

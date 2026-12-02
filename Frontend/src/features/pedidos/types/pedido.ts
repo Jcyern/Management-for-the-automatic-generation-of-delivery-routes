@@ -15,8 +15,7 @@ export type EstadoPedido =
   | 'pendiente'
   | 'en_ruta'
   | 'entregado'
-  | 'fallido'
-  | 'reprogramado';
+  | 'fallido';
 
 /**
  * Represents a delivery order in the system.
@@ -26,10 +25,10 @@ export interface Pedido {
   id: string;
 
   /** Distribution center the order belongs to. */
-  centroId: string;
+  centroId: number;
 
   /** Zone within the distribution center. */
-  zonaId: string;
+  zonaId: number;
 
   /** Type of delivery. */
   tipoEntrega: TipoEntrega;
@@ -46,11 +45,23 @@ export interface Pedido {
   /** Recipient name. */
   destinatario: string;
 
+  /** Identifier of the coordinator who created the order. */
+  idCoordinador: number;
+
   /** Coordinador who created the order. */
   creadoPor: string;
 
-  /** ISO date when the order was created. */
-  fechaCreacion: string;
+  /** ISO date when the order is expected to be delivered. */
+  fechaPrevista: string;
+
+  /** ISO date when the order was actually delivered, if any. */
+  fechaEntrega: string | null;
+
+  /** Latitude resolved by geocoding, if available. */
+  latitud: number | null;
+
+  /** Longitude resolved by geocoding, if available. */
+  longitud: number | null;
 }
 
 /**
@@ -60,6 +71,45 @@ export interface PedidoFilters {
   tipoEntrega?: TipoEntrega;
   prioridad?: Prioridad;
   estado?: EstadoPedido;
-  zonaId?: string;
+  zonaId?: number;
   search?: string;
+}
+
+/**
+ * Center and zones where the authenticated user can create orders.
+ */
+export interface CentroPedidoOption {
+  id: number;
+  nombre: string;
+  zonas: { id: number; nombre: string }[];
+}
+
+/**
+ * Payload accepted by the create order endpoint.
+ */
+export interface PedidoCreateInput {
+  destinatario: string;
+  direccion: string;
+  centroId: number;
+  zonaId: number;
+  tipoEntrega: TipoEntrega;
+  prioridad: Prioridad;
+
+  /** Optional ISO datetime. The backend derives it from the priority when omitted. */
+  fechaPrevista?: string;
+}
+
+/**
+ * Payload accepted by the update order endpoint.
+ */
+export interface PedidoUpdateInput {
+  destinatario?: string;
+  direccion?: string;
+  centroId?: number;
+  zonaId?: number;
+  tipoEntrega?: TipoEntrega;
+  prioridad?: Prioridad;
+
+  /** Optional ISO datetime. */
+  fechaPrevista?: string;
 }
