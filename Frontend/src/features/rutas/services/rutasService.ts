@@ -44,12 +44,14 @@ export const rutasService = {
    * @param pedidoIds Orders selected for the route.
    * @param fechaRealizacion ISO date planned for the route.
    * @param idLogistico Coordinator responsible for the route.
+   * @param idVehiculo Vehicle used to validate route capacity.
    * @returns The generated route.
    */
   async generateRuta(
     pedidoIds: string[],
     fechaRealizacion: string,
     idLogistico: number,
+    idVehiculo: number,
   ): Promise<Ruta> {
     if (pedidoIds.length === 0) {
       throw new Error('No hay pedidos seleccionados para generar la ruta');
@@ -59,6 +61,7 @@ export const rutasService = {
       pedidosIds: pedidoIds.map(Number),
       fechaRealizacion,
       idLogistico,
+      idVehiculo,
     };
 
     return request<Ruta>('/ruta', {

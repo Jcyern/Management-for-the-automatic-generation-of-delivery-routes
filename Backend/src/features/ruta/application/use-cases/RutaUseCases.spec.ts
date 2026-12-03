@@ -445,38 +445,80 @@ describe('Casos de uso de Ruta', () => {
       await expect(eliminar.execute(1)).rejects.toThrow(NotFoundException);
     });
 
-    it('no elimina una ruta con pedidos o paradas asociadas', async () => {
+    it('elimina una ruta Pendiente con pedidos o paradas asociadas', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue({
         id: 1,
+        estado: 'Pendiente',
+        idLogistico: 1,
         pedidosCount: 1,
         paradasCount: 0,
         asignada: null,
         validada: null,
+        realizada: null,
+      });
+
+      await expect(eliminar.execute(1)).resolves.toEqual({ id: 1 });
+      expect(repo.eliminar).toHaveBeenCalledWith(1);
+    });
+
+    it('elimina una ruta Pendiente ya asignada o validada', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'Pendiente',
+        idLogistico: 1,
+        pedidosCount: 0,
+        paradasCount: 0,
+        asignada: { idrepartidor: 1 },
+        validada: null,
+        realizada: null,
+      });
+
+      await expect(eliminar.execute(1)).resolves.toEqual({ id: 1 });
+      expect(repo.eliminar).toHaveBeenCalledWith(1);
+    });
+
+    it('no elimina una ruta En_Curso', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'En_Curso',
+        idLogistico: 1,
+        pedidosCount: 0,
+        paradasCount: 0,
+        asignada: null,
+        validada: null,
+        realizada: null,
       });
 
       await expect(eliminar.execute(1)).rejects.toThrow(BadRequestException);
       expect(repo.eliminar).not.toHaveBeenCalled();
     });
 
-    it('no elimina una ruta que ya fue asignada o validada', async () => {
+    it('no elimina una ruta Terminada', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue({
         id: 1,
+        estado: 'Terminada',
+        idLogistico: 1,
         pedidosCount: 0,
         paradasCount: 0,
-        asignada: { idrepartidor: 1 },
+        asignada: null,
         validada: null,
+        realizada: null,
       });
 
       await expect(eliminar.execute(1)).rejects.toThrow(BadRequestException);
+      expect(repo.eliminar).not.toHaveBeenCalled();
     });
 
     it('elimina la ruta y devuelve { id }', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue({
         id: 1,
+        estado: 'Pendiente',
+        idLogistico: 1,
         pedidosCount: 0,
         paradasCount: 0,
         asignada: null,
         validada: null,
+        realizada: null,
       });
 
       await expect(eliminar.execute(1)).resolves.toEqual({ id: 1 });

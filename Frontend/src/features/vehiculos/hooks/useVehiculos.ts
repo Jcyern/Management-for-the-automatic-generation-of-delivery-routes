@@ -23,15 +23,18 @@ interface UseVehiculosResult {
 /**
  * Loads the list of vehicles from the API and exposes its state.
  *
+ * @param enabled Whether the hook should load vehicles. Defaults to true.
  * @returns The current vehicles, the loading/error state and a refresh function.
  */
-export function useVehiculos(): UseVehiculosResult {
+export function useVehiculos(enabled = true): UseVehiculosResult {
   const [vehiculos, setVehiculos] = useState<Vehiculo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    if (!enabled) return;
+
     let cancelled = false;
 
     async function load() {
@@ -64,12 +67,12 @@ export function useVehiculos(): UseVehiculosResult {
     return () => {
       cancelled = true;
     };
-  }, [reloadKey]);
+  }, [enabled, reloadKey]);
 
   return {
-    vehiculos,
-    isLoading,
-    error,
+    vehiculos: enabled ? vehiculos : [],
+    isLoading: enabled ? isLoading : false,
+    error: enabled ? error : null,
     refresh: () => setReloadKey((key) => key + 1),
   };
 }

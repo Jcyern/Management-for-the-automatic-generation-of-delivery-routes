@@ -1,20 +1,18 @@
 /**
  * Unit tests for the `PedidosList` page.
  *
- * Covers list rendering, empty states, role-based actions, and the
- * duplicate-order conflict shown inside the form modal.
+ * Covers list rendering, empty states, role-based actions, and the API
+ * errors shown inside the form modal.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PedidosList } from './PedidosList';
+import { ApiError } from '../../../../lib/apiClient';
 import { useAuth } from '../../../auth/context/AuthContext';
 import { usePedidos } from '../../hooks/usePedidos';
-import {
-  DuplicatePedidoError,
-  pedidosService,
-} from '../../services/pedidosService';
+import { pedidosService } from '../../services/pedidosService';
 import type { Pedido, PedidoCreateInput } from '../../types/pedido';
 
 vi.mock('../../../auth/context/AuthContext', () => ({
@@ -231,11 +229,11 @@ describe('PedidosList', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows the duplicate error inside the form modal', async () => {
+  it('shows the API error inside the form modal', async () => {
     const user = userEvent.setup();
     const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
     vi.mocked(pedidosService.create).mockRejectedValue(
-      new DuplicatePedidoError(),
+      new ApiError('Este pedido ya existe en el sistema.', 409),
     );
 
     render(<PedidosList />);

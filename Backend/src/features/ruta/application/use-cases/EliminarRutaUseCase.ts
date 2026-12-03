@@ -11,7 +11,9 @@ export class EliminarRutaUseCase {
     const info = await this.repo.obtenerEstadoInfo(id);
     if (!info) throw new NotFoundException(`Ruta ${id} no encontrada`);
 
-    if (info.estado === 'En_Curso' || info.estado === 'Terminada') {
+    const ruta = Ruta.desdeEstadoInfo(info);
+
+    if (!ruta.puedeEliminarse()) {
       throw new BadRequestException(
         'No se puede eliminar la ruta porque ya está en curso o terminada.',
       );

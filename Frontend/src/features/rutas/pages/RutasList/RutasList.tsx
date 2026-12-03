@@ -5,6 +5,7 @@ import { Modal } from '../../../../components/common/Modal';
 import { useAuth } from '../../../auth/context/AuthContext';
 import { usePermissions } from '../../../../hooks/usePermissions';
 import { rutasService } from '../../services/rutasService';
+import { useVehiculos } from '../../../vehiculos/hooks/useVehiculos';
 import type { Pedido } from '../../../pedidos/types/pedido';
 import type { EstadoRuta, Ruta } from '../../types/ruta';
 import './RutasList.css';
@@ -32,11 +33,17 @@ function toLocalInputValue(iso: string): string {
 export function RutasList() {
   const { user } = useAuth();
   const { canGenerateRuta } = usePermissions();
+  const {
+    vehiculos,
+    isLoading: isLoadingVehiculos,
+    error: vehiculosError,
+  } = useVehiculos(canGenerateRuta);
   const role = user?.role;
 
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [rutas, setRutas] = useState<Ruta[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedVehiculoId, setSelectedVehiculoId] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingRutas, setIsLoadingRutas] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -123,8 +130,23 @@ export function RutasList() {
     setSelectedIds(critical);
   };
 
+  const selectedVehiculo = vehiculos.find(
+    (vehiculo) => vehiculo.id === Number(selectedVehiculoId),
+  );
+
+  const excedeCapacidad =
+    selectedVehiculo !== undefined &&
+    selectedIds.length > selectedVehiculo.capacidad;
+
   const handleGenerateRuta = async () => {
-    if (!user || selectedIds.length === 0) return;
+    if (
+      !user ||
+      selectedIds.length === 0 ||
+      !selectedVehiculo ||
+      excedeCapacidad
+    ) {
+      return;
+    }
 
     setIsGenerating(true);
     setActionError(null);
@@ -136,6 +158,7 @@ export function RutasList() {
         selectedIds,
         fechaRealizacion,
         Number(user.id),
+        selectedVehiculo.id,
       );
       setSelectedIds([]);
       setReloadKey((key) => key + 1);
@@ -246,7 +269,12 @@ export function RutasList() {
         {canGenerateRuta && (
           <button
             className="btn-primary"
-            disabled={selectedIds.length === 0 || isGenerating}
+            disabled={
+              selectedIds.length === 0 ||
+              !selectedVehiculo ||
+              excedeCapacidad ||
+              isGenerating
+            }
             onClick={handleGenerateRuta}
           >
             <Route size={18} />
@@ -445,26 +473,90 @@ export function RutasList() {
                     borderRadius: '8px',
                   }}
                 >
-                  <div
-                    style={{
-                      fontSize: '12px',
-                      color: 'var(--color-text-muted)',
-                      marginBottom: '4px',
-                    }}
-                  >
-                    Perfil de Vehículo
-                  </div>
-                  <div
+                  <label
+                    htmlFor="ruta-vehiculo"
                     style={{
                       display: 'flex',
                       alignItems: 'center',
                       gap: '8px',
-                      fontSize: '14px',
-                      fontWeight: '500',
+                      fontSize: '12px',
+                      color: 'var(--color-text-muted)',
+                      marginBottom: '8px',
                     }}
                   >
-                    <Truck size={18} /> Van Standard (850 kg)
-                  </div>
+                    <Truck size={16} /> Vehículo
+                  </label>
+
+                  {isLoadingVehiculos ? (
+                    <div style={{ fontSize: '13px' }}>
+                      Cargando vehículos...
+                    </div>
+                  ) : vehiculosError ? (
+                    <div className="alert-error">{vehiculosError}</div>
+                  ) : vehiculos.length === 0 ? (
+                    <div
+                      style={{
+                        fontSize: '13px',
+                        color: 'var(--color-text-muted)',
+                      }}
+                    >
+                      No hay vehículos registrados. Un administrador debe crear
+                      uno.
+                    </div>
+                  ) : (
+                    <>
+                      <select
+                        id="ruta-vehiculo"
+                        value={selectedVehiculoId}
+                        onChange={(event) =>
+                          setSelectedVehiculoId(event.target.value)
+                        }
+                        disabled={isGenerating}
+                        style={{
+                          width: '100%',
+                          padding: '8px',
+                          borderRadius: '6px',
+                          border: '1px solid var(--color-border)',
+                          background: 'var(--color-surface)',
+                          color: 'var(--color-text-main)',
+                        }}
+                      >
+                        <option value="">Selecciona un vehículo</option>
+                        {vehiculos.map((vehiculo) => (
+                          <option key={vehiculo.id} value={vehiculo.id}>
+                            {`Vehículo #${vehiculo.id} · ${vehiculo.flota.nombre} · ${vehiculo.capacidad} pedidos`}
+                          </option>
+                        ))}
+                      </select>
+
+                      {selectedVehiculo && (
+                        <div
+                          style={{
+                            marginTop: '0.5rem',
+                            fontSize: '12px',
+                            color: 'var(--color-text-muted)',
+                          }}
+                        >
+                          Capacidad del vehículo:{' '}
+                          {selectedVehiculo.capacidad} pedidos.
+                        </div>
+                      )}
+
+                      {excedeCapacidad && (
+                        <div
+                          style={{
+                            marginTop: '0.5rem',
+                            fontSize: '12px',
+                            color: 'var(--color-alert)',
+                          }}
+                        >
+                          La ruta tiene {selectedIds.length} pedidos y el
+                          vehículo admite {selectedVehiculo?.capacidad}. Reduce
+                          la selección o elige otro vehículo.
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
               </div>
             </div>
