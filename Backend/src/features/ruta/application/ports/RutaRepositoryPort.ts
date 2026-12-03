@@ -57,7 +57,7 @@ export interface RutaRepositoryPort {
   eliminar(id: number): Promise<void>;
 
   // --- asignar/validar/iniciar/terminar ---
-  repartidorTieneRutaEnCurso(idRepartidor: number): Promise<boolean>;
+  repartidorTieneRutaActiva(idRepartidor: number): Promise<boolean>;
   crearAsignacion(input: {
     idRuta: number;
     idCoordinador: number;

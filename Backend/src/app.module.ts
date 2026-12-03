@@ -7,7 +7,7 @@ import { AppService } from './app.service.js';
 import { Neo4jModule } from './neo4j/neo4j.module.js';
 import { GrafoModule } from './grafo/grafo.module.js';
 import { PrismaModule } from './prismaModule/prisma.module.js';
-import { AuthModule } from './Auth/Auth.module.js';
+import { AuthModule } from './features/auth/auth.module.js';
 import { PedidoHexModule } from './features/pedido/pedido.module.js';
 import { CentroHexModule } from './features/centro/centro.module.js';
 import { ZonaHexModule } from './features/zona/zona.module.js';

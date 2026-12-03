@@ -1,5 +1,7 @@
+import { ConflictException } from '@nestjs/common';
 import { AccesoDenegado } from '../../../../shared/domain/DomainError.js';
 import { Pedido } from '../../domain/Pedido.js';
+import { DUPLICATE_PEDIDO_MESSAGE } from '../../domain/PedidoMessages.js';
 import type {
   ContextoPedido,
   CrearPedidoInput,
@@ -51,19 +53,33 @@ export class CrearPedidoUseCase {
     const prioridad = input.prioridad ?? 'baja';
     const fechaPrevista =
       input.fechaPrevista ?? calcularFechaPrevista(prioridad, now);
+    const destinatario = input.destinatario.trim();
+    const direccion = input.direccion.trim();
 
-    // Valida reglas de dominio antes de invocar al proveedor externo.
     const datos = {
       ...input,
+      destinatario,
+      direccion,
       prioridad,
       fechaPrevista,
       idCoordinador: contexto.idCoordinador,
     };
     const base = Pedido.crear({ ...datos, coordenadas: null });
+
+    const duplicado = await this.repo.findDuplicate({
+      idCentro: datos.idCentro,
+      idZona: datos.idZona,
+      direccion,
+      destinatario,
+      fechaPrevista,
+    });
+    if (duplicado) {
+      throw new ConflictException(DUPLICATE_PEDIDO_MESSAGE);
+    }
+
     const coordenadas = await this.ubicacion.resolverObligatoria(
       base.direccion,
     );
-
     const pedido = Pedido.crear({ ...datos, coordenadas });
     return aPedidoOutput(await this.repo.guardar(pedido));
   }

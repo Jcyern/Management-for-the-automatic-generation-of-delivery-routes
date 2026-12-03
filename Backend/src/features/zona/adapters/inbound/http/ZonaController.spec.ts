@@ -1,6 +1,7 @@
 import { Reflector } from '@nestjs/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ROLES_KEY, RolEfectivo } from '../../../../../Auth/roles.js';
+import { ROLES_KEY } from '../../../../auth/adapters/inbound/http/auth.constants.js';
+import { RolEfectivo } from '../../../../auth/domain/RolEfectivo.js';
 import type { ActualizarZonaUseCase } from '../../../application/use-cases/ActualizarZonaUseCase.js';
 import type { CrearZonaUseCase } from '../../../application/use-cases/CrearZonaUseCase.js';
 import type { EliminarZonaUseCase } from '../../../application/use-cases/EliminarZonaUseCase.js';

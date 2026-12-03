@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { AuthService } from '../../../../../Auth/Auth.service.js';
-import { RolEfectivo } from '../../../../../Auth/roles.js';
+import { RolEfectivo } from '../../../../auth/domain/RolEfectivo.js';
+import { RegisterUseCase } from '../../../../auth/application/use-cases/RegisterUseCase.js';
 import type { RegistroCoordinadorPort } from '../../../application/ports/RegistroCoordinadorPort.js';
 import type {
   CrearCoordinadorInput,
@@ -9,10 +9,10 @@ import type {
 
 @Injectable()
 export class AuthRegistroCoordinadorAdapter implements RegistroCoordinadorPort {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly registerUseCase: RegisterUseCase) {}
 
   async registrar(input: CrearCoordinadorInput): Promise<CoordinadorCreadoOutput> {
-    const resultado = await this.authService.register({
+    const resultado = await this.registerUseCase.execute({
       email: input.email,
       password: input.password,
       nombre: input.nombre,

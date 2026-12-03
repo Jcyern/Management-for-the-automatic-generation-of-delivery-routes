@@ -1,11 +1,25 @@
-import { request } from '../../../lib/apiClient';
+import { ApiError, request } from '../../../lib/apiClient';
 import type { Pedido } from '../../pedidos/types/pedido';
 import { pedidosService } from '../../pedidos/services/pedidosService';
 import type {
+  AsignarRutaInput,
+  RepartidorOption,
   Ruta,
+  RutaAsignacion,
   RutaCreateInput,
   RutaUpdateInput,
 } from '../types/ruta';
+
+/** Raised when the backend rejects a duplicated route assignment. */
+export class DuplicateRouteAssignmentError extends Error {
+  /**
+   * @param message Human-readable conflict message returned by the backend.
+   */
+  constructor(message: string) {
+    super(message);
+    this.name = 'DuplicateRouteAssignmentError';
+  }
+}
 
 /**
  * Service for route generation and management operations.
@@ -36,6 +50,40 @@ export const rutasService = {
    */
   async getMisRutas(): Promise<Ruta[]> {
     return request<Ruta[]>('/ruta/mis-rutas');
+  },
+
+  /**
+   * Retrieves the delivery drivers available for route assignment.
+   *
+   * @returns The drivers registered in the system.
+   */
+  async getRepartidores(): Promise<RepartidorOption[]> {
+    const data = await request<Array<{ idUser: number; nombre: string }>>(
+      '/repartidor',
+    );
+    return data.map(({ idUser, nombre }) => ({ idUser, nombre }));
+  },
+
+  /**
+   * Assigns a pending route to a delivery driver.
+   *
+   * @param id Route identifier.
+   * @param data Driver and planned assignment date.
+   * @returns The persisted assignment.
+   * @throws {DuplicateRouteAssignmentError} When the route or driver is busy.
+   */
+  async assign(id: number, data: AsignarRutaInput): Promise<RutaAsignacion> {
+    try {
+      return await request<RutaAsignacion>(`/ruta/${id}/asignar`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        throw new DuplicateRouteAssignmentError(error.message);
+      }
+      throw error;
+    }
   },
 
   /**

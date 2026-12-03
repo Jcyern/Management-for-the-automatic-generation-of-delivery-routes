@@ -10,7 +10,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { ESPECIALIDADES_COORDINADOR } from '../../../../domain/Coordinador.js';
-import { RolEfectivo } from '../../../../../../Auth/roles.js';
+import { RolEfectivo } from '../../../../../auth/domain/RolEfectivo.js';
 
 const ROLES_COORDINADOR = [
   RolEfectivo.LOGISTICO,

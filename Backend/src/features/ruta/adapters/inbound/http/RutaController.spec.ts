@@ -1,6 +1,7 @@
 import { Reflector } from '@nestjs/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ROLES_KEY, RolEfectivo } from '../../../../../Auth/roles.js';
+import { ROLES_KEY } from '../../../../auth/adapters/inbound/http/auth.constants.js';
+import { RolEfectivo } from '../../../../auth/domain/RolEfectivo.js';
 import { RutaController } from './RutaController.js';
 
 const crear = { execute: vi.fn() };

@@ -8,8 +8,8 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
-import { Roles } from '../../../../../Auth/roles.decorator.js';
-import { RolEfectivo } from '../../../../../Auth/roles.js';
+import { Roles } from '../../../../auth/adapters/inbound/http/RolesDecorator.js';
+import { RolEfectivo } from '../../../../auth/domain/RolEfectivo.js';
 import { CrearCoordinadorUseCase } from '../../../application/use-cases/CrearCoordinadorUseCase.js';
 import { ListarCoordinadoresUseCase } from '../../../application/use-cases/ListarCoordinadoresUseCase.js';
 import { ObtenerCoordinadorUseCase } from '../../../application/use-cases/ObtenerCoordinadorUseCase.js';

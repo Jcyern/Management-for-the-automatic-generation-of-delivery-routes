@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../../../../../generated/prisma/client.js';
+import {
+  EstadoRuta as PrismaEstadoRuta,
+  type Prisma,
+} from '../../../../../generated/prisma/client.js';
 import { PrismaService } from '../../../../../prismaModule/prisma.service.js';
 import type {
   ActualizarRutaData,
@@ -254,9 +257,16 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
     });
   }
 
-  async repartidorTieneRutaEnCurso(idRepartidor: number): Promise<boolean> {
+  async repartidorTieneRutaActiva(idRepartidor: number): Promise<boolean> {
     const row = await this.prisma.asignar.findFirst({
-      where: { idrepartidor: idRepartidor, ruta: { estado: 'En_Curso' } },
+      where: {
+        idrepartidor: idRepartidor,
+        ruta: {
+          estado: {
+            in: [PrismaEstadoRuta.Pendiente, PrismaEstadoRuta.En_Curso],
+          },
+        },
+      },
       select: { idRuta: true },
     });
     return row !== null;

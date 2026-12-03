@@ -1,11 +1,17 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ActualizarRutaUseCase } from './ActualizarRutaUseCase.js';
-import { AsignarRutaUseCase } from './AsignarRutaUseCase.js';
+import {
+  AsignarRutaUseCase,
+  DRIVER_HAS_ACTIVE_ROUTE_MESSAGE,
+  ROUTE_ALREADY_ASSIGNED_MESSAGE,
+  ROUTE_ASSIGNED_TO_OTHER_DRIVER_MESSAGE,
+} from './AsignarRutaUseCase.js';
 import { EliminarRutaUseCase } from './EliminarRutaUseCase.js';
 import { IniciarRutaUseCase } from './IniciarRutaUseCase.js';
 import { ListarMisRutasUseCase } from './ListarMisRutasUseCase.js';
@@ -22,7 +28,7 @@ const repo = vi.hoisted(() => ({
   eliminar: vi.fn(),
   existeReporte: vi.fn(),
   rutaPorReporte: vi.fn(),
-  repartidorTieneRutaEnCurso: vi.fn(),
+  repartidorTieneRutaActiva: vi.fn(),
   crearAsignacion: vi.fn(),
   crearValidacion: vi.fn(),
   iniciarRuta: vi.fn(),
@@ -169,7 +175,7 @@ describe('Casos de uso de Ruta', () => {
         estado: 'Pendiente',
         asignada: null,
       });
-      repo.repartidorTieneRutaEnCurso.mockResolvedValue(false);
+      repo.repartidorTieneRutaActiva.mockResolvedValue(false);
       repo.crearAsignacion.mockResolvedValue({ idRuta: 1, idrepartidor: 5 });
 
       await expect(asignar.execute(1, dtoAsignar, 2)).resolves.toBeDefined();
@@ -181,29 +187,49 @@ describe('Casos de uso de Ruta', () => {
       });
     });
 
-    it('lanza error si la ruta ya fue asignada', async () => {
+    it('lanza conflicto si la ruta ya está asignada al mismo repartidor', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'Pendiente',
+        asignada: { idrepartidor: 5 },
+      });
+
+      const ejecucion = asignar.execute(1, dtoAsignar, 2);
+
+      await expect(ejecucion).rejects.toBeInstanceOf(ConflictException);
+      await expect(ejecucion).rejects.toThrow(ROUTE_ALREADY_ASSIGNED_MESSAGE);
+      expect(repo.crearAsignacion).not.toHaveBeenCalled();
+    });
+
+    it('lanza conflicto si la ruta ya pertenece a otro repartidor', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue({
         id: 1,
         estado: 'Pendiente',
         asignada: { idrepartidor: 9 },
       });
 
-      await expect(asignar.execute(1, dtoAsignar, 2)).rejects.toThrow(
-        'Esta ruta ya fue asignada a un repartidor.',
+      const ejecucion = asignar.execute(1, dtoAsignar, 2);
+
+      await expect(ejecucion).rejects.toBeInstanceOf(ConflictException);
+      await expect(ejecucion).rejects.toThrow(
+        ROUTE_ASSIGNED_TO_OTHER_DRIVER_MESSAGE,
       );
+      expect(repo.crearAsignacion).not.toHaveBeenCalled();
     });
 
-    it('lanza error si el repartidor ya tiene una ruta En_Curso', async () => {
+    it('lanza conflicto si el repartidor ya tiene una ruta activa', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue({
         id: 1,
         estado: 'Pendiente',
         asignada: null,
       });
-      repo.repartidorTieneRutaEnCurso.mockResolvedValue(true);
+      repo.repartidorTieneRutaActiva.mockResolvedValue(true);
 
-      await expect(asignar.execute(1, dtoAsignar, 2)).rejects.toThrow(
-        'El repartidor ya tiene una ruta en curso.',
-      );
+      const ejecucion = asignar.execute(1, dtoAsignar, 2);
+
+      await expect(ejecucion).rejects.toBeInstanceOf(ConflictException);
+      await expect(ejecucion).rejects.toThrow(DRIVER_HAS_ACTIVE_ROUTE_MESSAGE);
+      expect(repo.crearAsignacion).not.toHaveBeenCalled();
     });
   });
 

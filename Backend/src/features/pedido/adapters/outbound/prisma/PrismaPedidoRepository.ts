@@ -14,7 +14,10 @@ import {
   type TipoEntregaPedido,
 } from '../../../domain/Pedido.js';
 import type { ListarPedidosFiltro } from '../../../application/dto/PedidoDtos.js';
-import type { PedidoRepositoryPort } from '../../../application/ports/PedidoRepositoryPort.js';
+import type {
+  PedidoDuplicateCriteria,
+  PedidoRepositoryPort,
+} from '../../../application/ports/PedidoRepositoryPort.js';
 
 const PEDIDO_INCLUDE = {
   centro: true,
@@ -180,6 +183,16 @@ export class PrismaPedidoRepository implements PedidoRepositoryPort {
   async buscarPorId(id: number): Promise<Pedido | null> {
     const row = await this.prisma.pedido.findUnique({
       where: { id },
+      include: PEDIDO_INCLUDE,
+    });
+    return row ? aDominio(row as PedidoRow) : null;
+  }
+
+  async findDuplicate(
+    data: PedidoDuplicateCriteria,
+  ): Promise<Pedido | null> {
+    const row = await this.prisma.pedido.findFirst({
+      where: data,
       include: PEDIDO_INCLUDE,
     });
     return row ? aDominio(row as PedidoRow) : null;

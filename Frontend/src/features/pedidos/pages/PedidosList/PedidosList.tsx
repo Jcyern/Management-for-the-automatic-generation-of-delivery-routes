@@ -63,14 +63,14 @@ export function PedidosList() {
     isAdmin || (!!user && String(pedido.idCoordinador) === user.id);
 
   const openModal = () => {
-    setEditingPedido(null);
     setCreateError(null);
+    setEditingPedido(null);
     setIsModalOpen(true);
   };
 
   const openEditModal = (pedido: Pedido) => {
-    setEditingPedido(pedido);
     setCreateError(null);
+    setEditingPedido(pedido);
     setIsModalOpen(true);
   };
 
@@ -90,9 +90,7 @@ export function PedidosList() {
     } catch (err) {
       console.error('[PedidosList] Error al crear el pedido', err);
       setCreateError(
-        err instanceof ApiError
-          ? err.message
-          : 'Error al crear el pedido',
+        err instanceof Error ? err.message : 'Error al crear el pedido',
       );
     } finally {
       setIsSubmitting(false);
@@ -111,7 +109,7 @@ export function PedidosList() {
     } catch (err) {
       console.error('[PedidosList] Error al actualizar el pedido', err);
       setCreateError(
-        err instanceof ApiError
+        err instanceof Error
           ? err.message
           : 'Error al actualizar el pedido',
       );

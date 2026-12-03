@@ -19,6 +19,10 @@ export class ReglaDeNegocioViolada extends DomainError {
   readonly codigo = 'REGLA_VIOLADA';
 }
 
+export class AutenticacionFallida extends DomainError {
+  readonly codigo = 'AUTENTICACION_FALLIDA';
+}
+
 export class Conflicto extends DomainError {
   readonly codigo = 'CONFLICTO';
 }
