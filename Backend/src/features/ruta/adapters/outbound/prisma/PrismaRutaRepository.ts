@@ -242,7 +242,16 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
   }
 
   async eliminar(id: number): Promise<void> {
-    await this.prisma.ruta.delete({ where: { id } });
+    await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      await tx.asignar.deleteMany({ where: { idRuta: id } });
+      await tx.validar.deleteMany({ where: { idRuta: id } });
+      await tx.realizar.deleteMany({ where: { idRuta: id } });
+      await tx.pedido.updateMany({ where: { idRuta: id }, data: { idRuta: null } });
+      await tx.parada.deleteMany({
+        where: { rutas: { some: { id: id } } },
+      });
+      await tx.ruta.delete({ where: { id } });
+    });
   }
 
   async repartidorTieneRutaEnCurso(idRepartidor: number): Promise<boolean> {

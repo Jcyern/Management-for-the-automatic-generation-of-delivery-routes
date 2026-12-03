@@ -3,11 +3,9 @@ import {
   AccesoDenegado,
   RecursoNoEncontrado,
   ReglaDeNegocioViolada,
+  UbicacionNoResuelta,
 } from '../../../../shared/domain/DomainError.js';
-import {
-  Pedido,
-  type PedidoParams,
-} from '../../domain/Pedido.js';
+import { Pedido, type PedidoParams } from '../../domain/Pedido.js';
 import type { ContextoPedido } from '../dto/PedidoDtos.js';
 import { ActualizarPedidoUseCase } from './ActualizarPedidoUseCase.js';
 
@@ -20,7 +18,6 @@ const repo = vi.hoisted(() => ({
 
 const geocodificacion = vi.hoisted(() => ({
   geocodificar: vi.fn(),
-  modoEstricto: false,
 }));
 
 const centros = vi.hoisted(() => ({
@@ -52,7 +49,11 @@ function pedidoPersistido(overrides: Partial<PedidoParams> = {}): Pedido {
       latitud: null,
       longitud: null,
     },
-    coordinador: { idUser: 2, nombre: 'Coordinador', especialidad: 'LOGISTICO' },
+    coordinador: {
+      idUser: 2,
+      nombre: 'Coordinador',
+      especialidad: 'LOGISTICO',
+    },
     ...overrides,
   });
 }
@@ -70,7 +71,6 @@ describe('ActualizarPedidoUseCase', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-    geocodificacion.modoEstricto = false;
     centros.puedeCrearPedidos.mockResolvedValue(true);
     centros.zonaPerteneceAlCentro.mockResolvedValue(true);
     repo.buscarPorId.mockResolvedValue(pedidoPersistido());
@@ -97,13 +97,13 @@ describe('ActualizarPedidoUseCase', () => {
     expect(guardado.coordenadas).toEqual({ latitud: 23.2, longitud: -82.5 });
   });
 
-  it('limpia coordenadas si la nueva dirección no se puede geocodificar', async () => {
+  it('rechaza la actualización si la nueva dirección no se puede geocodificar', async () => {
     geocodificacion.geocodificar.mockResolvedValue(null);
 
-    await useCase.execute(1, { direccion: 'Dirección rara' }, contexto);
-
-    const guardado = pedidoGuardado();
-    expect(guardado.coordenadas).toBeNull();
+    await expect(
+      useCase.execute(1, { direccion: 'Dirección rara' }, contexto),
+    ).rejects.toBeInstanceOf(UbicacionNoResuelta);
+    expect(repo.guardar).not.toHaveBeenCalled();
   });
 
   it('no geocodifica si la dirección no cambia', async () => {

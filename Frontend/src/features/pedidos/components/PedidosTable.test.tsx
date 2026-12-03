@@ -79,6 +79,39 @@ describe('PedidosTable', () => {
     expect(onSort).toHaveBeenCalledWith('destinatario');
   });
 
+  it('shows the coordinates next to the address when available', () => {
+    render(
+      <PedidosTable
+        pedidos={[
+          buildPedido({ latitud: 23.1136, longitud: -82.3666 }),
+        ]}
+        sortKey="id"
+        sortDirection="asc"
+        onSort={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText('23.11360, -82.36660'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText('Coordenadas: 23.11360, -82.36660'),
+    ).toBeInTheDocument();
+  });
+
+  it('omits the coordinates when the order has none', () => {
+    render(
+      <PedidosTable
+        pedidos={[buildPedido()]}
+        sortKey="id"
+        sortDirection="asc"
+        onSort={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByLabelText(/Coordenadas:/)).not.toBeInTheDocument();
+  });
+
   it('shows edit and delete actions for administrators', async () => {
     const user = userEvent.setup();
     const onEdit = vi.fn();

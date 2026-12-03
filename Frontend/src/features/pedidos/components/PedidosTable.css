@@ -83,10 +83,29 @@
   color: var(--color-text-main);
 }
 
-.cell-direccion {
+.pedidos-table .cell-ubicacion {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.1rem;
+}
+
+.pedidos-table .cell-direccion {
   font-size: 0.78rem;
   color: var(--color-text-muted);
-  margin-top: 0.1rem;
+}
+
+.pedidos-table .cell-coords {
+  font-family: monospace;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+  background: var(--color-surface-low);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0.05rem 0.35rem;
+  white-space: nowrap;
 }
 
 .cell-fecha {

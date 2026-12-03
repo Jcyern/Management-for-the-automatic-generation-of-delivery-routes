@@ -11,20 +11,10 @@ export class EliminarRutaUseCase {
     const info = await this.repo.obtenerEstadoInfo(id);
     if (!info) throw new NotFoundException(`Ruta ${id} no encontrada`);
 
-    const ruta = Ruta.desdeEstadoInfo(info);
-
-    if ((info.pedidosCount ?? 0) > 0 || (info.paradasCount ?? 0) > 0) {
+    if (info.estado === 'En_Curso' || info.estado === 'Terminada') {
       throw new BadRequestException(
-        'No se puede eliminar la ruta porque tiene pedidos o paradas asociadas.',
+        'No se puede eliminar la ruta porque ya está en curso o terminada.',
       );
-    }
-    if (info.asignada || info.validada) {
-      throw new BadRequestException(
-        'No se puede eliminar la ruta porque ya tiene asignaciones o validaciones.',
-      );
-    }
-    if (!ruta.puedeEliminarse()) {
-      throw new BadRequestException('No se puede eliminar la ruta.');
     }
 
     await this.repo.eliminar(id);

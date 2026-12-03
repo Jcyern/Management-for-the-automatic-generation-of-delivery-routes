@@ -47,12 +47,7 @@ export class Ruta {
   }
 
   puedeEliminarse(): boolean {
-    return (
-      (this.info.pedidosCount ?? 0) === 0 &&
-      (this.info.paradasCount ?? 0) === 0 &&
-      !this.info.asignada &&
-      !this.info.validada
-    );
+    return this.estado !== 'En_Curso' && this.estado !== 'Terminada';
   }
 
   fueCreadaPorOtroCoordinador(idUsuario: number): boolean {

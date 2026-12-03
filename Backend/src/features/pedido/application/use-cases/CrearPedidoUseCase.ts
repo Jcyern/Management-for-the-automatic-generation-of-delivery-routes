@@ -1,8 +1,5 @@
-import { AccesoDenegado, UbicacionNoResuelta } from '../../../../shared/domain/DomainError.js';
-import {
-  Pedido,
-  type CoordenadasPedido,
-} from '../../domain/Pedido.js';
+import { AccesoDenegado } from '../../../../shared/domain/DomainError.js';
+import { Pedido } from '../../domain/Pedido.js';
 import type {
   ContextoPedido,
   CrearPedidoInput,
@@ -14,6 +11,7 @@ import type { GeocodificacionPort } from '../ports/GeocodificacionPort.js';
 import type { PedidoRepositoryPort } from '../ports/PedidoRepositoryPort.js';
 import { calcularFechaPrevista } from '../services/PedidoFechaPrevistaPolicy.js';
 import { PedidoCentroPolicy } from '../services/PedidoCentroPolicy.js';
+import { PedidoUbicacionPolicy } from '../services/PedidoUbicacionPolicy.js';
 
 /**
  * Creates an order after enforcing center scope and resolving its
@@ -21,7 +19,7 @@ import { PedidoCentroPolicy } from '../services/PedidoCentroPolicy.js';
  */
 export class CrearPedidoUseCase {
   private readonly repo: PedidoRepositoryPort;
-  private readonly geocodificacion: GeocodificacionPort;
+  private readonly ubicacion: PedidoUbicacionPolicy;
   private readonly centros: PedidoCentroPolicy;
   private readonly now: () => Date;
 
@@ -32,7 +30,7 @@ export class CrearPedidoUseCase {
     now: () => Date = () => new Date(),
   ) {
     this.repo = repo;
-    this.geocodificacion = geocodificacion;
+    this.ubicacion = new PedidoUbicacionPolicy(geocodificacion);
     this.centros = new PedidoCentroPolicy(centros);
     this.now = now;
   }
@@ -47,11 +45,7 @@ export class CrearPedidoUseCase {
       );
     }
 
-    await this.centros.asegurarCreacion(
-      input.idCentro,
-      input.idZona,
-      contexto,
-    );
+    await this.centros.asegurarCreacion(input.idCentro, input.idZona, contexto);
 
     const now = this.now();
     const prioridad = input.prioridad ?? 'baja';
@@ -66,21 +60,11 @@ export class CrearPedidoUseCase {
       idCoordinador: contexto.idCoordinador,
     };
     const base = Pedido.crear({ ...datos, coordenadas: null });
-    const coordenadas = await this.resolverCoordenadas(base.direccion);
+    const coordenadas = await this.ubicacion.resolverObligatoria(
+      base.direccion,
+    );
 
     const pedido = Pedido.crear({ ...datos, coordenadas });
     return aPedidoOutput(await this.repo.guardar(pedido));
-  }
-
-  private async resolverCoordenadas(
-    direccion: string,
-  ): Promise<CoordenadasPedido | null> {
-    const coordenadas = await this.geocodificacion.geocodificar(direccion);
-
-    if (!coordenadas && this.geocodificacion.modoEstricto) {
-      throw new UbicacionNoResuelta(direccion);
-    }
-
-    return coordenadas;
   }
 }

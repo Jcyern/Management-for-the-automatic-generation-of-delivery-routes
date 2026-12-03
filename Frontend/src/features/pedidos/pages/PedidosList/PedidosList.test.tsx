@@ -93,6 +93,7 @@ function buildPedido(overrides: Partial<Pedido> = {}): Pedido {
 }
 
 function mockPedidosResult(pedidos: Pedido[]) {
+  const refresh = vi.fn();
   mockUsePedidos.mockReturnValue({
     pedidos,
     total: pedidos.length,
@@ -106,8 +107,9 @@ function mockPedidosResult(pedidos: Pedido[]) {
     page: 1,
     totalPages: 1,
     setPage: vi.fn(),
-    refresh: vi.fn(),
+    refresh,
   });
+  return { refresh };
 }
 
 function mockUser(role: 'admin' | 'logistico', id = '2') {
@@ -166,6 +168,51 @@ describe('PedidosList', () => {
     expect(
       screen.queryByRole('button', { name: 'Nuevo pedido' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('deletes the order after confirming in the modal', async () => {
+    const user = userEvent.setup();
+    const { refresh } = mockPedidosResult([buildPedido()]);
+    vi.mocked(pedidosService.delete).mockResolvedValue(undefined);
+
+    render(<PedidosList />);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Eliminar pedido 1' }),
+    );
+
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByRole('heading', { name: 'Eliminar pedido' }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Eliminar' }),
+    );
+
+    await waitFor(() => {
+      expect(pedidosService.delete).toHaveBeenCalledWith('1');
+    });
+    expect(refresh).toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('does not delete the order when the confirmation is cancelled', async () => {
+    const user = userEvent.setup();
+
+    render(<PedidosList />);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Eliminar pedido 1' }),
+    );
+
+    const dialog = screen.getByRole('dialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Cancelar' }),
+    );
+
+    expect(pedidosService.delete).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('only shows actions for orders created by the coordinator', () => {

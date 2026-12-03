@@ -47,6 +47,8 @@ export function RutasList() {
   const [editingRuta, setEditingRuta] = useState<Ruta | null>(null);
   const [editFecha, setEditFecha] = useState('');
   const [editEstado, setEditEstado] = useState<EstadoRuta>('Pendiente');
+  const [rutaAEliminar, setRutaAEliminar] = useState<Ruta | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     if (!canGenerateRuta) return;
@@ -194,15 +196,26 @@ export function RutasList() {
     }
   };
 
-  const handleDeleteRuta = async (ruta: Ruta) => {
-    const confirmed = window.confirm(
-      `¿Eliminar la ruta #${ruta.id}? Esta acción no se puede deshacer.`,
-    );
-    if (!confirmed) return;
+  const handleDeleteRuta = (ruta: Ruta) => {
+    if (ruta.estado !== 'Pendiente') {
+      setActionError(
+        `No se puede eliminar la ruta porque su estado es "${ruta.estado}".`,
+      );
+      window.alert(
+        `No se puede eliminar la ruta porque su estado es "${ruta.estado}".`,
+      );
+      return;
+    }
+    setRutaAEliminar(ruta);
+  };
 
+  const confirmarEliminacion = async () => {
+    if (!rutaAEliminar) return;
+    setIsDeleting(true);
     setActionError(null);
     try {
-      await rutasService.remove(ruta.id);
+      await rutasService.remove(rutaAEliminar.id);
+      setRutaAEliminar(null);
       setReloadKey((key) => key + 1);
     } catch (error) {
       const message =
@@ -212,6 +225,8 @@ export function RutasList() {
       console.error('[RutasList] Error al eliminar la ruta', error);
       setActionError(message);
       window.alert(message);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -520,9 +535,10 @@ export function RutasList() {
                     </button>
                     <button
                       type="button"
-                      className="btn-icon btn-icon--danger"
+                      className="btn-secondary"
                       title="Eliminar ruta"
                       aria-label={`Eliminar ruta ${ruta.id}`}
+                      disabled={ruta.estado !== 'Pendiente'}
                       onClick={() => handleDeleteRuta(ruta)}
                     >
                       <Trash2 size={15} />
@@ -585,6 +601,32 @@ export function RutasList() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        isOpen={rutaAEliminar !== null}
+        title={`Eliminar ruta #${rutaAEliminar?.id ?? ''}`}
+        onClose={() => setRutaAEliminar(null)}
+      >
+        <div className="modal-body">
+          <p>
+            ¿Está seguro de que desea eliminar esta ruta? Esta acción no se
+            puede deshacer.
+          </p>
+        </div>
+        <div className="modal-actions">
+          <button type="button" className="btn-secondary" onClick={() => setRutaAEliminar(null)}>
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={isDeleting}
+            onClick={confirmarEliminacion}
+          >
+            {isDeleting ? 'Eliminando...' : 'Eliminar'}
+          </button>
+        </div>
       </Modal>
     </div>
   );

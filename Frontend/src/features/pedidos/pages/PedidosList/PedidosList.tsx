@@ -52,6 +52,10 @@ export function PedidosList() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [editingPedido, setEditingPedido] = useState<Pedido | null>(null);
+  const [pedidoAEliminar, setPedidoAEliminar] = useState<Pedido | null>(
+    null,
+  );
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const isAdmin = user?.role === 'admin';
 
@@ -116,15 +120,24 @@ export function PedidosList() {
     }
   };
 
-  const handleDelete = async (pedido: Pedido) => {
-    const confirmed = window.confirm(
-      `¿Eliminar el pedido ${pedido.id} de ${pedido.destinatario}?`,
-    );
-    if (!confirmed) return;
+  const handleDelete = (pedido: Pedido) => {
+    setActionError(null);
+    setPedidoAEliminar(pedido);
+  };
 
+  const closeDeleteModal = () => {
+    if (isDeleting) return;
+    setPedidoAEliminar(null);
+  };
+
+  const confirmDelete = async () => {
+    if (!pedidoAEliminar || isDeleting) return;
+
+    setIsDeleting(true);
     setActionError(null);
     try {
-      await pedidosService.delete(pedido.id);
+      await pedidosService.delete(pedidoAEliminar.id);
+      setPedidoAEliminar(null);
       refresh();
     } catch (err) {
       const message =
@@ -133,7 +146,8 @@ export function PedidosList() {
           : 'No se pudo eliminar el pedido';
       console.error('[PedidosList] Error al eliminar el pedido', err);
       setActionError(message);
-      window.alert(message);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -206,6 +220,38 @@ export function PedidosList() {
               : undefined
           }
         />
+      </Modal>
+
+      <Modal
+        isOpen={pedidoAEliminar !== null}
+        title="Eliminar pedido"
+        onClose={closeDeleteModal}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={closeDeleteModal}
+              disabled={isDeleting}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="btn-danger"
+              onClick={confirmDelete}
+              disabled={isDeleting}
+            >
+              {isDeleting ? 'Eliminando...' : 'Eliminar'}
+            </button>
+          </>
+        }
+      >
+        {actionError && <div className="alert-error">{actionError}</div>}
+        <p>
+          ¿Eliminar el pedido <strong>{pedidoAEliminar?.id}</strong> de{' '}
+          <strong>{pedidoAEliminar?.destinatario}</strong>?
+        </p>
       </Modal>
     </div>
   );
