@@ -11,3 +11,30 @@
   gap: 1rem;
   flex-wrap: wrap;
 }
+
+.pedidos-list .btn-danger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: var(--color-alert);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s, filter 0.2s;
+}
+
+.pedidos-list .btn-danger:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(0.9);
+  box-shadow: 0 6px 18px rgba(197, 48, 48, 0.25);
+}
+
+.pedidos-list .btn-danger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

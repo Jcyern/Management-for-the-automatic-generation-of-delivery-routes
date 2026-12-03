@@ -12,10 +12,6 @@ import type { CoordenadasPedido } from '../../../domain/Pedido.js';
 export class GeocodingServiceAdapter implements GeocodificacionPort {
   constructor(private readonly geocoding: GeocodingService) {}
 
-  get modoEstricto(): boolean {
-    return this.geocoding.modoEstricto;
-  }
-
   async geocodificar(direccion: string): Promise<CoordenadasPedido | null> {
     const coordenadas = await this.geocoding.geocodificar(direccion);
     if (!coordenadas) {

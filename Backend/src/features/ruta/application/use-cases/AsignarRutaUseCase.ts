@@ -1,4 +1,10 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { Ruta } from '../../domain/Ruta.js';
+import type { AsignarRutaInput } from '../dto/RutaDtos.js';
 import type { RutaRepositoryPort } from '../ports/RutaRepositoryPort.js';
 
 /** Message returned when the same route is assigned to the same driver twice. */
@@ -13,52 +19,46 @@ export const ROUTE_ASSIGNED_TO_OTHER_DRIVER_MESSAGE =
 export const DRIVER_HAS_ACTIVE_ROUTE_MESSAGE =
   'El repartidor ya tiene una ruta activa asignada.';
 
-/** Input required to assign a route to a delivery driver. */
-export interface AsignarRutaInput {
-  idRuta: number;
-  idRepartidor: number;
-  idCoordinador: number;
-  fecha: Date;
-  idRepartidorAsignado: number | null;
-}
-
 /**
  * Assigns a pending route to a delivery driver after enforcing assignment
  * uniqueness at the route and driver level.
  */
-@Injectable()
 export class AsignarRutaUseCase {
   constructor(private readonly repo: RutaRepositoryPort) {}
 
-  async execute(input: AsignarRutaInput) {
-    const existente = await this.repo.findAssignment(
-      input.idRuta,
-      input.idRepartidor,
-    );
+  async execute(
+    idRuta: number,
+    input: AsignarRutaInput,
+    idCoordinador: number,
+  ): Promise<unknown> {
+    const info = await this.repo.obtenerEstadoInfo(idRuta);
+    if (!info) throw new NotFoundException(`Ruta ${idRuta} no encontrada`);
 
-    if (
-      existente ||
-      input.idRepartidorAsignado === input.idRepartidor
-    ) {
-      throw new ConflictException(ROUTE_ALREADY_ASSIGNED_MESSAGE);
+    const ruta = Ruta.desdeEstadoInfo(info);
+
+    if (ruta.estado !== 'Pendiente') {
+      throw new BadRequestException(
+        'Solo se pueden asignar rutas en estado Pendiente.',
+      );
     }
 
-    if (input.idRepartidorAsignado !== null) {
-      throw new ConflictException(ROUTE_ASSIGNED_TO_OTHER_DRIVER_MESSAGE);
+    if (info.asignada) {
+      throw new ConflictException(
+        info.asignada.idrepartidor === input.idRepartidor
+          ? ROUTE_ALREADY_ASSIGNED_MESSAGE
+          : ROUTE_ASSIGNED_TO_OTHER_DRIVER_MESSAGE,
+      );
     }
 
-    const rutaActiva = await this.repo.findActiveAssignmentByDriver(
-      input.idRepartidor,
-    );
-    if (rutaActiva) {
+    if (await this.repo.repartidorTieneRutaActiva(input.idRepartidor)) {
       throw new ConflictException(DRIVER_HAS_ACTIVE_ROUTE_MESSAGE);
     }
 
-    return this.repo.createAssignment({
-      idRuta: input.idRuta,
-      idcoordinador: input.idCoordinador,
-      idrepartidor: input.idRepartidor,
-      fecha: input.fecha,
+    return this.repo.crearAsignacion({
+      idRuta,
+      idCoordinador,
+      idRepartidor: input.idRepartidor,
+      fecha: new Date(input.fecha),
     });
   }
 }

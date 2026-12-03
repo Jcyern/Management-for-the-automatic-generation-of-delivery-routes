@@ -5,10 +5,7 @@ import {
   ReglaDeNegocioViolada,
   UbicacionNoResuelta,
 } from '../../../../shared/domain/DomainError.js';
-import {
-  Pedido,
-  type PedidoParams,
-} from '../../domain/Pedido.js';
+import { Pedido, type PedidoParams } from '../../domain/Pedido.js';
 import { DUPLICATE_PEDIDO_MESSAGE } from '../../domain/PedidoMessages.js';
 import type { ContextoPedido } from '../dto/PedidoDtos.js';
 import { CrearPedidoUseCase } from './CrearPedidoUseCase.js';
@@ -23,7 +20,6 @@ const repo = vi.hoisted(() => ({
 
 const geocodificacion = vi.hoisted(() => ({
   geocodificar: vi.fn(),
-  modoEstricto: false,
 }));
 
 const centros = vi.hoisted(() => ({
@@ -55,7 +51,11 @@ function pedidoPersistido(overrides: Partial<PedidoParams> = {}): Pedido {
       latitud: null,
       longitud: null,
     },
-    coordinador: { idUser: 2, nombre: 'Coordinador', especialidad: 'LOGISTICO' },
+    coordinador: {
+      idUser: 2,
+      nombre: 'Coordinador',
+      especialidad: 'LOGISTICO',
+    },
     ...overrides,
   });
 }
@@ -81,7 +81,6 @@ describe('CrearPedidoUseCase', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-    geocodificacion.modoEstricto = false;
     centros.puedeCrearPedidos.mockResolvedValue(true);
     centros.zonaPerteneceAlCentro.mockResolvedValue(true);
     repo.findDuplicate.mockResolvedValue(null);
@@ -176,17 +175,7 @@ describe('CrearPedidoUseCase', () => {
     expect(guardado.idParada).toBeNull();
   });
 
-  it('modo tolerante guarda coordenadas null', async () => {
-    geocodificacion.geocodificar.mockResolvedValue(null);
-
-    await useCase.execute(input, contexto);
-
-    const guardado = pedidoGuardado();
-    expect(guardado.coordenadas).toBeNull();
-  });
-
-  it('modo estricto rechaza antes de persistir', async () => {
-    geocodificacion.modoEstricto = true;
+  it('rechaza la creación si no se resuelven coordenadas', async () => {
     geocodificacion.geocodificar.mockResolvedValue(null);
 
     await expect(useCase.execute(input, contexto)).rejects.toBeInstanceOf(

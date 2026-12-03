@@ -106,6 +106,10 @@ export class UpdatePedidoHttpDto {
   fechaPrevista?: string;
 
   @IsOptional()
+  @IsDateString()
+  fechaEntrega?: string;
+
+  @IsOptional()
   @IsIn(ESTADOS_PEDIDO)
   estado?: EstadoPedidoDominio;
 }
@@ -139,3 +143,8 @@ export class FilterPedidoHttpDto {
   @IsPositive()
   zona?: number;
 }
+
+// Alias HTTP de los tipos del dominio; el contrato público no depende de Prisma.
+export type PrioridadHttp = PrioridadPedido;
+export type TipoEntregaHttp = TipoEntregaPedido;
+export type EstadoPedidoHttp = EstadoPedidoDominio;

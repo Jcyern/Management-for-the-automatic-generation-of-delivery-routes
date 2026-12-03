@@ -92,6 +92,7 @@ export interface RutaCreateInput {
   pedidosIds: number[];
   fechaRealizacion: string;
   idLogistico: number;
+  idVehiculo: number;
 }
 
 /**

@@ -1,3 +1,8 @@
+import type {
+  RepartidorEnFlota,
+  VehiculoEnFlota,
+} from '../ports/FlotaRepositoryPort.js';
+
 export interface CrearFlotaInput {
   nombre: string;
 }
@@ -14,6 +19,6 @@ export interface FlotaOutput {
 export interface FlotaConRelacionesOutput {
   id: number;
   nombre: string;
-  vehiculos: unknown[];
-  repartidores: unknown[];
+  vehiculos: VehiculoEnFlota[];
+  repartidores: RepartidorEnFlota[];
 }

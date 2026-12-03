@@ -2,12 +2,8 @@ import { ConflictException } from '@nestjs/common';
 import {
   AccesoDenegado,
   RecursoNoEncontrado,
-  UbicacionNoResuelta,
 } from '../../../../shared/domain/DomainError.js';
-import type {
-  CambiosPedido,
-  CoordenadasPedido,
-} from '../../domain/Pedido.js';
+import type { CambiosPedido } from '../../domain/Pedido.js';
 import { DUPLICATE_PEDIDO_MESSAGE } from '../../domain/PedidoMessages.js';
 import type {
   ActualizarPedidoInput,
@@ -19,6 +15,7 @@ import type { CentroPedidoPort } from '../ports/CentroPedidoPort.js';
 import type { GeocodificacionPort } from '../ports/GeocodificacionPort.js';
 import type { PedidoRepositoryPort } from '../ports/PedidoRepositoryPort.js';
 import { PedidoCentroPolicy } from '../services/PedidoCentroPolicy.js';
+import { PedidoUbicacionPolicy } from '../services/PedidoUbicacionPolicy.js';
 
 /**
  * Updates an order while keeping delivery timestamps under server control:
@@ -27,7 +24,7 @@ import { PedidoCentroPolicy } from '../services/PedidoCentroPolicy.js';
  */
 export class ActualizarPedidoUseCase {
   private readonly repo: PedidoRepositoryPort;
-  private readonly geocodificacion: GeocodificacionPort;
+  private readonly ubicacion: PedidoUbicacionPolicy;
   private readonly centros: PedidoCentroPolicy;
   private readonly now: () => Date;
 
@@ -38,7 +35,7 @@ export class ActualizarPedidoUseCase {
     now: () => Date = () => new Date(),
   ) {
     this.repo = repo;
-    this.geocodificacion = geocodificacion;
+    this.ubicacion = new PedidoUbicacionPolicy(geocodificacion);
     this.centros = new PedidoCentroPolicy(centros);
     this.now = now;
   }
@@ -115,24 +112,12 @@ export class ActualizarPedidoUseCase {
     }
 
     if (direccion !== undefined) {
-      const coordenadas = await this.resolverCoordenadas(direccion);
+      const coordenadas = await this.ubicacion.resolverObligatoria(direccion);
       cambios.direccion = direccion;
       cambios.coordenadas = coordenadas;
     }
 
     const actualizado = pedido.actualizar(cambios);
     return aPedidoOutput(await this.repo.guardar(actualizado));
-  }
-
-  private async resolverCoordenadas(
-    direccion: string,
-  ): Promise<CoordenadasPedido | null> {
-    const coordenadas = await this.geocodificacion.geocodificar(direccion);
-
-    if (!coordenadas && this.geocodificacion.modoEstricto) {
-      throw new UbicacionNoResuelta(direccion);
-    }
-
-    return coordenadas;
   }
 }

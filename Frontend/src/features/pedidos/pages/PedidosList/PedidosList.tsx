@@ -49,8 +49,13 @@ export function PedidosList() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [editingPedido, setEditingPedido] = useState<Pedido | null>(null);
+  const [pedidoAEliminar, setPedidoAEliminar] = useState<Pedido | null>(
+    null,
+  );
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const isAdmin = user?.role === 'admin';
 
@@ -58,26 +63,35 @@ export function PedidosList() {
     isAdmin || (!!user && String(pedido.idCoordinador) === user.id);
 
   const openModal = () => {
+    setCreateError(null);
     setEditingPedido(null);
     setIsModalOpen(true);
   };
 
   const openEditModal = (pedido: Pedido) => {
+    setCreateError(null);
     setEditingPedido(pedido);
     setIsModalOpen(true);
   };
 
   const closeModal = () => {
+    setCreateError(null);
     setEditingPedido(null);
     setIsModalOpen(false);
   };
 
   const handleCreate = async (data: PedidoCreateInput) => {
     setIsSubmitting(true);
+    setCreateError(null);
     try {
       await pedidosService.create(data);
       closeModal();
       refresh();
+    } catch (err) {
+      console.error('[PedidosList] Error al crear el pedido', err);
+      setCreateError(
+        err instanceof Error ? err.message : 'Error al crear el pedido',
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -87,24 +101,41 @@ export function PedidosList() {
     if (!editingPedido) return;
 
     setIsSubmitting(true);
+    setCreateError(null);
     try {
       await pedidosService.update(editingPedido.id, data);
       closeModal();
       refresh();
+    } catch (err) {
+      console.error('[PedidosList] Error al actualizar el pedido', err);
+      setCreateError(
+        err instanceof Error
+          ? err.message
+          : 'Error al actualizar el pedido',
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleDelete = async (pedido: Pedido) => {
-    const confirmed = window.confirm(
-      `¿Eliminar el pedido ${pedido.id} de ${pedido.destinatario}?`,
-    );
-    if (!confirmed) return;
+  const handleDelete = (pedido: Pedido) => {
+    setActionError(null);
+    setPedidoAEliminar(pedido);
+  };
 
+  const closeDeleteModal = () => {
+    if (isDeleting) return;
+    setPedidoAEliminar(null);
+  };
+
+  const confirmDelete = async () => {
+    if (!pedidoAEliminar || isDeleting) return;
+
+    setIsDeleting(true);
     setActionError(null);
     try {
-      await pedidosService.delete(pedido.id);
+      await pedidosService.delete(pedidoAEliminar.id);
+      setPedidoAEliminar(null);
       refresh();
     } catch (err) {
       const message =
@@ -113,7 +144,8 @@ export function PedidosList() {
           : 'No se pudo eliminar el pedido';
       console.error('[PedidosList] Error al eliminar el pedido', err);
       setActionError(message);
-      window.alert(message);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -163,6 +195,7 @@ export function PedidosList() {
         title={editingPedido ? 'Editar pedido' : 'Nuevo pedido'}
         onClose={closeModal}
       >
+        {createError && <div className="alert-error">{createError}</div>}
         <PedidoForm
           key={editingPedido?.id ?? 'new'}
           onSubmit={editingPedido ? handleUpdate : handleCreate}
@@ -185,6 +218,38 @@ export function PedidosList() {
               : undefined
           }
         />
+      </Modal>
+
+      <Modal
+        isOpen={pedidoAEliminar !== null}
+        title="Eliminar pedido"
+        onClose={closeDeleteModal}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={closeDeleteModal}
+              disabled={isDeleting}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="btn-danger"
+              onClick={confirmDelete}
+              disabled={isDeleting}
+            >
+              {isDeleting ? 'Eliminando...' : 'Eliminar'}
+            </button>
+          </>
+        }
+      >
+        {actionError && <div className="alert-error">{actionError}</div>}
+        <p>
+          ¿Eliminar el pedido <strong>{pedidoAEliminar?.id}</strong> de{' '}
+          <strong>{pedidoAEliminar?.destinatario}</strong>?
+        </p>
       </Modal>
     </div>
   );

@@ -6,6 +6,7 @@ import { useAuth } from '../../../auth/context/AuthContext';
 import { usePermissions } from '../../../../hooks/usePermissions';
 import { rutasService } from '../../services/rutasService';
 import { AsignarRutaForm } from '../../components/AsignarRutaForm';
+import { useVehiculos } from '../../../vehiculos/hooks/useVehiculos';
 import type { Pedido } from '../../../pedidos/types/pedido';
 import type { EstadoRuta, Ruta } from '../../types/ruta';
 import './RutasList.css';
@@ -33,11 +34,17 @@ function toLocalInputValue(iso: string): string {
 export function RutasList() {
   const { user } = useAuth();
   const { canAssignRuta, canGenerateRuta } = usePermissions();
+  const {
+    vehiculos,
+    isLoading: isLoadingVehiculos,
+    error: vehiculosError,
+  } = useVehiculos(canGenerateRuta);
   const role = user?.role;
 
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [rutas, setRutas] = useState<Ruta[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedVehiculoId, setSelectedVehiculoId] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingRutas, setIsLoadingRutas] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -49,6 +56,8 @@ export function RutasList() {
   const [assigningRuta, setAssigningRuta] = useState<Ruta | null>(null);
   const [editFecha, setEditFecha] = useState('');
   const [editEstado, setEditEstado] = useState<EstadoRuta>('Pendiente');
+  const [rutaAEliminar, setRutaAEliminar] = useState<Ruta | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     if (!canGenerateRuta) return;
@@ -123,8 +132,23 @@ export function RutasList() {
     setSelectedIds(critical);
   };
 
+  const selectedVehiculo = vehiculos.find(
+    (vehiculo) => vehiculo.id === Number(selectedVehiculoId),
+  );
+
+  const excedeCapacidad =
+    selectedVehiculo !== undefined &&
+    selectedIds.length > selectedVehiculo.capacidad;
+
   const handleGenerateRuta = async () => {
-    if (!user || selectedIds.length === 0) return;
+    if (
+      !user ||
+      selectedIds.length === 0 ||
+      !selectedVehiculo ||
+      excedeCapacidad
+    ) {
+      return;
+    }
 
     setIsGenerating(true);
     setActionError(null);
@@ -136,6 +160,7 @@ export function RutasList() {
         selectedIds,
         fechaRealizacion,
         Number(user.id),
+        selectedVehiculo.id,
       );
       setSelectedIds([]);
       setReloadKey((key) => key + 1);
@@ -209,15 +234,26 @@ export function RutasList() {
     }
   };
 
-  const handleDeleteRuta = async (ruta: Ruta) => {
-    const confirmed = window.confirm(
-      `¿Eliminar la ruta #${ruta.id}? Esta acción no se puede deshacer.`,
-    );
-    if (!confirmed) return;
+  const handleDeleteRuta = (ruta: Ruta) => {
+    if (ruta.estado !== 'Pendiente') {
+      setActionError(
+        `No se puede eliminar la ruta porque su estado es "${ruta.estado}".`,
+      );
+      window.alert(
+        `No se puede eliminar la ruta porque su estado es "${ruta.estado}".`,
+      );
+      return;
+    }
+    setRutaAEliminar(ruta);
+  };
 
+  const confirmarEliminacion = async () => {
+    if (!rutaAEliminar) return;
+    setIsDeleting(true);
     setActionError(null);
     try {
-      await rutasService.remove(ruta.id);
+      await rutasService.remove(rutaAEliminar.id);
+      setRutaAEliminar(null);
       setReloadKey((key) => key + 1);
     } catch (error) {
       const message =
@@ -227,6 +263,8 @@ export function RutasList() {
       console.error('[RutasList] Error al eliminar la ruta', error);
       setActionError(message);
       window.alert(message);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -246,7 +284,12 @@ export function RutasList() {
         {canGenerateRuta && (
           <button
             className="btn-primary"
-            disabled={selectedIds.length === 0 || isGenerating}
+            disabled={
+              selectedIds.length === 0 ||
+              !selectedVehiculo ||
+              excedeCapacidad ||
+              isGenerating
+            }
             onClick={handleGenerateRuta}
           >
             <Route size={18} />
@@ -445,26 +488,90 @@ export function RutasList() {
                     borderRadius: '8px',
                   }}
                 >
-                  <div
-                    style={{
-                      fontSize: '12px',
-                      color: 'var(--color-text-muted)',
-                      marginBottom: '4px',
-                    }}
-                  >
-                    Perfil de Vehículo
-                  </div>
-                  <div
+                  <label
+                    htmlFor="ruta-vehiculo"
                     style={{
                       display: 'flex',
                       alignItems: 'center',
                       gap: '8px',
-                      fontSize: '14px',
-                      fontWeight: '500',
+                      fontSize: '12px',
+                      color: 'var(--color-text-muted)',
+                      marginBottom: '8px',
                     }}
                   >
-                    <Truck size={18} /> Van Standard (850 kg)
-                  </div>
+                    <Truck size={16} /> Vehículo
+                  </label>
+
+                  {isLoadingVehiculos ? (
+                    <div style={{ fontSize: '13px' }}>
+                      Cargando vehículos...
+                    </div>
+                  ) : vehiculosError ? (
+                    <div className="alert-error">{vehiculosError}</div>
+                  ) : vehiculos.length === 0 ? (
+                    <div
+                      style={{
+                        fontSize: '13px',
+                        color: 'var(--color-text-muted)',
+                      }}
+                    >
+                      No hay vehículos registrados. Un administrador debe crear
+                      uno.
+                    </div>
+                  ) : (
+                    <>
+                      <select
+                        id="ruta-vehiculo"
+                        value={selectedVehiculoId}
+                        onChange={(event) =>
+                          setSelectedVehiculoId(event.target.value)
+                        }
+                        disabled={isGenerating}
+                        style={{
+                          width: '100%',
+                          padding: '8px',
+                          borderRadius: '6px',
+                          border: '1px solid var(--color-border)',
+                          background: 'var(--color-surface)',
+                          color: 'var(--color-text-main)',
+                        }}
+                      >
+                        <option value="">Selecciona un vehículo</option>
+                        {vehiculos.map((vehiculo) => (
+                          <option key={vehiculo.id} value={vehiculo.id}>
+                            {`Vehículo #${vehiculo.id} · ${vehiculo.flota.nombre} · ${vehiculo.capacidad} pedidos`}
+                          </option>
+                        ))}
+                      </select>
+
+                      {selectedVehiculo && (
+                        <div
+                          style={{
+                            marginTop: '0.5rem',
+                            fontSize: '12px',
+                            color: 'var(--color-text-muted)',
+                          }}
+                        >
+                          Capacidad del vehículo:{' '}
+                          {selectedVehiculo.capacidad} pedidos.
+                        </div>
+                      )}
+
+                      {excedeCapacidad && (
+                        <div
+                          style={{
+                            marginTop: '0.5rem',
+                            fontSize: '12px',
+                            color: 'var(--color-alert)',
+                          }}
+                        >
+                          La ruta tiene {selectedIds.length} pedidos y el
+                          vehículo admite {selectedVehiculo?.capacidad}. Reduce
+                          la selección o elige otro vehículo.
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -551,9 +658,10 @@ export function RutasList() {
                     {canModifyRuta(ruta) && (
                       <button
                         type="button"
-                        className="btn-icon btn-icon--danger"
+                        className="btn-secondary"
                         title="Eliminar ruta"
                         aria-label={`Eliminar ruta ${ruta.id}`}
+                        disabled={ruta.estado !== 'Pendiente'}
                         onClick={() => handleDeleteRuta(ruta)}
                       >
                         <Trash2 size={15} />
@@ -631,6 +739,32 @@ export function RutasList() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        isOpen={rutaAEliminar !== null}
+        title={`Eliminar ruta #${rutaAEliminar?.id ?? ''}`}
+        onClose={() => setRutaAEliminar(null)}
+      >
+        <div className="modal-body">
+          <p>
+            ¿Está seguro de que desea eliminar esta ruta? Esta acción no se
+            puede deshacer.
+          </p>
+        </div>
+        <div className="modal-actions">
+          <button type="button" className="btn-secondary" onClick={() => setRutaAEliminar(null)}>
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={isDeleting}
+            onClick={confirmarEliminacion}
+          >
+            {isDeleting ? 'Eliminando...' : 'Eliminar'}
+          </button>
+        </div>
       </Modal>
     </div>
   );

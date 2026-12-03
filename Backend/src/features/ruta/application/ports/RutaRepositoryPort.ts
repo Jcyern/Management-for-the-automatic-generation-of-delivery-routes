@@ -1,31 +1,86 @@
+import type {
+  EstadoRuta,
+  ParadaPlan,
+  PedidoGeneracion,
+  RutaCreadaReadModel,
+  RutaDetalleReadModel,
+  RutaEstadoInfo,
+  RutaResumenReadModel,
+} from '../../domain/ruta.types.js';
+
 export const RUTA_REPOSITORY = Symbol('RUTA_REPOSITORY');
 
-/** Assignment data shared between the use case and its persistence adapter. */
-export interface AsignacionRuta {
-  idRuta: number;
-  idcoordinador: number;
-  idrepartidor: number;
-  fecha: Date;
+export interface CrearRutaData {
+  fechaRealizacion: Date;
+  proporcionPedidosTipoEntrega: number;
+  cantidadTotalPedidos: number;
+  idLogistico: number;
+  idReporte?: number;
+  zonasIds: number[];
+  pedidosIds: number[];
+  paradas: ParadaPlan[];
 }
 
-/** Data required to persist a route assignment. */
-export interface CrearAsignacionRutaInput {
-  idRuta: number;
-  idcoordinador: number;
-  idrepartidor: number;
-  fecha: Date;
+export interface ActualizarRutaData {
+  fechaRealizacion?: Date;
+  estado?: EstadoRuta;
+  proporcionPedidosTipoEntrega?: number;
+  cantidadTotalPedidos?: number;
+  idReporte?: number;
+  zonasIds?: number[];
+  pedidosIds?: number[];
 }
 
-/** Persistence operations required by the route-assignment use case. */
 export interface RutaRepositoryPort {
-  findAssignment(
-    idRuta: number,
-    idRepartidor: number,
-  ): Promise<AsignacionRuta | null>;
-  findActiveAssignmentByDriver(
-    idRepartidor: number,
-  ): Promise<AsignacionRuta | null>;
-  createAssignment(
-    data: CrearAsignacionRutaInput,
-  ): Promise<AsignacionRuta>;
+  // --- generación ---
+  existeLogistico(id: number): Promise<boolean>;
+  buscarPedidosParaGeneracion(ids: number[]): Promise<PedidoGeneracion[]>;
+  buscarCentroCoords(
+    idCentro: number,
+  ): Promise<{ id: number; latitud: number | null; longitud: number | null } | null>;
+  existeReporte(id: number): Promise<boolean>;
+  rutaPorReporte(
+    idReporte: number,
+    excluirRutaId?: number,
+  ): Promise<{ id: number } | null>;
+
+  /** Transacción: crea ruta + paradas + relaciones y devuelve la ruta creada. */
+  crearRutaConParadas(data: CrearRutaData): Promise<RutaCreadaReadModel>;
+
+  // --- lectura ---
+  listar(): Promise<RutaResumenReadModel[]>;
+  buscarPorId(id: number): Promise<RutaDetalleReadModel | null>;
+  obtenerEstadoInfo(id: number): Promise<RutaEstadoInfo | null>;
+
+  // --- actualización/eliminación ---
+  actualizar(id: number, data: ActualizarRutaData): Promise<RutaDetalleReadModel>;
+  eliminar(id: number): Promise<void>;
+
+  // --- asignar/validar/iniciar/terminar ---
+  repartidorTieneRutaActiva(idRepartidor: number): Promise<boolean>;
+  crearAsignacion(input: {
+    idRuta: number;
+    idCoordinador: number;
+    idRepartidor: number;
+    fecha: Date;
+  }): Promise<unknown>;
+  crearValidacion(input: {
+    idRuta: number;
+    idSupervisor: number;
+    fecha: Date;
+    observaciones: string | null;
+    aprobadoRechazado: boolean;
+  }): Promise<unknown>;
+  /** Transacción: crea Realizar y cambia ruta a En_Curso. */
+  iniciarRuta(input: {
+    idRuta: number;
+    idRepartidor: number;
+    idVehiculo: number;
+  }): Promise<RutaResumenReadModel>;
+  terminarRuta(idRuta: number): Promise<RutaResumenReadModel>;
+
+  // --- consultas por contexto ---
+  usuarioAutorizadoEnCentro(idCentro: number, userId: number): Promise<boolean>;
+  listarPorCentro(idCentro: number): Promise<RutaResumenReadModel[]>;
+  listarMisRutas(idRepartidor: number): Promise<RutaDetalleReadModel[]>;
 }
