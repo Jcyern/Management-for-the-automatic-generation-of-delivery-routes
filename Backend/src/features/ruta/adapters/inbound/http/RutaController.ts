@@ -88,29 +88,38 @@ export class RutaController {
   }
 
   @Put(':id')
-  @Roles(RolEfectivo.LOGISTICO, RolEfectivo.ADMINISTRADOR)
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateRutaHttpDto) {
-    return this.actualizar.execute(id, {
-      ...(dto.fechaRealizacion !== undefined
-        ? { fechaRealizacion: dto.fechaRealizacion }
-        : {}),
-      ...(dto.estado !== undefined ? { estado: dto.estado } : {}),
-      ...(dto.proporcionPedidosTipoEntrega !== undefined
-        ? { proporcionPedidosTipoEntrega: dto.proporcionPedidosTipoEntrega }
-        : {}),
-      ...(dto.cantidadTotalPedidos !== undefined
-        ? { cantidadTotalPedidos: dto.cantidadTotalPedidos }
-        : {}),
-      ...(dto.idReporte !== undefined ? { idReporte: dto.idReporte } : {}),
-      ...(dto.zonasIds !== undefined ? { zonasIds: dto.zonasIds } : {}),
-      ...(dto.pedidosIds !== undefined ? { pedidosIds: dto.pedidosIds } : {}),
-    });
+  @Roles(RolEfectivo.LOGISTICO, RolEfectivo.SUPERVISOR, RolEfectivo.ADMINISTRADOR)
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateRutaHttpDto,
+    @Req() req: any,
+  ) {
+    return this.actualizar.execute(
+      id,
+      {
+        ...(dto.fechaRealizacion !== undefined
+          ? { fechaRealizacion: dto.fechaRealizacion }
+          : {}),
+        ...(dto.estado !== undefined ? { estado: dto.estado } : {}),
+        ...(dto.proporcionPedidosTipoEntrega !== undefined
+          ? { proporcionPedidosTipoEntrega: dto.proporcionPedidosTipoEntrega }
+          : {}),
+        ...(dto.cantidadTotalPedidos !== undefined
+          ? { cantidadTotalPedidos: dto.cantidadTotalPedidos }
+          : {}),
+        ...(dto.idReporte !== undefined ? { idReporte: dto.idReporte } : {}),
+        ...(dto.zonasIds !== undefined ? { zonasIds: dto.zonasIds } : {}),
+        ...(dto.pedidosIds !== undefined ? { pedidosIds: dto.pedidosIds } : {}),
+      },
+      req.user.userId,
+      req.user.rol,
+    );
   }
 
   @Delete(':id')
-  @Roles(RolEfectivo.LOGISTICO, RolEfectivo.ADMINISTRADOR)
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.eliminar.execute(id);
+  @Roles(RolEfectivo.LOGISTICO, RolEfectivo.SUPERVISOR, RolEfectivo.ADMINISTRADOR)
+  remove(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+    return this.eliminar.execute(id, req.user.userId, req.user.rol);
   }
 
   @Put(':id/asignar')
@@ -144,6 +153,7 @@ export class RutaController {
         aprobadoRechazado: dto.aprobadoRechazado,
       },
       req.user.userId,
+      req.user.rol,
     );
   }
 

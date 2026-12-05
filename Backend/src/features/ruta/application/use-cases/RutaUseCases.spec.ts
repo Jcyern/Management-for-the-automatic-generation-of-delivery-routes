@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { RolEfectivo } from '../../../auth/domain/RolEfectivo.js';
 import { ActualizarRutaUseCase } from './ActualizarRutaUseCase.js';
 import {
   AsignarRutaUseCase,
@@ -31,6 +32,8 @@ const repo = vi.hoisted(() => ({
   repartidorTieneRutaActiva: vi.fn(),
   crearAsignacion: vi.fn(),
   crearValidacion: vi.fn(),
+  findRutaParaValidacion: vi.fn(),
+  findCentrosAutorizados: vi.fn(),
   iniciarRuta: vi.fn(),
   terminarRuta: vi.fn(),
   listar: vi.fn(),
@@ -58,6 +61,7 @@ const terminar = new TerminarRutaUseCase(repo as any);
 describe('Casos de uso de Ruta', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    repo.findCentrosAutorizados.mockResolvedValue([1]);
     vehiculos.obtenerVehiculo.mockResolvedValue({
       id: 10,
       capacidad: 30,
@@ -88,41 +92,55 @@ describe('Casos de uso de Ruta', () => {
   });
 
   describe('ActualizarRutaUseCase', () => {
-    it('lanza NotFoundException si la ruta no existe', async () => {
-      repo.buscarPorId.mockResolvedValue(null);
+    const infoPendiente = {
+      id: 1,
+      estado: 'Pendiente' as const,
+      idLogistico: 2,
+      asignada: null,
+      validada: null,
+      realizada: null,
+      pedidosCount: 0,
+      paradasCount: 0,
+    };
+    const admin = { userId: 1, rol: RolEfectivo.ADMINISTRADOR };
 
-      await expect(actualizar.execute(1, { idReporte: 5 })).rejects.toThrow(
-        NotFoundException,
-      );
+    it('lanza NotFoundException si la ruta no existe', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue(null);
+
+      await expect(
+        actualizar.execute(1, { idReporte: 5 }, admin.userId, admin.rol),
+      ).rejects.toThrow(NotFoundException);
       expect(repo.actualizar).not.toHaveBeenCalled();
     });
 
     it('lanza error si el reporte a asignar no existe', async () => {
-      repo.buscarPorId.mockResolvedValue({ id: 1 });
+      repo.obtenerEstadoInfo.mockResolvedValue(infoPendiente);
       repo.existeReporte.mockResolvedValue(false);
 
-      await expect(actualizar.execute(1, { idReporte: 99 })).rejects.toThrow(
-        'El reporte 99 no existe.',
-      );
+      await expect(
+        actualizar.execute(1, { idReporte: 99 }, admin.userId, admin.rol),
+      ).rejects.toThrow('El reporte 99 no existe.');
     });
 
     it('lanza error si el reporte ya está asignado a otra ruta', async () => {
-      repo.buscarPorId.mockResolvedValue({ id: 1 });
+      repo.obtenerEstadoInfo.mockResolvedValue(infoPendiente);
       repo.existeReporte.mockResolvedValue(true);
       repo.rutaPorReporte.mockResolvedValue({ id: 99 });
 
-      await expect(actualizar.execute(1, { idReporte: 5 })).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        actualizar.execute(1, { idReporte: 5 }, admin.userId, admin.rol),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('asigna el reporte si es válido', async () => {
-      repo.buscarPorId.mockResolvedValue({ id: 1 });
+      repo.obtenerEstadoInfo.mockResolvedValue(infoPendiente);
       repo.existeReporte.mockResolvedValue(true);
       repo.rutaPorReporte.mockResolvedValue(null);
       repo.actualizar.mockResolvedValue({ id: 1 });
 
-      await expect(actualizar.execute(1, { idReporte: 5 })).resolves.toBeDefined();
+      await expect(
+        actualizar.execute(1, { idReporte: 5 }, admin.userId, admin.rol),
+      ).resolves.toBeDefined();
       expect(repo.actualizar).toHaveBeenCalledWith(
         1,
         expect.objectContaining({ idReporte: 5 }),
@@ -130,19 +148,61 @@ describe('Casos de uso de Ruta', () => {
     });
 
     it('actualiza campos sin consultar reporte cuando no se envía', async () => {
-      repo.buscarPorId.mockResolvedValue({ id: 1 });
+      repo.obtenerEstadoInfo.mockResolvedValue(infoPendiente);
       repo.actualizar.mockResolvedValue({ id: 1, cantidadTotalPedidos: 3 });
 
-      await actualizar.execute(1, {
-        cantidadTotalPedidos: 3,
-        zonasIds: [2],
-      });
+      await actualizar.execute(
+        1,
+        { cantidadTotalPedidos: 3, zonasIds: [2] },
+        admin.userId,
+        admin.rol,
+      );
 
       expect(repo.existeReporte).not.toHaveBeenCalled();
       expect(repo.actualizar).toHaveBeenCalledWith(1, {
         cantidadTotalPedidos: 3,
         zonasIds: [2],
       });
+    });
+
+    it('permite al coordinador creador modificar una ruta rechazada y reinicia la validación', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        ...infoPendiente,
+        idLogistico: 5,
+        validada: { idSupervisor: 3, aprobadoRechazado: false },
+      });
+      repo.actualizar.mockResolvedValue({ id: 1 });
+
+      await expect(
+        actualizar.execute(
+          1,
+          { fechaRealizacion: '2026-12-04T10:00:00Z' },
+          5,
+          RolEfectivo.LOGISTICO,
+        ),
+      ).resolves.toBeDefined();
+
+      expect(repo.actualizar).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ reiniciarValidacion: true }),
+      );
+    });
+
+    it('no permite al coordinador creador modificar una ruta que aún no fue rechazada', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        ...infoPendiente,
+        idLogistico: 5,
+      });
+
+      await expect(
+        actualizar.execute(
+          1,
+          { fechaRealizacion: '2026-12-04T10:00:00Z' },
+          5,
+          RolEfectivo.LOGISTICO,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      expect(repo.actualizar).not.toHaveBeenCalled();
     });
   });
 
@@ -167,6 +227,20 @@ describe('Casos de uso de Ruta', () => {
       await expect(asignar.execute(1, dtoAsignar, 2)).rejects.toThrow(
         'Solo se pueden asignar rutas en estado Pendiente.',
       );
+    });
+
+    it('lanza error si la ruta fue rechazada', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'Pendiente',
+        asignada: null,
+        validada: { idSupervisor: 3, aprobadoRechazado: false },
+      });
+
+      await expect(asignar.execute(1, dtoAsignar, 2)).rejects.toThrow(
+        'No se puede asignar una ruta rechazada.',
+      );
+      expect(repo.crearAsignacion).not.toHaveBeenCalled();
     });
 
     it('asigna la ruta si está Pendiente y el repartidor está libre', async () => {
@@ -238,36 +312,40 @@ describe('Casos de uso de Ruta', () => {
       fecha: '2026-11-04T10:00:00Z',
       aprobadoRechazado: true,
     };
+    const rutaPendiente = {
+      id: 1,
+      estado: 'Pendiente' as const,
+      validada: null,
+      pedidos: [{ idCentro: 1 }],
+      zonasCubiertas: [{ centros: [{ id: 1 }] }],
+    };
 
     it('lanza NotFoundException si la ruta no existe', async () => {
-      repo.obtenerEstadoInfo.mockResolvedValue(null);
+      repo.findRutaParaValidacion.mockResolvedValue(null);
 
-      await expect(validar.execute(1, dtoValidar, 3)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        validar.execute(1, dtoValidar, 3, RolEfectivo.SUPERVISOR),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('lanza error si la ruta no está Pendiente', async () => {
-      repo.obtenerEstadoInfo.mockResolvedValue({
-        id: 1,
+      repo.findRutaParaValidacion.mockResolvedValue({
+        ...rutaPendiente,
         estado: 'En_Curso',
-        validada: null,
       });
 
-      await expect(validar.execute(1, dtoValidar, 3)).rejects.toThrow(
-        'Solo se pueden validar rutas en estado Pendiente.',
-      );
+      await expect(
+        validar.execute(1, dtoValidar, 3, RolEfectivo.SUPERVISOR),
+      ).rejects.toThrow('Solo se pueden validar rutas en estado Pendiente.');
     });
 
     it('registra la validación sin cambiar el estado de la ruta', async () => {
-      repo.obtenerEstadoInfo.mockResolvedValue({
-        id: 1,
-        estado: 'Pendiente',
-        validada: null,
-      });
+      repo.findRutaParaValidacion.mockResolvedValue(rutaPendiente);
       repo.crearValidacion.mockResolvedValue({ idRuta: 1 });
 
-      await expect(validar.execute(1, dtoValidar, 3)).resolves.toBeDefined();
+      await expect(
+        validar.execute(1, dtoValidar, 3, RolEfectivo.SUPERVISOR),
+      ).resolves.toBeDefined();
       expect(repo.crearValidacion).toHaveBeenCalledWith({
         idRuta: 1,
         idSupervisor: 3,
@@ -279,15 +357,14 @@ describe('Casos de uso de Ruta', () => {
     });
 
     it('lanza error si la ruta ya fue validada', async () => {
-      repo.obtenerEstadoInfo.mockResolvedValue({
-        id: 1,
-        estado: 'Pendiente',
-        validada: { aprobadoRechazado: true },
+      repo.findRutaParaValidacion.mockResolvedValue({
+        ...rutaPendiente,
+        validada: { idSupervisor: 3, aprobadoRechazado: true },
       });
 
-      await expect(validar.execute(1, dtoValidar, 3)).rejects.toThrow(
-        'Esta ruta ya fue validada.',
-      );
+      await expect(
+        validar.execute(1, dtoValidar, 3, RolEfectivo.SUPERVISOR),
+      ).rejects.toThrow('Esta ruta ya fue validada.');
     });
   });
 
@@ -465,90 +542,128 @@ describe('Casos de uso de Ruta', () => {
   });
 
   describe('EliminarRutaUseCase', () => {
+    const infoBase = {
+      id: 1,
+      estado: 'Pendiente' as const,
+      idLogistico: 1,
+      pedidosCount: 0,
+      paradasCount: 0,
+      asignada: null,
+      validada: null,
+      realizada: null,
+    };
+
     it('lanza NotFoundException si la ruta no existe', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue(null);
 
-      await expect(eliminar.execute(1)).rejects.toThrow(NotFoundException);
+      await expect(
+        eliminar.execute(1, 9, RolEfectivo.ADMINISTRADOR),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('elimina una ruta Pendiente con pedidos o paradas asociadas', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue({
-        id: 1,
-        estado: 'Pendiente',
-        idLogistico: 1,
+        ...infoBase,
         pedidosCount: 1,
-        paradasCount: 0,
-        asignada: null,
-        validada: null,
-        realizada: null,
       });
 
-      await expect(eliminar.execute(1)).resolves.toEqual({ id: 1 });
+      await expect(
+        eliminar.execute(1, 9, RolEfectivo.ADMINISTRADOR),
+      ).resolves.toEqual({ id: 1 });
       expect(repo.eliminar).toHaveBeenCalledWith(1);
     });
 
-    it('elimina una ruta Pendiente ya asignada o validada', async () => {
+    it('permite al administrador eliminar una ruta Pendiente ya asignada o validada', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue({
-        id: 1,
-        estado: 'Pendiente',
-        idLogistico: 1,
-        pedidosCount: 0,
-        paradasCount: 0,
+        ...infoBase,
         asignada: { idrepartidor: 1 },
-        validada: null,
-        realizada: null,
       });
 
-      await expect(eliminar.execute(1)).resolves.toEqual({ id: 1 });
+      await expect(
+        eliminar.execute(1, 9, RolEfectivo.ADMINISTRADOR),
+      ).resolves.toEqual({ id: 1 });
       expect(repo.eliminar).toHaveBeenCalledWith(1);
     });
 
     it('no elimina una ruta En_Curso', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue({
-        id: 1,
+        ...infoBase,
         estado: 'En_Curso',
-        idLogistico: 1,
-        pedidosCount: 0,
-        paradasCount: 0,
-        asignada: null,
-        validada: null,
-        realizada: null,
       });
 
-      await expect(eliminar.execute(1)).rejects.toThrow(BadRequestException);
+      await expect(
+        eliminar.execute(1, 9, RolEfectivo.ADMINISTRADOR),
+      ).rejects.toThrow(BadRequestException);
       expect(repo.eliminar).not.toHaveBeenCalled();
     });
 
     it('no elimina una ruta Terminada', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue({
-        id: 1,
+        ...infoBase,
         estado: 'Terminada',
-        idLogistico: 1,
-        pedidosCount: 0,
-        paradasCount: 0,
-        asignada: null,
-        validada: null,
-        realizada: null,
       });
 
-      await expect(eliminar.execute(1)).rejects.toThrow(BadRequestException);
+      await expect(
+        eliminar.execute(1, 9, RolEfectivo.ADMINISTRADOR),
+      ).rejects.toThrow(BadRequestException);
       expect(repo.eliminar).not.toHaveBeenCalled();
     });
 
     it('elimina la ruta y devuelve { id }', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue(infoBase);
+
+      await expect(
+        eliminar.execute(1, 9, RolEfectivo.ADMINISTRADOR),
+      ).resolves.toEqual({ id: 1 });
+      expect(repo.eliminar).toHaveBeenCalledWith(1);
+    });
+
+    it('permite al coordinador creador eliminar una ruta rechazada', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue({
-        id: 1,
-        estado: 'Pendiente',
-        idLogistico: 1,
-        pedidosCount: 0,
-        paradasCount: 0,
-        asignada: null,
-        validada: null,
-        realizada: null,
+        ...infoBase,
+        idLogistico: 5,
+        validada: { idSupervisor: 3, aprobadoRechazado: false },
       });
 
-      await expect(eliminar.execute(1)).resolves.toEqual({ id: 1 });
+      await expect(
+        eliminar.execute(1, 5, RolEfectivo.LOGISTICO),
+      ).resolves.toEqual({ id: 1 });
       expect(repo.eliminar).toHaveBeenCalledWith(1);
+    });
+
+    it('rechaza al coordinador que no creó la ruta rechazada', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        ...infoBase,
+        idLogistico: 8,
+        validada: { idSupervisor: 3, aprobadoRechazado: false },
+      });
+
+      await expect(
+        eliminar.execute(1, 5, RolEfectivo.LOGISTICO),
+      ).rejects.toThrow(ForbiddenException);
+      expect(repo.eliminar).not.toHaveBeenCalled();
+    });
+
+    it('permite al supervisor que validó la ruta eliminarla', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        ...infoBase,
+        validada: { idSupervisor: 3, aprobadoRechazado: true },
+      });
+
+      await expect(
+        eliminar.execute(1, 3, RolEfectivo.SUPERVISOR),
+      ).resolves.toEqual({ id: 1 });
+    });
+
+    it('rechaza a un supervisor que no validó la ruta', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        ...infoBase,
+        validada: { idSupervisor: 3, aprobadoRechazado: true },
+      });
+
+      await expect(
+        eliminar.execute(1, 4, RolEfectivo.SUPERVISOR),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 

@@ -1,4 +1,9 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { RolEfectivo } from '../../../auth/domain/RolEfectivo.js';
 import type { RutaDetalleReadModel } from '../../domain/ruta.types.js';
 import type { ActualizarRutaInput } from '../dto/RutaDtos.js';
 import { aRutaDetalleOutput } from '../mappers/RutaResponseMapper.js';
@@ -10,9 +15,25 @@ export class ActualizarRutaUseCase {
   async execute(
     id: number,
     input: ActualizarRutaInput,
+    userId: number,
+    rol: RolEfectivo,
   ): Promise<RutaDetalleReadModel> {
-    const ruta = await this.repo.buscarPorId(id);
-    if (!ruta) throw new NotFoundException(`Ruta ${id} no encontrada`);
+    const info = await this.repo.obtenerEstadoInfo(id);
+    if (!info) throw new NotFoundException(`Ruta ${id} no encontrada`);
+
+    const esAdmin = rol === RolEfectivo.ADMINISTRADOR;
+    const esSupervisorValidador =
+      rol === RolEfectivo.SUPERVISOR && info.validada?.idSupervisor === userId;
+    const esCoordinadorRechazado =
+      rol === RolEfectivo.LOGISTICO &&
+      info.idLogistico === userId &&
+      info.validada?.aprobadoRechazado === false;
+
+    if (!esAdmin && !esSupervisorValidador && !esCoordinadorRechazado) {
+      throw new ForbiddenException(
+        'Solo un administrador, el supervisor que validó la ruta o el coordinador creador de una ruta rechazada puede modificarla.',
+      );
+    }
 
     const { zonasIds, pedidosIds, fechaRealizacion, idReporte, ...data } = input;
 
@@ -37,6 +58,7 @@ export class ActualizarRutaUseCase {
         : {}),
       ...(zonasIds ? { zonasIds } : {}),
       ...(pedidosIds ? { pedidosIds } : {}),
+      ...(esCoordinadorRechazado ? { reiniciarValidacion: true } : {}),
     });
 
     return aRutaDetalleOutput(actualizada);

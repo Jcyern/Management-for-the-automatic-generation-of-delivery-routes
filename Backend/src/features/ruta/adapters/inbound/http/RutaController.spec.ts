@@ -16,7 +16,7 @@ const validar = { execute: vi.fn() };
 const iniciar = { execute: vi.fn() };
 const terminar = { execute: vi.fn() };
 
-const req = { user: { userId: 9 } } as any;
+const req = { user: { userId: 9, rol: RolEfectivo.SUPERVISOR } } as any;
 
 describe('RutaController', () => {
   let controller: RutaController;
@@ -67,8 +67,12 @@ describe('RutaController', () => {
     expect(getRoles('getMisRutas')).toEqual([RolEfectivo.REPARTIDOR]);
   });
 
-  it('conserva los roles de PUT y DELETE /ruta/:id', () => {
-    const esperados = [RolEfectivo.LOGISTICO, RolEfectivo.ADMINISTRADOR];
+  it('permite actualizar y eliminar al logístico, supervisor y administrador', () => {
+    const esperados = [
+      RolEfectivo.LOGISTICO,
+      RolEfectivo.SUPERVISOR,
+      RolEfectivo.ADMINISTRADOR,
+    ];
     expect(getRoles('update')).toEqual(esperados);
     expect(getRoles('remove')).toEqual(esperados);
   });
@@ -107,11 +111,15 @@ describe('RutaController', () => {
 
     await controller.findAll();
     await controller.findOne(1);
-    await expect(controller.remove(1)).resolves.toEqual({ id: 1 });
+    await expect(controller.remove(1, req)).resolves.toEqual({ id: 1 });
 
     expect(listar.execute).toHaveBeenCalledWith();
     expect(obtener.execute).toHaveBeenCalledWith(1);
-    expect(eliminar.execute).toHaveBeenCalledWith(1);
+    expect(eliminar.execute).toHaveBeenCalledWith(
+      1,
+      9,
+      RolEfectivo.SUPERVISOR,
+    );
   });
 
   it('findByCentro y getMisRutas usan req.user.userId', async () => {
@@ -125,13 +133,18 @@ describe('RutaController', () => {
     expect(listarMisRutas.execute).toHaveBeenCalledWith(9);
   });
 
-  it('update delega con los campos definidos', async () => {
+  it('update delega con los campos definidos y el usuario de la request', async () => {
     actualizar.execute.mockResolvedValue({ id: 1 });
     const dto = { idReporte: 5, zonasIds: [2] } as any;
 
-    await controller.update(1, dto);
+    await controller.update(1, dto, req);
 
-    expect(actualizar.execute).toHaveBeenCalledWith(1, dto);
+    expect(actualizar.execute).toHaveBeenCalledWith(
+      1,
+      dto,
+      9,
+      RolEfectivo.SUPERVISOR,
+    );
   });
 
   it('asignar, validar, iniciar y terminar delegan con el usuario de la request', async () => {
@@ -162,6 +175,7 @@ describe('RutaController', () => {
       1,
       { fecha: '2026-11-04T10:00:00Z', aprobadoRechazado: true },
       9,
+      RolEfectivo.SUPERVISOR,
     );
     expect(iniciar.execute).toHaveBeenCalledWith(1, { idVehiculo: 10 }, 9);
     expect(terminar.execute).toHaveBeenCalledWith(1, 9);

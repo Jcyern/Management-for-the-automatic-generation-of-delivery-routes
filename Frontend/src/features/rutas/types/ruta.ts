@@ -46,6 +46,28 @@ export interface RutaAsignacion {
 export interface RutaValidacion {
   idSupervisor: number;
   aprobadoRechazado: boolean;
+  fecha?: string;
+  observaciones?: string | null;
+  supervisor?: { idUser: number; nombre: string };
+}
+
+/** Order data displayed inside a route stop. */
+export interface RutaPedidoDetalle {
+  id: number;
+  destinatario: string;
+  direccion: string;
+  prioridad: string;
+  tipoEntrega: string;
+  idZona: number;
+}
+
+/** Stop in a route, including its associated order data. */
+export interface RutaParada {
+  id: number;
+  orden: number;
+  distanciaDesdeAnteriorKm: number | null;
+  tiempoEstimadoMin: number | null;
+  pedidoAsociados: RutaPedidoDetalle[];
 }
 
 /**
@@ -71,6 +93,7 @@ export interface Ruta {
   asignada: RutaAsignacion | null;
   validada: RutaValidacion | null;
   realizada: RutaRealizacion | null;
+  paradas?: RutaParada[];
 }
 
 /** Delivery driver available for route assignment. */
@@ -101,4 +124,11 @@ export interface RutaCreateInput {
 export interface RutaUpdateInput {
   fechaRealizacion?: string;
   estado?: EstadoRuta;
+}
+
+/** Payload accepted by the supervisor route-validation endpoint. */
+export interface RutaValidacionInput {
+  fecha: string;
+  observaciones?: string;
+  aprobadoRechazado: boolean;
 }

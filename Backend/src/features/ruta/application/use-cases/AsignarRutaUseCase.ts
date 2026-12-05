@@ -42,6 +42,10 @@ export class AsignarRutaUseCase {
       );
     }
 
+    if (info.validada && !info.validada.aprobadoRechazado) {
+      throw new BadRequestException('No se puede asignar una ruta rechazada.');
+    }
+
     if (info.asignada) {
       throw new ConflictException(
         info.asignada.idrepartidor === input.idRepartidor

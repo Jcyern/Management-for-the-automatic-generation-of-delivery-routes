@@ -29,6 +29,36 @@ export interface ActualizarRutaData {
   idReporte?: number;
   zonasIds?: number[];
   pedidosIds?: number[];
+  /** Clears the previous supervisor validation after a coordinator edit. */
+  reiniciarValidacion?: boolean;
+}
+
+/** Route data required before registering a supervisor validation. */
+export interface RutaParaValidacion {
+  id: number;
+  estado: EstadoRuta;
+  validada: { idSupervisor: number; aprobadoRechazado: boolean } | null;
+  pedidos: Array<{ idCentro: number }>;
+  zonasCubiertas: Array<{ centros: Array<{ id: number }> }>;
+}
+
+/** Data required to persist a supervisor validation. */
+export interface CrearValidacionRutaInput {
+  idRuta: number;
+  idSupervisor: number;
+  fecha: Date;
+  observaciones: string | null;
+  aprobadoRechazado: boolean;
+}
+
+/** Supervisor validation returned after persistence. */
+export interface ValidacionRutaCreada {
+  idRuta: number;
+  idSupervisor: number;
+  fecha: Date;
+  observaciones: string | null;
+  aprobadoRechazado: boolean;
+  supervisor: unknown;
 }
 
 export interface RutaRepositoryPort {
@@ -64,13 +94,11 @@ export interface RutaRepositoryPort {
     idRepartidor: number;
     fecha: Date;
   }): Promise<unknown>;
-  crearValidacion(input: {
-    idRuta: number;
-    idSupervisor: number;
-    fecha: Date;
-    observaciones: string | null;
-    aprobadoRechazado: boolean;
-  }): Promise<unknown>;
+  findRutaParaValidacion(idRuta: number): Promise<RutaParaValidacion | null>;
+  findCentrosAutorizados(userId: number, rol: string): Promise<number[]>;
+  crearValidacion(
+    input: CrearValidacionRutaInput,
+  ): Promise<ValidacionRutaCreada>;
   /** Transacción: crea Realizar y cambia ruta a En_Curso. */
   iniciarRuta(input: {
     idRuta: number;

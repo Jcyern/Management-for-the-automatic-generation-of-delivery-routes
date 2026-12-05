@@ -24,7 +24,11 @@ export class Ruta {
   }
 
   puedeAsignarse(): boolean {
-    return this.estado === 'Pendiente' && !this.info.asignada;
+    return (
+      this.estado === 'Pendiente' &&
+      !this.info.asignada &&
+      this.info.validada?.aprobadoRechazado !== false
+    );
   }
 
   puedeValidarse(): boolean {

@@ -4,10 +4,14 @@ import {
   type Prisma,
 } from '../../../../../generated/prisma/client.js';
 import { PrismaService } from '../../../../../prismaModule/prisma.service.js';
+import { RolEfectivo } from '../../../../auth/domain/RolEfectivo.js';
 import type {
   ActualizarRutaData,
   CrearRutaData,
+  CrearValidacionRutaInput,
+  RutaParaValidacion,
   RutaRepositoryPort,
+  ValidacionRutaCreada,
 } from '../../../application/ports/RutaRepositoryPort.js';
 import type {
   EstadoRuta,
@@ -20,14 +24,19 @@ import type {
 
 const RUTA_RESUMEN_INCLUDE = {
   logistico: true,
-  zonasCubiertas: true,
+  zonasCubiertas: {
+    include: { centros: { select: { id: true, nombre: true } } },
+  },
+  pedidos: { select: { id: true, idCentro: true } },
   asignada: true,
   validada: true,
 } satisfies Prisma.RutaInclude;
 
 const RUTA_DETALLE_INCLUDE = {
   logistico: true,
-  zonasCubiertas: true,
+  zonasCubiertas: {
+    include: { centros: { select: { id: true, nombre: true } } },
+  },
   pedidos: true,
   paradas: { orderBy: { orden: 'asc' }, include: { pedidoAsociados: true } },
   asignada: true,
@@ -43,8 +52,16 @@ type RutaDetalleRow = Prisma.RutaGetPayload<{
 }>;
 type RutaMisRutasRow = Prisma.RutaGetPayload<{
   include: {
-    paradas: { orderBy: { orden: 'asc' } };
+    logistico: true;
+    zonasCubiertas: {
+      include: { centros: { select: { id: true; nombre: true } } };
+    };
+    paradas: {
+      orderBy: { orden: 'asc' };
+      include: { pedidoAsociados: true };
+    };
     pedidos: true;
+    asignada: true;
     validada: true;
     realizada: true;
   };
@@ -181,7 +198,9 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
         estado: true,
         idLogistico: true,
         asignada: { select: { idrepartidor: true } },
-        validada: { select: { aprobadoRechazado: true } },
+        validada: {
+          select: { idSupervisor: true, aprobadoRechazado: true },
+        },
         realizada: { select: { idRepartidor: true } },
         _count: { select: { pedidos: true, paradas: true } },
       },
@@ -195,7 +214,10 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
         ? { idrepartidor: row.asignada.idrepartidor }
         : null,
       validada: row.validada
-        ? { aprobadoRechazado: row.validada.aprobadoRechazado }
+        ? {
+            idSupervisor: row.validada.idSupervisor,
+            aprobadoRechazado: row.validada.aprobadoRechazado,
+          }
         : null,
       realizada: row.realizada
         ? { idRepartidor: row.realizada.idRepartidor }
@@ -209,38 +231,49 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
     id: number,
     data: ActualizarRutaData,
   ): Promise<RutaDetalleReadModel> {
+    const { reiniciarValidacion, ...rutaData } = data;
     const updateData: Prisma.RutaUpdateInput = {};
 
-    if (data.estado !== undefined) updateData.estado = data.estado;
-    if (data.fechaRealizacion !== undefined) {
-      updateData.fechaRealizacion = data.fechaRealizacion;
+    if (rutaData.estado !== undefined) updateData.estado = rutaData.estado;
+    if (rutaData.fechaRealizacion !== undefined) {
+      updateData.fechaRealizacion = rutaData.fechaRealizacion;
     }
-    if (data.proporcionPedidosTipoEntrega !== undefined) {
+    if (rutaData.proporcionPedidosTipoEntrega !== undefined) {
       updateData.proporcionPedidosTipoEntrega =
-        data.proporcionPedidosTipoEntrega;
+        rutaData.proporcionPedidosTipoEntrega;
     }
-    if (data.cantidadTotalPedidos !== undefined) {
-      updateData.cantidadTotalPedidos = data.cantidadTotalPedidos;
+    if (rutaData.cantidadTotalPedidos !== undefined) {
+      updateData.cantidadTotalPedidos = rutaData.cantidadTotalPedidos;
     }
-    if (data.idReporte !== undefined) {
-      updateData.reporte = { connect: { id: data.idReporte } };
+    if (rutaData.idReporte !== undefined) {
+      updateData.reporte = { connect: { id: rutaData.idReporte } };
     }
-    if (data.zonasIds !== undefined) {
+    if (rutaData.zonasIds !== undefined) {
       updateData.zonasCubiertas = {
-        set: data.zonasIds.map((zid: number) => ({ id: zid })),
+        set: rutaData.zonasIds.map((zid: number) => ({ id: zid })),
       };
     }
-    if (data.pedidosIds !== undefined) {
+    if (rutaData.pedidosIds !== undefined) {
       updateData.pedidos = {
-        set: data.pedidosIds.map((pid: number) => ({ id: pid })),
+        set: rutaData.pedidosIds.map((pid: number) => ({ id: pid })),
       };
     }
 
-    const row: RutaDetalleRow = await this.prisma.ruta.update({
-      where: { id },
-      data: updateData,
-      include: RUTA_DETALLE_INCLUDE,
-    });
+    const row: RutaDetalleRow = await this.prisma.$transaction(
+      async (tx: Prisma.TransactionClient) => {
+        const actualizada = await tx.ruta.update({
+          where: { id },
+          data: updateData,
+          include: RUTA_DETALLE_INCLUDE,
+        });
+
+        if (reiniciarValidacion) {
+          await tx.validar.deleteMany({ where: { idRuta: id } });
+        }
+
+        return actualizada;
+      },
+    );
     return this.aRutaDetalle(row);
   }
 
@@ -289,13 +322,39 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
     });
   }
 
-  async crearValidacion(input: {
-    idRuta: number;
-    idSupervisor: number;
-    fecha: Date;
-    observaciones: string | null;
-    aprobadoRechazado: boolean;
-  }) {
+  async findRutaParaValidacion(
+    idRuta: number,
+  ): Promise<RutaParaValidacion | null> {
+    return this.prisma.ruta.findUnique({
+      where: { id: idRuta },
+      select: {
+        id: true,
+        estado: true,
+        validada: {
+          select: { idSupervisor: true, aprobadoRechazado: true },
+        },
+        pedidos: { select: { idCentro: true } },
+        zonasCubiertas: {
+          select: { centros: { select: { id: true } } },
+        },
+      },
+    });
+  }
+
+  async findCentrosAutorizados(
+    userId: number,
+    rol: string,
+  ): Promise<number[]> {
+    const centros = await this.prisma.centroDeDistribucion.findMany({
+      where: this.filtroCentrosPorRol(userId, rol),
+      select: { id: true },
+    });
+    return centros.map((centro) => centro.id);
+  }
+
+  async crearValidacion(
+    input: CrearValidacionRutaInput,
+  ): Promise<ValidacionRutaCreada> {
     return this.prisma.validar.create({
       data: {
         idRuta: input.idRuta,
@@ -377,8 +436,16 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
         ],
       },
       include: {
-        paradas: { orderBy: { orden: 'asc' } },
+        logistico: true,
+        zonasCubiertas: {
+          include: { centros: { select: { id: true, nombre: true } } },
+        },
+        paradas: {
+          orderBy: { orden: 'asc' },
+          include: { pedidoAsociados: true },
+        },
         pedidos: true,
+        asignada: true,
         validada: true,
         realizada: true,
       },
@@ -402,6 +469,9 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
         : {}),
       ...('zonasCubiertas' in row && row.zonasCubiertas !== undefined
         ? { zonasCubiertas: row.zonasCubiertas }
+        : {}),
+      ...('pedidos' in row && row.pedidos !== undefined
+        ? { pedidos: row.pedidos }
         : {}),
       ...('asignada' in row && row.asignada !== undefined
         ? { asignada: row.asignada }
@@ -443,6 +513,21 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
       zonasCubiertas: row.zonasCubiertas,
       pedidos: row.pedidos,
       paradas: row.paradas,
+    };
+  }
+
+  private filtroCentrosPorRol(userId: number, rol: string) {
+    if (rol === RolEfectivo.SUPERVISOR) {
+      return { coordinadorValidadRutas: { some: { idUser: userId } } };
+    }
+    if (rol === RolEfectivo.LOGISTICO) {
+      return { coordinadorCrearRutas: { some: { idUser: userId } } };
+    }
+    return {
+      OR: [
+        { coordinadorCrearRutas: { some: { idUser: userId } } },
+        { coordinadorValidadRutas: { some: { idUser: userId } } },
+      ],
     };
   }
 }

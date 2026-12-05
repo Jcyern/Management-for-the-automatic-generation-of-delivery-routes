@@ -50,6 +50,7 @@ export interface RutaResumenReadModel {
   idReporte: number | null;
   logistico?: unknown;
   zonasCubiertas?: unknown[];
+  pedidos?: unknown[];
   asignada?: unknown;
   validada?: unknown;
   creadoPorOtroCoordinador?: boolean;
@@ -80,7 +81,10 @@ export interface RutaEstadoInfo {
   estado: EstadoRuta;
   idLogistico: number;
   asignada: { idrepartidor: number } | null;
-  validada: { aprobadoRechazado: boolean } | null;
+  validada: {
+    idSupervisor: number;
+    aprobadoRechazado: boolean;
+  } | null;
   realizada: { idRepartidor: number } | null;
   pedidosCount: number;
   paradasCount: number;

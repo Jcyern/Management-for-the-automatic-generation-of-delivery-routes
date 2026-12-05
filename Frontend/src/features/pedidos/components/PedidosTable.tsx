@@ -88,6 +88,7 @@ export function PedidosTable({
         <thead>
           <tr>
             {header('ID', 'id')}
+            {header('Centro')}
             {header('Destinatario', 'destinatario')}
             {header('Tipo')}
             {header('Prioridad', 'prioridad')}
@@ -103,6 +104,7 @@ export function PedidosTable({
             return (
               <tr key={p.id}>
                 <td className="cell-id">{p.id}</td>
+                <td className="cell-centro">{p.centroNombre}</td>
                 <td>
                   <div className="cell-destinatario">{p.destinatario}</div>
                   <div className="cell-ubicacion">

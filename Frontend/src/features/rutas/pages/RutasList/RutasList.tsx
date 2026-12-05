@@ -1,14 +1,41 @@
 import { useState, useEffect, type FormEvent } from 'react';
-import { Pencil, Route, Settings2, Trash2, Truck, UserPlus } from 'lucide-react';
+import {
+  CheckCircle2,
+  EyeOff,
+  Pencil,
+  Route,
+  Settings2,
+  Trash2,
+  Truck,
+  UserPlus,
+} from 'lucide-react';
 import { ApiError } from '../../../../lib/apiClient';
 import { Modal } from '../../../../components/common/Modal';
 import { useAuth } from '../../../auth/context/AuthContext';
 import { usePermissions } from '../../../../hooks/usePermissions';
+import { useCentrosPedido } from '../../../pedidos/hooks/useCentrosPedido';
 import { rutasService } from '../../services/rutasService';
 import { AsignarRutaForm } from '../../components/AsignarRutaForm';
+import { ValidarRutaModal } from '../../components/ValidarRutaModal';
+import { NotificacionRutaRechazada } from '../../components/NotificacionRutaRechazada';
 import { useVehiculos } from '../../../vehiculos/hooks/useVehiculos';
 import type { Pedido } from '../../../pedidos/types/pedido';
 import type { EstadoRuta, Ruta } from '../../types/ruta';
+import { obtenerEstadoVisualRuta } from '../../utils/estadoRuta';
+import {
+  coincideFiltroDisponibilidad,
+  obtenerDisponibilidadPedido,
+  pedidoDisponibleParaRuta,
+  type FiltroDisponibilidadPedido,
+} from '../../utils/disponibilidadPedido';
+import {
+  clearIgnoredRouteIds,
+  dismissRejection,
+  getDismissedRejectionIds,
+  getIgnoredRouteIds,
+  ignoreRoute,
+  rejectionNotificationKey,
+} from '../../utils/routePreferences';
 import './RutasList.css';
 
 const ESTADOS_RUTA: EstadoRuta[] = ['Pendiente', 'En_Curso', 'Terminada'];
@@ -24,16 +51,50 @@ function toLocalInputValue(iso: string): string {
   )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+function obtenerCentrosRuta(ruta: Ruta): Array<{
+  id: number;
+  nombre?: string;
+}> {
+  const centros = new Map<number, { id: number; nombre?: string }>();
+
+  for (const zona of ruta.zonasCubiertas) {
+    for (const centro of zona.centros ?? []) {
+      centros.set(centro.id, centro);
+    }
+  }
+
+  for (const pedido of ruta.pedidos) {
+    if (!centros.has(pedido.idCentro)) {
+      centros.set(pedido.idCentro, { id: pedido.idCentro });
+    }
+  }
+
+  return [...centros.values()].sort((a, b) =>
+    (a.nombre ?? '').localeCompare(b.nombre ?? ''),
+  );
+}
+
+function rutaPerteneceAlCentro(ruta: Ruta, centroId: number): boolean {
+  return (
+    ruta.pedidos.some((pedido) => pedido.idCentro === centroId) ||
+    ruta.zonasCubiertas.some((zona) =>
+      zona.centros?.some((centro) => centro.id === centroId),
+    )
+  );
+}
+
 /**
  * Page for generating and managing delivery routes.
  *
  * Coordinators can select available orders and generate a route. Every role
- * can see the routes visible to it, while administrators and the validating
- * supervisor receive edit and delete actions.
+ * can see the routes visible to it. Supervisors validate or dismiss routes,
+ * while administrators and coordinators with a rejected route receive delete
+ * actions.
  */
 export function RutasList() {
   const { user } = useAuth();
-  const { canAssignRuta, canGenerateRuta } = usePermissions();
+  const { canAssignRuta, canGenerateRuta, canValidateRuta } = usePermissions();
+  const { centros } = useCentrosPedido('visible');
   const {
     vehiculos,
     isLoading: isLoadingVehiculos,
@@ -52,12 +113,39 @@ export function RutasList() {
   const [routesError, setRoutesError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [pedidosReloadKey, setPedidosReloadKey] = useState(0);
   const [editingRuta, setEditingRuta] = useState<Ruta | null>(null);
   const [assigningRuta, setAssigningRuta] = useState<Ruta | null>(null);
+  const [validatingRuta, setValidatingRuta] = useState<Ruta | null>(null);
   const [editFecha, setEditFecha] = useState('');
   const [editEstado, setEditEstado] = useState<EstadoRuta>('Pendiente');
   const [rutaAEliminar, setRutaAEliminar] = useState<Ruta | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [showPendingOnly, setShowPendingOnly] = useState(false);
+  const [centroFiltro, setCentroFiltro] = useState<number | undefined>(
+    undefined,
+  );
+  const [centroPedidosFiltro, setCentroPedidosFiltro] = useState<
+    number | undefined
+  >(undefined);
+  const [filtroDisponibilidadPedido, setFiltroDisponibilidadPedido] =
+    useState<FiltroDisponibilidadPedido>('todos');
+  const userId = user?.id ? Number(user.id) : null;
+  const [ignoredRouteIds, setIgnoredRouteIds] = useState<Set<number>>(() =>
+    getIgnoredRouteIds(userId),
+  );
+  const [dismissedRejectionIds, setDismissedRejectionIds] = useState<
+    Set<string>
+  >(() => getDismissedRejectionIds(userId));
+  const [preferencesUserId, setPreferencesUserId] = useState<number | null>(
+    userId,
+  );
+
+  if (preferencesUserId !== userId) {
+    setPreferencesUserId(userId);
+    setIgnoredRouteIds(getIgnoredRouteIds(userId));
+    setDismissedRejectionIds(getDismissedRejectionIds(userId));
+  }
 
   useEffect(() => {
     if (!canGenerateRuta) return;
@@ -65,6 +153,7 @@ export function RutasList() {
     let cancelled = false;
 
     const fetchPedidos = async () => {
+      setIsLoading(true);
       try {
         const data = await rutasService.getPedidosDisponibles();
         if (!cancelled) setPedidos(data);
@@ -79,7 +168,7 @@ export function RutasList() {
     return () => {
       cancelled = true;
     };
-  }, [canGenerateRuta]);
+  }, [canGenerateRuta, pedidosReloadKey]);
 
   useEffect(() => {
     if (!role) return;
@@ -114,7 +203,36 @@ export function RutasList() {
     };
   }, [role, reloadKey]);
 
+  const pedidosFiltrados = pedidos.filter((pedido) => {
+    const coincideCentro =
+      centroPedidosFiltro === undefined ||
+      pedido.centroId === centroPedidosFiltro;
+    return (
+      coincideCentro &&
+      coincideFiltroDisponibilidad(pedido, filtroDisponibilidadPedido)
+    );
+  });
+
+  const centroSeleccionado =
+    selectedIds.length > 0
+      ? pedidos.find((pedido) => pedido.id === selectedIds[0])?.centroId
+      : undefined;
+
   const toggleSelection = (id: string) => {
+    const pedido = pedidos.find((item) => item.id === id);
+    if (!pedido || !pedidoDisponibleParaRuta(pedido)) return;
+
+    if (
+      !selectedIds.includes(id) &&
+      centroSeleccionado !== undefined &&
+      pedido.centroId !== centroSeleccionado
+    ) {
+      setActionError(
+        'Solo puedes generar una ruta con pedidos de un mismo centro.',
+      );
+      return;
+    }
+
     setSelectedIds((prev) =>
       prev.includes(id)
         ? prev.filter((item) => item !== id)
@@ -122,14 +240,41 @@ export function RutasList() {
     );
   };
 
-  const selectAll = () => setSelectedIds(pedidos.map((pedido) => pedido.id));
+  const seleccionarDisponibles = (
+    predicado: (pedido: Pedido) => boolean = () => true,
+  ) => {
+    const disponibles = pedidosFiltrados.filter(
+      (pedido) => pedidoDisponibleParaRuta(pedido) && predicado(pedido),
+    );
+    const centroBase = centroSeleccionado ?? disponibles[0]?.centroId;
+
+    if (centroBase === undefined) {
+      setSelectedIds([]);
+      return;
+    }
+
+    setCentroPedidosFiltro(centroBase);
+    setSelectedIds(
+      disponibles
+        .filter((pedido) => pedido.centroId === centroBase)
+        .map((pedido) => pedido.id),
+    );
+  };
+
+  const selectAll = () => seleccionarDisponibles();
   const deselectAll = () => setSelectedIds([]);
 
-  const selectCritical = () => {
-    const critical = pedidos
-      .filter((pedido) => pedido.prioridad === 'urgente')
-      .map((pedido) => pedido.id);
-    setSelectedIds(critical);
+  const selectCritical = () =>
+    seleccionarDisponibles((pedido) => pedido.prioridad === 'urgente');
+
+  const handleCentroPedidosChange = (value: string) => {
+    setCentroPedidosFiltro(value ? Number(value) : undefined);
+    setSelectedIds([]);
+  };
+
+  const handleFiltroDisponibilidadChange = (value: string) => {
+    setFiltroDisponibilidadPedido(value as FiltroDisponibilidadPedido);
+    setSelectedIds([]);
   };
 
   const selectedVehiculo = vehiculos.find(
@@ -149,6 +294,29 @@ export function RutasList() {
     ) {
       return;
     }
+    const seleccionados = pedidos.filter((pedido) =>
+      selectedIds.includes(pedido.id),
+    );
+    const centrosSeleccionados = new Set(
+      seleccionados.map((pedido) => pedido.centroId),
+    );
+
+    if (
+      seleccionados.length !== selectedIds.length ||
+      seleccionados.some((pedido) => !pedidoDisponibleParaRuta(pedido))
+    ) {
+      setActionError(
+        'La selección contiene pedidos que ya no están disponibles para una nueva ruta.',
+      );
+      return;
+    }
+
+    if (centrosSeleccionados.size > 1) {
+      setActionError(
+        'Solo puedes generar una ruta con pedidos de un mismo centro.',
+      );
+      return;
+    }
 
     setIsGenerating(true);
     setActionError(null);
@@ -164,6 +332,7 @@ export function RutasList() {
       );
       setSelectedIds([]);
       setReloadKey((key) => key + 1);
+      setPedidosReloadKey((key) => key + 1);
       window.alert('Ruta generada correctamente.');
     } catch (error) {
       const message =
@@ -178,10 +347,26 @@ export function RutasList() {
     }
   };
 
+  const esCoordinadorCreadorRechazado = (ruta: Ruta) =>
+    role === 'logistico' &&
+    userId !== null &&
+    ruta.idLogistico === userId &&
+    ruta.validada !== null &&
+    !ruta.validada.aprobadoRechazado;
+
   const canModifyRuta = (ruta: Ruta) =>
     role === 'admin' ||
     (role === 'supervisor' &&
-      ruta.validada?.idSupervisor === Number(user?.id));
+      ruta.validada?.idSupervisor === Number(user?.id)) ||
+    esCoordinadorCreadorRechazado(ruta);
+
+  const canDeleteRuta = (ruta: Ruta) => canModifyRuta(ruta);
+
+  const puedeAsignarRuta = (ruta: Ruta) =>
+    canAssignRuta &&
+    ruta.estado === 'Pendiente' &&
+    !ruta.asignada &&
+    (!ruta.validada || ruta.validada.aprobadoRechazado);
 
   const openEditRuta = (ruta: Ruta) => {
     setEditingRuta(ruta);
@@ -206,6 +391,43 @@ export function RutasList() {
   const handleAssignedRuta = () => {
     closeAssignRuta();
     setReloadKey((key) => key + 1);
+  };
+
+  const openValidarRuta = (ruta: Ruta) => {
+    setValidatingRuta(ruta);
+    setActionError(null);
+  };
+
+  const closeValidarRuta = () => {
+    setValidatingRuta(null);
+  };
+
+  const handleValidatedRuta = (aprobado: boolean) => {
+    closeValidarRuta();
+    setReloadKey((key) => key + 1);
+    if (!aprobado) {
+      window.alert(
+        'Ruta rechazada. El coordinador creador recibirá la notificación con las observaciones.',
+      );
+    }
+  };
+
+  const handleIgnoreRuta = (ruta: Ruta) => {
+    if (userId === null) return;
+    setIgnoredRouteIds(ignoreRoute(userId, ruta.id));
+  };
+
+  const handleRestoreIgnoredRoutes = () => {
+    if (userId === null) return;
+    clearIgnoredRouteIds(userId);
+    setIgnoredRouteIds(new Set());
+  };
+
+  const handleDismissRejection = (ruta: Ruta) => {
+    if (userId === null) return;
+    setDismissedRejectionIds(
+      dismissRejection(userId, ruta.id, ruta.validada?.fecha),
+    );
   };
 
   const handleUpdateRuta = async (event: FormEvent) => {
@@ -236,12 +458,9 @@ export function RutasList() {
 
   const handleDeleteRuta = (ruta: Ruta) => {
     if (ruta.estado !== 'Pendiente') {
-      setActionError(
-        `No se puede eliminar la ruta porque su estado es "${ruta.estado}".`,
-      );
-      window.alert(
-        `No se puede eliminar la ruta porque su estado es "${ruta.estado}".`,
-      );
+      const message = `No se puede eliminar la ruta porque su estado es "${ruta.estado}".`;
+      setActionError(message);
+      window.alert(message);
       return;
     }
     setRutaAEliminar(ruta);
@@ -249,12 +468,14 @@ export function RutasList() {
 
   const confirmarEliminacion = async () => {
     if (!rutaAEliminar) return;
+
     setIsDeleting(true);
     setActionError(null);
     try {
       await rutasService.remove(rutaAEliminar.id);
       setRutaAEliminar(null);
       setReloadKey((key) => key + 1);
+      setPedidosReloadKey((key) => key + 1);
     } catch (error) {
       const message =
         error instanceof ApiError
@@ -267,6 +488,37 @@ export function RutasList() {
       setIsDeleting(false);
     }
   };
+
+  const rutasSinIgnoradas = canValidateRuta
+    ? rutas.filter((ruta) => !ignoredRouteIds.has(ruta.id))
+    : rutas;
+
+  const rutasPorEstado =
+    canValidateRuta && showPendingOnly
+      ? rutasSinIgnoradas.filter(
+          (ruta) => ruta.estado === 'Pendiente' && !ruta.validada,
+        )
+      : rutasSinIgnoradas;
+
+  const rutasVisibles =
+    centroFiltro === undefined
+      ? rutasPorEstado
+      : rutasPorEstado.filter((ruta) =>
+          rutaPerteneceAlCentro(ruta, centroFiltro),
+        );
+
+  const notificacionesRechazo =
+    role === 'logistico' && userId !== null
+      ? rutas.filter(
+          (ruta) =>
+            ruta.idLogistico === userId &&
+            ruta.validada !== null &&
+            !ruta.validada.aprobadoRechazado &&
+            !dismissedRejectionIds.has(
+              rejectionNotificationKey(ruta.id, ruta.validada.fecha),
+            ),
+        )
+      : [];
 
   return (
     <div className="rutas-container">
@@ -302,6 +554,29 @@ export function RutasList() {
 
       {actionError && <div className="alert-error">{actionError}</div>}
 
+      {notificacionesRechazo.length > 0 && (
+        <section className="ruta-notificaciones">
+          <header className="rutas-section-header">
+            <h2 className="rutas-section-title">
+              Rutas rechazadas por supervisión
+            </h2>
+            <span className="rutas-count">
+              {notificacionesRechazo.length}
+            </span>
+          </header>
+          <div className="ruta-notificaciones-list">
+            {notificacionesRechazo.map((ruta) => (
+              <NotificacionRutaRechazada
+                key={ruta.id}
+                ruta={ruta}
+                onDelete={() => handleDeleteRuta(ruta)}
+                onDismiss={() => handleDismissRejection(ruta)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
       {canGenerateRuta && (
         <div className="rutas-grid">
           <section
@@ -314,6 +589,7 @@ export function RutasList() {
                 display: 'flex',
                 gap: '10px',
                 alignItems: 'center',
+                flexWrap: 'wrap',
               }}
             >
               <button
@@ -341,6 +617,36 @@ export function RutasList() {
               >
                 Deseleccionar
               </button>
+              <select
+                className="ruta-pedidos-select"
+                value={centroPedidosFiltro ?? ''}
+                onChange={(event) =>
+                  handleCentroPedidosChange(event.target.value)
+                }
+                aria-label="Filtrar pedidos por centro"
+              >
+                <option value="">Todos los centros</option>
+                {centros.map((centro) => (
+                  <option key={centro.id} value={centro.id}>
+                    {centro.nombre}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="ruta-pedidos-select"
+                value={filtroDisponibilidadPedido}
+                onChange={(event) =>
+                  handleFiltroDisponibilidadChange(event.target.value)
+                }
+                aria-label="Filtrar pedidos por disponibilidad"
+              >
+                <option value="todos">Cualquier estado</option>
+                <option value="disponible">Disponibles</option>
+                <option value="en_otra_ruta">En otra ruta</option>
+                <option value="en_camino">En camino</option>
+                <option value="entregado">Entregados</option>
+                <option value="fallido">Fallidos</option>
+              </select>
               <span
                 style={{
                   marginLeft: 'auto',
@@ -348,7 +654,8 @@ export function RutasList() {
                   color: 'var(--color-text-muted)',
                 }}
               >
-                Mostrando <strong>{pedidos.length}</strong> pedidos
+                Mostrando <strong>{pedidosFiltrados.length}</strong> de{' '}
+                <strong>{pedidos.length}</strong> pedidos
               </span>
             </div>
 
@@ -371,63 +678,91 @@ export function RutasList() {
                 <div style={{ padding: '2rem', textAlign: 'center' }}>
                   No hay pedidos en la base de datos.
                 </div>
+              ) : pedidosFiltrados.length === 0 ? (
+                <div style={{ padding: '2rem', textAlign: 'center' }}>
+                  No hay pedidos que coincidan con los filtros.
+                </div>
               ) : (
                 <table className="pedidos-table">
                   <thead>
                     <tr>
                       <th style={{ width: '40px' }}></th>
                       <th>ID / Zona</th>
+                      <th>Centro</th>
                       <th>Tipo</th>
                       <th>Prioridad</th>
+                      <th>Disponibilidad</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {pedidos.map((pedido) => (
-                      <tr
-                        key={pedido.id}
-                        style={{
-                          backgroundColor: selectedIds.includes(pedido.id)
-                            ? 'var(--color-surface-low)'
-                            : 'transparent',
-                        }}
-                      >
-                        <td>
-                          <input
-                            type="checkbox"
-                            checked={selectedIds.includes(pedido.id)}
-                            onChange={() => toggleSelection(pedido.id)}
-                          />
-                        </td>
-                        <td>
-                          <strong
-                            style={{ color: 'var(--color-primary-dark)' }}
-                          >
-                            #PED-{pedido.id}
-                          </strong>
-                          <br />
-                          <span
-                            style={{
-                              fontSize: '11px',
-                              color: 'var(--color-text-muted)',
-                            }}
-                          >
-                            {pedido.zonaId}
-                          </span>
-                        </td>
-                        <td>{pedido.tipoEntrega}</td>
-                        <td>
-                          <span
-                            className={
-                              pedido.prioridad === 'urgente'
-                                ? 'badge badge--urgente'
-                                : 'badge badge--baja'
-                            }
-                          >
-                            {pedido.prioridad.toUpperCase()}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
+                    {pedidosFiltrados.map((pedido) => {
+                      const disponible = pedidoDisponibleParaRuta(pedido);
+                      const disponibilidad =
+                        obtenerDisponibilidadPedido(pedido);
+                      return (
+                        <tr
+                          key={pedido.id}
+                          style={{
+                            backgroundColor: selectedIds.includes(pedido.id)
+                              ? 'var(--color-surface-low)'
+                              : 'transparent',
+                            opacity: disponible ? 1 : 0.6,
+                          }}
+                        >
+                          <td>
+                            <input
+                              type="checkbox"
+                              checked={selectedIds.includes(pedido.id)}
+                              disabled={!disponible}
+                              title={
+                                disponible
+                                  ? 'Añadir a la ruta'
+                                  : 'Este pedido ya no está disponible'
+                              }
+                              onChange={() => toggleSelection(pedido.id)}
+                            />
+                          </td>
+                          <td>
+                            <strong
+                              style={{ color: 'var(--color-primary-dark)' }}
+                            >
+                              #PED-{pedido.id}
+                            </strong>
+                            <br />
+                            <span
+                              style={{
+                                fontSize: '11px',
+                                color: 'var(--color-text-muted)',
+                              }}
+                            >
+                              Zona {pedido.zonaId}
+                            </span>
+                          </td>
+                          <td>{pedido.centroNombre}</td>
+                          <td>{pedido.tipoEntrega}</td>
+                          <td>
+                            <span
+                              className={
+                                pedido.prioridad === 'urgente'
+                                  ? 'badge badge--urgente'
+                                  : 'badge badge--baja'
+                              }
+                            >
+                              {pedido.prioridad.toUpperCase()}
+                            </span>
+                          </td>
+                          <td>
+                            <span
+                              className={`badge badge--pedido-${disponibilidad
+                                .toLowerCase()
+                                .replace(/\s+/g, '_')}`}
+                            >
+                              {disponibilidad}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               )}
@@ -582,27 +917,86 @@ export function RutasList() {
       <section className="rutas-registradas">
         <header className="rutas-section-header">
           <h2 className="rutas-section-title">Rutas registradas</h2>
-          <span className="rutas-count">{rutas.length}</span>
+          <span className="rutas-count">{rutasVisibles.length}</span>
+          <select
+            className="ruta-centro-filter"
+            value={centroFiltro ?? ''}
+            onChange={(event) =>
+              setCentroFiltro(
+                event.target.value
+                  ? Number(event.target.value)
+                  : undefined,
+              )
+            }
+          >
+            <option value="">Todos los centros</option>
+            {centros.map((centro) => (
+              <option key={centro.id} value={centro.id}>
+                {centro.nombre}
+              </option>
+            ))}
+          </select>
+          {canValidateRuta && (
+            <button
+              type="button"
+              className={`btn-secondary ruta-filter-button${
+                showPendingOnly ? ' ruta-filter-button--active' : ''
+              }`}
+              onClick={() => setShowPendingOnly((value) => !value)}
+            >
+              {showPendingOnly
+                ? 'Ver todas las rutas'
+                : 'Solo pendientes de validación'}
+            </button>
+          )}
+          {canValidateRuta && ignoredRouteIds.size > 0 && (
+            <button
+              type="button"
+              className="btn-secondary ruta-restore-button"
+              onClick={handleRestoreIgnoredRoutes}
+            >
+              Restaurar ignoradas ({ignoredRouteIds.size})
+            </button>
+          )}
         </header>
 
         {isLoadingRutas ? (
           <div className="page-loading">Cargando rutas...</div>
         ) : routesError ? (
           <div className="alert-error">{routesError}</div>
-        ) : rutas.length === 0 ? (
+        ) : rutasVisibles.length === 0 ? (
           <div className="table-empty">
-            No hay rutas disponibles para tu usuario.
+            {showPendingOnly
+              ? 'No hay rutas pendientes de validación.'
+              : 'No hay rutas disponibles para tu usuario.'}
           </div>
         ) : (
           <div className="rutas-cards">
-            {rutas.map((ruta) => (
+            {rutasVisibles.map((ruta) => {
+              const estadoVisual = obtenerEstadoVisualRuta(ruta);
+              const centrosRuta = obtenerCentrosRuta(ruta);
+              const nombresCentros =
+                centrosRuta
+                  .map(
+                    (centro) =>
+                      centro.nombre ??
+                      centros.find((item) => item.id === centro.id)
+                        ?.nombre ??
+                      `Centro #${centro.id}`,
+                  )
+                  .join(', ') || 'Sin centro';
+              return (
               <article className="ruta-item" key={ruta.id}>
                 <div className="ruta-item-head">
-                  <strong>Ruta #{ruta.id}</strong>
+                  <div className="ruta-item-title">
+                    <strong>Ruta #{ruta.id}</strong>
+                  </div>
                   <span
-                    className={`badge badge--ruta-${ruta.estado.toLowerCase()}`}
+                    className={`badge badge--ruta-${estadoVisual
+                      .toLowerCase()
+                      .replace(' ', '_')}`}
                   >
-                    {ruta.estado.replace('_', ' ')}
+                    {estadoVisual}
                   </span>
                 </div>
 
@@ -620,6 +1014,10 @@ export function RutasList() {
                     </dd>
                   </div>
                   <div>
+                    <dt>Centro</dt>
+                    <dd className="ruta-item-centro">{nombresCentros}</dd>
+                  </div>
+                  <div>
                     <dt>Pedidos</dt>
                     <dd>{ruta.cantidadTotalPedidos}</dd>
                   </div>
@@ -629,21 +1027,51 @@ export function RutasList() {
                   </div>
                 </dl>
 
-                {(canAssignRuta || canModifyRuta(ruta)) && (
+                {ruta.validada?.observaciones && (
+                  <p className="ruta-item-observaciones">
+                    {ruta.validada.observaciones}
+                  </p>
+                )}
+
+                {(canAssignRuta ||
+                  canModifyRuta(ruta) ||
+                  canValidateRuta) && (
                   <div className="ruta-item-actions">
-                    {canAssignRuta &&
+                    {canValidateRuta &&
                       ruta.estado === 'Pendiente' &&
-                      !ruta.asignada && (
+                      !ruta.validada && (
                         <button
                           type="button"
                           className="btn-icon"
-                          title="Asignar ruta"
-                          aria-label={`Asignar ruta ${ruta.id}`}
-                          onClick={() => openAssignRuta(ruta)}
+                          title="Validar ruta"
+                          aria-label={`Validar ruta ${ruta.id}`}
+                          onClick={() => openValidarRuta(ruta)}
                         >
-                          <UserPlus size={15} />
+                          <CheckCircle2 size={15} />
                         </button>
                       )}
+                    {canValidateRuta && !ignoredRouteIds.has(ruta.id) && (
+                      <button
+                        type="button"
+                        className="btn-icon"
+                        title="Ocultar ruta de mi lista"
+                        aria-label={`Ocultar ruta ${ruta.id} de mi lista`}
+                        onClick={() => handleIgnoreRuta(ruta)}
+                      >
+                        <EyeOff size={15} />
+                      </button>
+                    )}
+                    {puedeAsignarRuta(ruta) && (
+                      <button
+                        type="button"
+                        className="btn-icon"
+                        title="Asignar ruta"
+                        aria-label={`Asignar ruta ${ruta.id}`}
+                        onClick={() => openAssignRuta(ruta)}
+                      >
+                        <UserPlus size={15} />
+                      </button>
+                    )}
                     {canModifyRuta(ruta) && (
                       <button
                         type="button"
@@ -655,13 +1083,12 @@ export function RutasList() {
                         <Pencil size={15} />
                       </button>
                     )}
-                    {canModifyRuta(ruta) && (
+                    {canDeleteRuta(ruta) && (
                       <button
                         type="button"
-                        className="btn-secondary"
+                        className="btn-icon btn-icon--danger"
                         title="Eliminar ruta"
                         aria-label={`Eliminar ruta ${ruta.id}`}
-                        disabled={ruta.estado !== 'Pendiente'}
                         onClick={() => handleDeleteRuta(ruta)}
                       >
                         <Trash2 size={15} />
@@ -670,7 +1097,8 @@ export function RutasList() {
                   </div>
                 )}
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
@@ -687,6 +1115,19 @@ export function RutasList() {
             onCancel={closeAssignRuta}
           />
         )}
+      </Modal>
+
+      <Modal
+        isOpen={validatingRuta !== null}
+        title={`Validar ruta #${validatingRuta?.id ?? ''}`}
+        onClose={closeValidarRuta}
+      >
+        <ValidarRutaModal
+          key={validatingRuta?.id ?? 'closed'}
+          ruta={validatingRuta}
+          onValidated={handleValidatedRuta}
+          onCancel={closeValidarRuta}
+        />
       </Modal>
 
       <Modal
@@ -753,7 +1194,11 @@ export function RutasList() {
           </p>
         </div>
         <div className="modal-actions">
-          <button type="button" className="btn-secondary" onClick={() => setRutaAEliminar(null)}>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => setRutaAEliminar(null)}
+          >
             Cancelar
           </button>
           <button
