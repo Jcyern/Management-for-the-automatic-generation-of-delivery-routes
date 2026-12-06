@@ -57,7 +57,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Reportes',
     path: '/dashboard/reportes',
     icon: 'BarChart3',
-    allowedRoles: ['logistico', 'supervisor', 'repartidor', 'admin'],
+    allowedRoles: ['supervisor', 'admin'],
   },
   {
     label: 'Centros',
