@@ -5,10 +5,12 @@ import type {
   ContextoReporte,
   ReporteFiltroInput,
 } from '../../../application/dto/ReporteDtos.js';
+import { CompararRutasUseCase } from '../../../application/use-cases/CompararRutasUseCase.js';
 import { ListarPedidosMasGestionadosUseCase } from '../../../application/use-cases/ListarPedidosMasGestionadosUseCase.js';
 import { ListarRutasPorCentroUseCase } from '../../../application/use-cases/ListarRutasPorCentroUseCase.js';
 import { ListarRutasValidadasUseCase } from '../../../application/use-cases/ListarRutasValidadasUseCase.js';
 import { ObtenerRendimientoRepartidoresUseCase } from '../../../application/use-cases/ObtenerRendimientoRepartidoresUseCase.js';
+import { ComparativaQueryDto } from './dto/ComparativaQueryDto.js';
 import { ReporteQueryDto } from './dto/ReporteQueryDto.js';
 
 interface PeticionAutenticada {
@@ -38,6 +40,7 @@ export class ReporteController {
     private readonly pedidosMasGestionados: ListarPedidosMasGestionadosUseCase,
     private readonly rutasValidadas: ListarRutasValidadasUseCase,
     private readonly rendimientoRepartidores: ObtenerRendimientoRepartidoresUseCase,
+    private readonly compararRutas: CompararRutasUseCase,
   ) {}
 
   @Get('rutas-por-centro')
@@ -74,6 +77,15 @@ export class ReporteController {
       this.filtro(query),
       this.contexto(req),
     );
+  }
+
+  @Get('comparativa')
+  @Roles(RolEfectivo.ADMINISTRADOR, RolEfectivo.SUPERVISOR)
+  comparar(
+    @Query() query: ComparativaQueryDto,
+    @Req() req: PeticionAutenticada,
+  ) {
+    return this.compararRutas.execute(query.centros, this.contexto(req));
   }
 
   @Get('rendimiento-repartidores')

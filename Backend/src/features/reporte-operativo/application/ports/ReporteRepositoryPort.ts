@@ -1,4 +1,5 @@
 import type {
+  CentroComparativaDatos,
   PedidoMasGestionadoReporte,
   ReporteFiltro,
   RutaPorCentroReporte,
@@ -23,4 +24,7 @@ export interface ReporteRepositoryPort {
   listarRutasParaRendimiento(
     filtro: ReporteFiltro,
   ): Promise<RutaRendimientoDatos[]>;
+  obtenerDatosComparativa(
+    idCentros: number[],
+  ): Promise<CentroComparativaDatos[]>;
 }

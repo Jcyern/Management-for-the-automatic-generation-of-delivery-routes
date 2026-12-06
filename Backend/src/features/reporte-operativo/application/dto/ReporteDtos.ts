@@ -87,3 +87,62 @@ export interface RutaRendimientoDatos {
   repartidor: string;
   paradas: ParadaRendimientoDatos[];
 }
+
+/** Delivery type values used by the comparative report. */
+export type TipoPedidoReporte =
+  | 'paqueteria'
+  | 'perecederos'
+  | 'documentos'
+  | 'sin_clasificar';
+
+/** One bucket of a distribution grouped by a report dimension. */
+export interface DistribucionReporte {
+  etiqueta: string;
+  cantidad: number;
+  porcentaje: number;
+}
+
+/** Balance-criterion result for a center. */
+export interface CumplimientoCriterioReporte {
+  esperado: number;
+  actual: number;
+  diferencia: number;
+  cumple: boolean;
+  evaluado: boolean;
+}
+
+/** Comparative data for one distribution center. */
+export interface ComparativaCentroReporte {
+  idCentro: number;
+  nombre: string;
+  totalPedidos: number;
+  totalPedidosEnRuta: number;
+  totalRutas: number;
+  distribucionZonas: DistribucionReporte[];
+  distribucionPrioridades: DistribucionReporte[];
+  distribucionTipos: DistribucionReporte[];
+  cumplimiento: CumplimientoCriterioReporte;
+}
+
+/** Raw order data required to build the comparative report. */
+export interface PedidoComparativaDatos {
+  idZona: number;
+  zona: string;
+  prioridad: PrioridadPedido;
+  tipoEntrega: TipoPedidoReporte;
+  idRuta: number | null;
+}
+
+/** Raw route balance data required to build the comparative report. */
+export interface RutaComparativaDatos {
+  proporcionPedidosTipoEntrega: number;
+  cantidadTotalPedidos: number;
+}
+
+/** Raw center data required to build the comparative report. */
+export interface CentroComparativaDatos {
+  idCentro: number;
+  nombre: string;
+  pedidos: PedidoComparativaDatos[];
+  rutas: RutaComparativaDatos[];
+}

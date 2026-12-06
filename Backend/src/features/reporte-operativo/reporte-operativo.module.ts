@@ -6,6 +6,7 @@ import {
   REPORTE_REPOSITORY,
   type ReporteRepositoryPort,
 } from './application/ports/ReporteRepositoryPort.js';
+import { CompararRutasUseCase } from './application/use-cases/CompararRutasUseCase.js';
 import { ListarPedidosMasGestionadosUseCase } from './application/use-cases/ListarPedidosMasGestionadosUseCase.js';
 import { ListarRutasPorCentroUseCase } from './application/use-cases/ListarRutasPorCentroUseCase.js';
 import { ListarRutasValidadasUseCase } from './application/use-cases/ListarRutasValidadasUseCase.js';
@@ -33,6 +34,12 @@ import { ObtenerRendimientoRepartidoresUseCase } from './application/use-cases/O
       provide: ListarRutasValidadasUseCase,
       useFactory: (repo: ReporteRepositoryPort) =>
         new ListarRutasValidadasUseCase(repo),
+      inject: [REPORTE_REPOSITORY],
+    },
+    {
+      provide: CompararRutasUseCase,
+      useFactory: (repo: ReporteRepositoryPort) =>
+        new CompararRutasUseCase(repo),
       inject: [REPORTE_REPOSITORY],
     },
     {

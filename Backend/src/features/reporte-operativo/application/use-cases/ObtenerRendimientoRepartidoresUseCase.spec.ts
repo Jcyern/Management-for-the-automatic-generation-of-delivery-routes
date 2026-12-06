@@ -14,6 +14,7 @@ function crearRepo(
     listarPedidosMasGestionados: vi.fn(),
     listarRutasValidadas: vi.fn(),
     listarRutasParaRendimiento: vi.fn().mockResolvedValue(rutas),
+    obtenerDatosComparativa: vi.fn(),
   };
 }
 

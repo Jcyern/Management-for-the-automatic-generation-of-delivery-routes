@@ -3,6 +3,7 @@ import {
   EstadoPedido,
   Prioridad,
   Prisma,
+  TipoPedido,
 } from '../../../../../generated/prisma/client.js';
 import { PrismaService } from '../../../../../prismaModule/prisma.service.js';
 import type {
@@ -10,11 +11,13 @@ import type {
   PrioridadPedido,
 } from '../../../../pedido/domain/Pedido.js';
 import type {
+  CentroComparativaDatos,
   PedidoMasGestionadoReporte,
   ReporteFiltro,
   RutaPorCentroReporte,
   RutaRendimientoDatos,
   RutaValidadaReporte,
+  TipoPedidoReporte,
 } from '../../../application/dto/ReporteDtos.js';
 import type { ReporteRepositoryPort } from '../../../application/ports/ReporteRepositoryPort.js';
 
@@ -35,6 +38,13 @@ const ESTADO_DESDE_PRISMA: Record<EstadoPedido, EstadoPedidoDominio> = {
   [EstadoPedido.En_Ruta]: 'en_ruta',
   [EstadoPedido.Entregado]: 'entregado',
   [EstadoPedido.Fallido]: 'fallido',
+};
+
+const TIPO_DESDE_PRISMA: Record<TipoPedido, TipoPedidoReporte> = {
+  [TipoPedido.Paqueteria]: 'paqueteria',
+  [TipoPedido.Perecederos]: 'perecederos',
+  [TipoPedido.Documentos]: 'documentos',
+  [TipoPedido.Sin_Clasificar]: 'sin_clasificar',
 };
 
 const CENTRO_INCLUDE = {
@@ -282,6 +292,78 @@ export class PrismaReporteRepository implements ReporteRepositoryPort {
           ]
         : [],
     );
+  }
+
+  async obtenerDatosComparativa(
+    idCentros: number[],
+  ): Promise<CentroComparativaDatos[]> {
+    const centros = await this.prisma.centroDeDistribucion.findMany({
+      where: { id: { in: idCentros } },
+      select: {
+        id: true,
+        nombre: true,
+        pedidos: {
+          select: {
+            idZona: true,
+            prioridad: true,
+            tipoEntrega: true,
+            idRuta: true,
+            zona: { select: { nombre: true } },
+          },
+        },
+      },
+    });
+
+    const rutas = await this.prisma.ruta.findMany({
+      where: {
+        pedidos: { some: { idCentro: { in: idCentros } } },
+      },
+      select: {
+        proporcionPedidosTipoEntrega: true,
+        cantidadTotalPedidos: true,
+        pedidos: {
+          where: { idCentro: { in: idCentros } },
+          select: { idCentro: true },
+        },
+      },
+    });
+
+    const rutasPorCentro = new Map<
+      number,
+      Array<{
+        proporcionPedidosTipoEntrega: number;
+        cantidadTotalPedidos: number;
+      }>
+    >();
+
+    for (const ruta of rutas) {
+      const centrosDeRuta = new Set(
+        ruta.pedidos.map((pedido) => pedido.idCentro),
+      );
+
+      for (const idCentro of centrosDeRuta) {
+        const lista = rutasPorCentro.get(idCentro) ?? [];
+        lista.push({
+          proporcionPedidosTipoEntrega:
+            ruta.proporcionPedidosTipoEntrega,
+          cantidadTotalPedidos: ruta.cantidadTotalPedidos,
+        });
+        rutasPorCentro.set(idCentro, lista);
+      }
+    }
+
+    return centros.map((centro) => ({
+      idCentro: centro.id,
+      nombre: centro.nombre,
+      pedidos: centro.pedidos.map((pedido) => ({
+        idZona: pedido.idZona,
+        zona: pedido.zona.nombre,
+        prioridad: PRIORIDAD_DESDE_PRISMA[pedido.prioridad]!,
+        tipoEntrega: TIPO_DESDE_PRISMA[pedido.tipoEntrega]!,
+        idRuta: pedido.idRuta,
+      })),
+      rutas: rutasPorCentro.get(centro.id) ?? [],
+    }));
   }
 
   private filtroRutaCentroPrioridad(
