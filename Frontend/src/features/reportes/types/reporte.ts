@@ -47,3 +47,39 @@ export interface RendimientoRepartidorReporte {
   paradasEnTiempo: number;
   tasaATiempo: number;
 }
+
+/** Delivery type values returned by the comparative report. */
+export type TipoPedidoReporte =
+  | 'paqueteria'
+  | 'perecederos'
+  | 'documentos'
+  | 'sin_clasificar';
+
+/** One bucket of a comparative distribution. */
+export interface DistribucionReporte {
+  etiqueta: string;
+  cantidad: number;
+  porcentaje: number;
+}
+
+/** Balance-criterion result for one center. */
+export interface CumplimientoCriterioReporte {
+  esperado: number;
+  actual: number;
+  diferencia: number;
+  cumple: boolean;
+  evaluado: boolean;
+}
+
+/** Comparative data for one distribution center. */
+export interface ComparativaCentroReporte {
+  idCentro: number;
+  nombre: string;
+  totalPedidos: number;
+  totalPedidosEnRuta: number;
+  totalRutas: number;
+  distribucionZonas: DistribucionReporte[];
+  distribucionPrioridades: DistribucionReporte[];
+  distribucionTipos: DistribucionReporte[];
+  cumplimiento: CumplimientoCriterioReporte;
+}

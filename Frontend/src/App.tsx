@@ -10,6 +10,7 @@ import { ZonasList } from './features/zonas/pages/ZonasList/ZonasList';
 import { CentrosList } from './features/centros/pages/CentrosList/CentrosList';
 import { RutasList } from './features/rutas/pages/RutasList/RutasList';
 import { ReportesPage } from './features/reportes/pages/ReportesPage/ReportesPage';
+import { ComparativaRutas } from './features/reportes/pages/ComparativaRutas';
 import { FlotasList } from './features/flotas/pages/FlotasList/FlotasList';
 import { VehiculosList } from './features/vehiculos/pages/VehiculosList/VehiculosList';
 
@@ -98,6 +99,14 @@ function AppRoutes() {
           element={
             <RoleRoute allowedRoles={['admin', 'supervisor']}>
               <ReportesPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/dashboard/reportes/comparativa"
+          element={
+            <RoleRoute allowedRoles={['admin', 'supervisor']}>
+              <ComparativaRutas />
             </RoleRoute>
           }
         />

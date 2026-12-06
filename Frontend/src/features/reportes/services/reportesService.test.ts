@@ -36,4 +36,12 @@ describe('reportesService', () => {
       '/reportes/rendimiento-repartidores',
     );
   });
+
+  it('builds the comparative endpoint with the selected centers', async () => {
+    await reportesService.getComparativa([1, 2, 5]);
+
+    expect(mockRequest).toHaveBeenCalledWith(
+      '/reportes/comparativa?centros=1%2C2%2C5',
+    );
+  });
 });

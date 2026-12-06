@@ -1,5 +1,6 @@
 import { request } from '../../../lib/apiClient';
 import type {
+  ComparativaCentroReporte,
   PedidoMasGestionadoReporte,
   RendimientoRepartidorReporte,
   ReporteFilters,
@@ -78,6 +79,23 @@ export const reportesService = {
   ): Promise<RendimientoRepartidorReporte[]> {
     return request<RendimientoRepartidorReporte[]>(
       `/reportes/rendimiento-repartidores${buildQuery(filters)}`,
+    );
+  },
+
+  /**
+   * Retrieves a side-by-side comparison for the selected centers.
+   *
+   * @param centros Distribution center identifiers to compare.
+   * @returns Comparative distributions and balance results.
+   */
+  getComparativa(
+    centros: number[],
+  ): Promise<ComparativaCentroReporte[]> {
+    const params = new URLSearchParams({
+      centros: centros.join(','),
+    });
+    return request<ComparativaCentroReporte[]>(
+      `/reportes/comparativa?${params.toString()}`,
     );
   },
 };

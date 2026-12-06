@@ -60,6 +60,12 @@ export const NAV_ITEMS: NavItem[] = [
     allowedRoles: ['supervisor', 'admin'],
   },
   {
+    label: 'Comparativa',
+    path: '/dashboard/reportes/comparativa',
+    icon: 'GitCompareArrows',
+    allowedRoles: ['supervisor', 'admin'],
+  },
+  {
     label: 'Centros',
     path: '/dashboard/centros',
     icon: 'Building2',
