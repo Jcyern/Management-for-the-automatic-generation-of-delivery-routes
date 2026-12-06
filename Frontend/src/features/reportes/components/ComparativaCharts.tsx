@@ -74,6 +74,7 @@ export function ComparativaPrioridadesChart({
         <Legend wrapperStyle={{ fontSize: '0.78rem' }} />
         {centros.map((centro, index) => (
           <Bar
+            isAnimationActive={false}
             key={centro.idCentro}
             dataKey={centro.nombre}
             name={centro.nombre}
@@ -133,6 +134,7 @@ export function ComparativaZonasChart({
         <Legend wrapperStyle={{ fontSize: '0.78rem' }} />
         {zonas.map((zona, index) => (
           <Bar
+            isAnimationActive={false}
             key={zona}
             dataKey={zona}
             name={zona}
@@ -176,12 +178,14 @@ export function ComparativaCumplimientoChart({
         <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
         <Legend wrapperStyle={{ fontSize: '0.78rem' }} />
         <Bar
+          isAnimationActive={false}
           dataKey="Esperado"
           name="Esperado"
           fill="var(--color-chart-4)"
           radius={[4, 4, 0, 0]}
         />
         <Bar
+          isAnimationActive={false}
           dataKey="Actual"
           name="Actual"
           fill="var(--color-chart-1)"
@@ -222,6 +226,7 @@ export function ComparativaTiposChart({
           >
             <PieChart>
               <Pie
+                isAnimationActive={false}
                 data={filas}
                 dataKey="cantidad"
                 nameKey="etiqueta"

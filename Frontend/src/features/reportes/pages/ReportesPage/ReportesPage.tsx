@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, GitCompareArrows } from 'lucide-react';
+import { BarChart3, Download, GitCompareArrows } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import {
+  DataTable,
+  type DataTableColumn,
+} from '../../../../components/common/DataTable';
 import { ViewToggle } from '../../../../components/common/ViewToggle';
 import { ApiError } from '../../../../lib/apiClient';
+import { exportToPdf } from '../../../../utils/pdfExport';
 import {
   PedidosMasGestionadosChart,
   RendimientoRepartidoresChart,
@@ -53,6 +58,178 @@ const ESTADO_RUTA_LABELS: Record<string, string> = {
   Terminada: 'Terminada',
 };
 
+const RUTAS_CENTRO_COLUMNS: DataTableColumn<RutaPorCentroReporte>[] = [
+  {
+    id: 'idRuta',
+    header: 'Ruta',
+    accessor: (fila) => fila.idRuta,
+    render: (fila) => <span className="cell-id">#{fila.idRuta}</span>,
+  },
+  {
+    id: 'centro',
+    header: 'Centro',
+    accessor: (fila) => fila.centro,
+    render: (fila) => <span className="cell-centro">{fila.centro}</span>,
+  },
+  {
+    id: 'creador',
+    header: 'Creador',
+    accessor: (fila) => fila.creador,
+  },
+  {
+    id: 'fecha',
+    header: 'Fecha',
+    accessor: (fila) => new Date(fila.fecha),
+    sortType: 'date',
+    render: (fila) => (
+      <span className="cell-fecha">{formatearFechaHora(fila.fecha)}</span>
+    ),
+  },
+  {
+    id: 'estado',
+    header: 'Estado',
+    accessor: (fila) => fila.estado,
+    render: (fila) => (
+      <span className="badge badge--estado-pendiente">
+        {ESTADO_RUTA_LABELS[fila.estado] ?? fila.estado}
+      </span>
+    ),
+  },
+  {
+    id: 'pedidos',
+    header: 'Pedidos',
+    accessor: (fila) => fila.cantidadPedidos,
+  },
+  {
+    id: 'distribucion',
+    header: 'Distribución',
+    accessor: (fila) => fila.proporcionPedidosTipoEntrega,
+    render: (fila) => `${fila.proporcionPedidosTipoEntrega}%`,
+  },
+  {
+    id: 'zonas',
+    header: 'Zonas',
+    accessor: (fila) => fila.zonas.join(', '),
+    render: (fila) => fila.zonas.join(', ') || 'Sin zonas',
+  },
+];
+
+const PEDIDOS_COLUMNS: DataTableColumn<PedidoMasGestionadoReporte>[] = [
+  {
+    id: 'zona',
+    header: 'Zona',
+    accessor: (fila) => fila.zona,
+    render: (fila) => <span className="cell-centro">{fila.zona}</span>,
+  },
+  {
+    id: 'prioridad',
+    header: 'Prioridad',
+    accessor: (fila) => fila.prioridad,
+    render: (fila) => (
+      <span className={`badge badge--${fila.prioridad}`}>
+        {fila.prioridad}
+      </span>
+    ),
+  },
+  {
+    id: 'cantidad',
+    header: 'Pedidos gestionados',
+    accessor: (fila) => fila.cantidad,
+  },
+];
+
+const VALIDADAS_COLUMNS: DataTableColumn<RutaValidadaReporte>[] = [
+  {
+    id: 'idRuta',
+    header: 'Ruta',
+    accessor: (fila) => fila.idRuta,
+    render: (fila) => <span className="cell-id">#{fila.idRuta}</span>,
+  },
+  {
+    id: 'centro',
+    header: 'Centro',
+    accessor: (fila) => fila.centro,
+    render: (fila) => <span className="cell-centro">{fila.centro}</span>,
+  },
+  {
+    id: 'revisor',
+    header: 'Revisor',
+    accessor: (fila) => fila.revisor,
+  },
+  {
+    id: 'fecha',
+    header: 'Fecha',
+    accessor: (fila) => new Date(fila.fecha),
+    sortType: 'date',
+    render: (fila) => (
+      <span className="cell-fecha">{formatearFechaHora(fila.fecha)}</span>
+    ),
+  },
+  {
+    id: 'resultado',
+    header: 'Resultado',
+    accessor: (fila) => (fila.aprobada ? 'Aprobada' : 'Rechazada'),
+    render: (fila) => (
+      <span
+        className={`badge ${
+          fila.aprobada
+            ? 'badge--estado-entregado'
+            : 'badge--estado-fallido'
+        }`}
+      >
+        {fila.aprobada ? 'Aprobada' : 'Rechazada'}
+      </span>
+    ),
+  },
+  {
+    id: 'observaciones',
+    header: 'Observaciones',
+    accessor: (fila) => fila.observaciones ?? '',
+    render: (fila) => fila.observaciones || 'Sin observaciones',
+  },
+  {
+    id: 'pedidos',
+    header: 'Pedidos',
+    accessor: (fila) => fila.cantidadPedidos,
+  },
+];
+
+const RENDIMIENTO_COLUMNS: DataTableColumn<RendimientoRepartidorReporte>[] = [
+  {
+    id: 'repartidor',
+    header: 'Repartidor',
+    accessor: (fila) => fila.repartidor,
+    render: (fila) => (
+      <span className="cell-destinatario">{fila.repartidor}</span>
+    ),
+  },
+  {
+    id: 'rutasAsignadas',
+    header: 'Rutas asignadas',
+    accessor: (fila) => fila.rutasAsignadas,
+  },
+  {
+    id: 'paradasAsignadas',
+    header: 'Paradas asignadas',
+    accessor: (fila) => fila.paradasAsignadas,
+  },
+  {
+    id: 'paradasEnTiempo',
+    header: 'Paradas en tiempo',
+    accessor: (fila) => fila.paradasEnTiempo,
+  },
+  {
+    id: 'tasaATiempo',
+    header: 'Tasa a tiempo',
+    accessor: (fila) => fila.tasaATiempo,
+    render: (fila) => (
+      <span className={`reporte-rate ${claseTasa(fila.tasaATiempo)}`}>
+        {fila.tasaATiempo.toFixed(2)}%
+      </span>
+    ),
+  },
+];
+
 function formatearFechaHora(valor: string): string {
   return new Date(valor).toLocaleString('es-ES', {
     day: '2-digit',
@@ -69,8 +246,13 @@ function claseTasa(tasa: number): string {
   return 'reporte-rate--bad';
 }
 
+function fechaArchivo(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
 /**
- * Page that displays the four operational reports with shared filters.
+ * Page that displays the four operational reports with shared filters,
+ * sortable tables, charts and PDF export.
  */
 export function ReportesPage() {
   const [activeTab, setActiveTab] = useState<ReporteTab>('rutas-centro');
@@ -78,7 +260,9 @@ export function ReportesPage() {
   const [filters, setFilters] = useState<ReporteFilters>({});
   const [data, setData] = useState<ReporteData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -143,164 +327,50 @@ export function ReportesPage() {
   const renderTabla = () => {
     if (!data) return null;
 
-    if (data.filas.length === 0) {
-      return (
-        <div className="table-empty">
-          No hay datos que coincidan con los filtros aplicados.
-        </div>
-      );
-    }
-
     if (data.tipo === 'rutas-centro') {
       return (
-        <div className="table-wrapper">
-          <table className="pedidos-table">
-            <thead>
-              <tr>
-                <th>Ruta</th>
-                <th>Centro</th>
-                <th>Creador</th>
-                <th>Fecha</th>
-                <th>Estado</th>
-                <th>Pedidos</th>
-                <th>Distribución</th>
-                <th>Zonas</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.filas.map((fila) => (
-                <tr key={fila.idRuta}>
-                  <td className="cell-id">#{fila.idRuta}</td>
-                  <td className="cell-centro">{fila.centro}</td>
-                  <td>{fila.creador}</td>
-                  <td className="cell-fecha">
-                    {formatearFechaHora(fila.fecha)}
-                  </td>
-                  <td>
-                    <span className="badge badge--estado-pendiente">
-                      {ESTADO_RUTA_LABELS[fila.estado] ?? fila.estado}
-                    </span>
-                  </td>
-                  <td>{fila.cantidadPedidos}</td>
-                  <td>
-                    {fila.proporcionPedidosTipoEntrega}%
-                  </td>
-                  <td>{fila.zonas.join(', ') || 'Sin zonas'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={RUTAS_CENTRO_COLUMNS}
+          data={data.filas}
+          getRowId={(fila) => fila.idRuta}
+          emptyMessage="No hay datos que coincidan con los filtros aplicados."
+          ariaLabel="Rutas por centro"
+        />
       );
     }
 
     if (data.tipo === 'pedidos') {
       return (
-        <div className="table-wrapper">
-          <table className="pedidos-table">
-            <thead>
-              <tr>
-                <th>Zona</th>
-                <th>Prioridad</th>
-                <th>Pedidos gestionados</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.filas.map((fila) => (
-                <tr key={`${fila.zona}-${fila.prioridad}`}>
-                  <td className="cell-centro">{fila.zona}</td>
-                  <td>
-                    <span className={`badge badge--${fila.prioridad}`}>
-                      {fila.prioridad}
-                    </span>
-                  </td>
-                  <td>{fila.cantidad}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={PEDIDOS_COLUMNS}
+          data={data.filas}
+          getRowId={(fila) => `${fila.zona}-${fila.prioridad}`}
+          emptyMessage="No hay datos que coincidan con los filtros aplicados."
+          ariaLabel="Pedidos más gestionados"
+        />
       );
     }
 
     if (data.tipo === 'validadas') {
       return (
-        <div className="table-wrapper">
-          <table className="pedidos-table">
-            <thead>
-              <tr>
-                <th>Ruta</th>
-                <th>Centro</th>
-                <th>Revisor</th>
-                <th>Fecha</th>
-                <th>Resultado</th>
-                <th>Observaciones</th>
-                <th>Pedidos</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.filas.map((fila) => (
-                <tr key={fila.idRuta}>
-                  <td className="cell-id">#{fila.idRuta}</td>
-                  <td className="cell-centro">{fila.centro}</td>
-                  <td>{fila.revisor}</td>
-                  <td className="cell-fecha">
-                    {formatearFechaHora(fila.fecha)}
-                  </td>
-                  <td>
-                    <span
-                      className={`badge ${
-                        fila.aprobada
-                          ? 'badge--estado-entregado'
-                          : 'badge--estado-fallido'
-                      }`}
-                    >
-                      {fila.aprobada ? 'Aprobada' : 'Rechazada'}
-                    </span>
-                  </td>
-                  <td>{fila.observaciones || 'Sin observaciones'}</td>
-                  <td>{fila.cantidadPedidos}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={VALIDADAS_COLUMNS}
+          data={data.filas}
+          getRowId={(fila) => fila.idRuta}
+          emptyMessage="No hay datos que coincidan con los filtros aplicados."
+          ariaLabel="Rutas validadas"
+        />
       );
     }
 
     return (
-      <div className="table-wrapper">
-        <table className="pedidos-table">
-          <thead>
-            <tr>
-              <th>Repartidor</th>
-              <th>Rutas asignadas</th>
-              <th>Paradas asignadas</th>
-              <th>Paradas en tiempo</th>
-              <th>Tasa a tiempo</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.filas.map((fila) => (
-              <tr key={fila.idRepartidor}>
-                <td className="cell-destinatario">{fila.repartidor}</td>
-                <td>{fila.rutasAsignadas}</td>
-                <td>{fila.paradasAsignadas}</td>
-                <td>{fila.paradasEnTiempo}</td>
-                <td>
-                  <span
-                    className={`reporte-rate ${claseTasa(
-                      fila.tasaATiempo,
-                    )}`}
-                  >
-                    {fila.tasaATiempo.toFixed(2)}%
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        columns={RENDIMIENTO_COLUMNS}
+        data={data.filas}
+        getRowId={(fila) => fila.idRepartidor}
+        emptyMessage="No hay datos que coincidan con los filtros aplicados."
+        ariaLabel="Rendimiento de repartidores"
+      />
     );
   };
 
@@ -352,6 +422,33 @@ export function ReportesPage() {
     );
   };
 
+  const handleExport = async () => {
+    setIsExporting(true);
+    setExportError(null);
+
+    try {
+      await exportToPdf(
+        'reportes-export',
+        `reporte-${activeTab}-${fechaArchivo()}`,
+      );
+    } catch (err) {
+      setExportError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo generar el PDF del reporte.',
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const canExport =
+    !isLoading &&
+    !error &&
+    data !== null &&
+    data.filas.length > 0 &&
+    !isExporting;
+
   return (
     <div className="reportes-page">
       <header className="reportes-header">
@@ -393,26 +490,40 @@ export function ReportesPage() {
           <GitCompareArrows size={16} />
           Comparar centros
         </Link>
-        <ViewToggle
-          value={viewMode}
-          options={VIEW_OPTIONS}
-          ariaLabel="Cambiar la visualización del reporte"
-          onChange={setViewMode}
-        />
+        <div className="reportes-toolbar-actions">
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={handleExport}
+            disabled={!canExport}
+          >
+            <Download size={16} />
+            {isExporting ? 'Generando PDF...' : 'Descargar PDF'}
+          </button>
+          <ViewToggle
+            value={viewMode}
+            options={VIEW_OPTIONS}
+            ariaLabel="Cambiar la visualización del reporte"
+            onChange={setViewMode}
+          />
+        </div>
       </div>
 
       {error && <div className="alert-error">{error}</div>}
+      {exportError && <div className="alert-error">{exportError}</div>}
 
-      {!error &&
-        (viewMode === 'table' ? (
-          isLoading ? (
-            <div className="page-loading">Cargando reporte...</div>
+      <div id="reportes-export" className="reportes-export">
+        {!error &&
+          (viewMode === 'table' ? (
+            isLoading ? (
+              <div className="page-loading">Cargando reporte...</div>
+            ) : (
+              renderTabla()
+            )
           ) : (
-            renderTabla()
-          )
-        ) : (
-          renderGraficos()
-        ))}
+            renderGraficos()
+          ))}
+      </div>
     </div>
   );
 }

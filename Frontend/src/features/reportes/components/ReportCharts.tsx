@@ -93,12 +93,14 @@ export function RutasPorCentroChart({
         <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
         <Legend wrapperStyle={{ fontSize: '0.78rem' }} />
         <Bar
+          isAnimationActive={false}
           dataKey="rutas"
           name="Rutas"
           fill="var(--color-chart-1)"
           radius={[4, 4, 0, 0]}
         />
         <Bar
+          isAnimationActive={false}
           dataKey="pedidos"
           name="Pedidos"
           fill="var(--color-chart-4)"
@@ -138,6 +140,7 @@ export function PedidosMasGestionadosChart({
     >
       <PieChart>
         <Pie
+          isAnimationActive={false}
           data={filas}
           dataKey="cantidad"
           nameKey="zona"
@@ -183,6 +186,7 @@ export function RutasValidadasChart({
     >
       <PieChart>
         <Pie
+          isAnimationActive={false}
           data={filas}
           dataKey="cantidad"
           nameKey="resultado"
@@ -248,6 +252,7 @@ export function RendimientoRepartidoresChart({
         />
         <Legend wrapperStyle={{ fontSize: '0.78rem' }} />
         <Line
+          isAnimationActive={false}
           type="monotone"
           dataKey="tasaATiempo"
           name="Tasa a tiempo"

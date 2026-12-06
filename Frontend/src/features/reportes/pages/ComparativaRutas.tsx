@@ -3,11 +3,17 @@ import {
   ArrowLeft,
   BarChart3,
   Building2,
+  Download,
   GitCompareArrows,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import {
+  DataTable,
+  type DataTableColumn,
+} from '../../../components/common/DataTable';
 import { ViewToggle } from '../../../components/common/ViewToggle';
 import { ApiError } from '../../../lib/apiClient';
+import { exportToPdf } from '../../../utils/pdfExport';
 import { useCentrosPedido } from '../../pedidos/hooks/useCentrosPedido';
 import {
   ComparativaCumplimientoChart,
@@ -49,6 +55,16 @@ function claseCumplimiento(
     : 'comparativa-compliance comparativa-compliance--bad';
 }
 
+function distribucionTexto(items: DistribucionReporte[]): string {
+  return items
+    .map((item) => `${item.etiqueta} ${item.porcentaje}%`)
+    .join(' | ');
+}
+
+function fechaArchivo(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
 function DistribucionChips({
   items,
   vacio,
@@ -76,6 +92,88 @@ function DistribucionChips({
   );
 }
 
+const COMPARATIVA_COLUMNS: DataTableColumn<ComparativaCentroReporte>[] = [
+  {
+    id: 'centro',
+    header: 'Centro',
+    accessor: (centro) => centro.nombre,
+    render: (centro) => (
+      <span className="cell-centro">{centro.nombre}</span>
+    ),
+  },
+  {
+    id: 'pedidos',
+    header: 'Pedidos',
+    accessor: (centro) => centro.totalPedidos,
+    render: (centro) => (
+      <>
+        {centro.totalPedidos}
+        <span className="comparativa-muted-block">
+          {centro.totalPedidosEnRuta} en ruta
+        </span>
+      </>
+    ),
+  },
+  {
+    id: 'rutas',
+    header: 'Rutas',
+    accessor: (centro) => centro.totalRutas,
+  },
+  {
+    id: 'zonas',
+    header: 'Distribución por zona',
+    accessor: (centro) => distribucionTexto(centro.distribucionZonas),
+    render: (centro) => (
+      <DistribucionChips
+        items={centro.distribucionZonas}
+        vacio="Sin pedidos"
+      />
+    ),
+  },
+  {
+    id: 'prioridades',
+    header: 'Distribución por prioridad',
+    accessor: (centro) =>
+      distribucionTexto(centro.distribucionPrioridades),
+    render: (centro) => (
+      <DistribucionChips
+        items={centro.distribucionPrioridades}
+        vacio="Sin pedidos"
+      />
+    ),
+  },
+  {
+    id: 'tipos',
+    header: 'Tipos de entrega en rutas',
+    accessor: (centro) => distribucionTexto(centro.distribucionTipos),
+    render: (centro) => (
+      <DistribucionChips
+        items={centro.distribucionTipos.filter(
+          (tipo) => tipo.cantidad > 0,
+        )}
+        vacio="Sin rutas generadas"
+      />
+    ),
+  },
+  {
+    id: 'cumplimiento',
+    header: 'Cumplimiento de criterios',
+    accessor: (centro) =>
+      centro.cumplimiento.evaluado ? centro.cumplimiento.actual : -1,
+    render: (centro) => (
+      <>
+        <span className={claseCumplimiento(centro.cumplimiento)}>
+          {etiquetaCumplimiento(centro.cumplimiento)}
+        </span>
+        <span className="comparativa-muted-block">
+          Esperado {centro.cumplimiento.esperado}% · Actual{' '}
+          {centro.cumplimiento.actual}%
+        </span>
+      </>
+    ),
+  },
+];
+
 /**
  * Page that compares order distributions and route balance criteria between
  * multiple distribution centers.
@@ -86,7 +184,9 @@ export function ComparativaRutas() {
   const [selectedCentros, setSelectedCentros] = useState<number[]>([]);
   const [data, setData] = useState<ComparativaCentroReporte[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('table');
   const initialSelectionDone = useRef(false);
 
@@ -148,75 +248,24 @@ export function ComparativaRutas() {
     );
   };
 
-  const renderTabla = () => {
-    if (data.length === 0) {
-      return (
-        <div className="table-empty">
-          Selecciona al menos un centro para construir la comparativa.
-        </div>
-      );
-    }
+  const handleExport = async () => {
+    setIsExporting(true);
+    setExportError(null);
 
-    return (
-      <div className="table-wrapper">
-        <table className="pedidos-table comparativa-table">
-          <thead>
-            <tr>
-              <th>Centro</th>
-              <th>Pedidos</th>
-              <th>Rutas</th>
-              <th>Distribución por zona</th>
-              <th>Distribución por prioridad</th>
-              <th>Tipos de entrega en rutas</th>
-              <th>Cumplimiento de criterios</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.map((centro) => (
-              <tr key={centro.idCentro}>
-                <td className="cell-centro">{centro.nombre}</td>
-                <td>
-                  {centro.totalPedidos}
-                  <span className="comparativa-muted-block">
-                    {centro.totalPedidosEnRuta} en ruta
-                  </span>
-                </td>
-                <td>{centro.totalRutas}</td>
-                <td>
-                  <DistribucionChips
-                    items={centro.distribucionZonas}
-                    vacio="Sin pedidos"
-                  />
-                </td>
-                <td>
-                  <DistribucionChips
-                    items={centro.distribucionPrioridades}
-                    vacio="Sin pedidos"
-                  />
-                </td>
-                <td>
-                  <DistribucionChips
-                    items={centro.distribucionTipos.filter(
-                      (tipo) => tipo.cantidad > 0,
-                    )}
-                    vacio="Sin rutas generadas"
-                  />
-                </td>
-                <td>
-                  <span className={claseCumplimiento(centro.cumplimiento)}>
-                    {etiquetaCumplimiento(centro.cumplimiento)}
-                  </span>
-                  <span className="comparativa-muted-block">
-                    Esperado {centro.cumplimiento.esperado}% · Actual{' '}
-                    {centro.cumplimiento.actual}%
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
+    try {
+      await exportToPdf(
+        'comparativa-export',
+        `comparativa-centros-${fechaArchivo()}`,
+      );
+    } catch (err) {
+      setExportError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo generar el PDF de la comparativa.',
+      );
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const renderGraficos = () => {
@@ -243,6 +292,9 @@ export function ComparativaRutas() {
       </div>
     );
   };
+
+  const canExport =
+    !isLoading && !error && data.length > 0 && !isExporting;
 
   return (
     <div className="reportes-page comparativa-page">
@@ -326,18 +378,43 @@ export function ComparativaRutas() {
           <BarChart3 size={16} />
           Visualización
         </div>
-        <ViewToggle
-          value={viewMode}
-          options={VIEW_OPTIONS}
-          ariaLabel="Cambiar la visualización de la comparativa"
-          onChange={setViewMode}
-        />
+        <div className="reportes-toolbar-actions">
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={handleExport}
+            disabled={!canExport}
+          >
+            <Download size={16} />
+            {isExporting ? 'Generando PDF...' : 'Descargar PDF'}
+          </button>
+          <ViewToggle
+            value={viewMode}
+            options={VIEW_OPTIONS}
+            ariaLabel="Cambiar la visualización de la comparativa"
+            onChange={setViewMode}
+          />
+        </div>
       </div>
 
       {error && <div className="alert-error">{error}</div>}
+      {exportError && <div className="alert-error">{exportError}</div>}
 
-      {!error &&
-        (viewMode === 'table' ? renderTabla() : renderGraficos())}
+      <div id="comparativa-export" className="reportes-export">
+        {!error &&
+          (viewMode === 'table' ? (
+            <DataTable
+              columns={COMPARATIVA_COLUMNS}
+              data={data}
+              getRowId={(centro) => centro.idCentro}
+              isLoading={isLoading}
+              emptyMessage="Selecciona al menos un centro para construir la comparativa."
+              ariaLabel="Comparativa de rutas por centro"
+            />
+          ) : (
+            renderGraficos()
+          ))}
+      </div>
     </div>
   );
 }
