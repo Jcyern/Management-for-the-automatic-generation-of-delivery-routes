@@ -1,6 +1,14 @@
 import { useEffect, useState } from 'react';
-import { BarChart3 } from 'lucide-react';
+import { BarChart3, GitCompareArrows } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ViewToggle } from '../../../../components/common/ViewToggle';
 import { ApiError } from '../../../../lib/apiClient';
+import {
+  PedidosMasGestionadosChart,
+  RendimientoRepartidoresChart,
+  RutasPorCentroChart,
+  RutasValidadasChart,
+} from '../../components/ReportCharts';
 import { ReportesFiltersBar } from '../../components/ReportesFiltersBar';
 import { reportesService } from '../../services/reportesService';
 import type {
@@ -18,6 +26,13 @@ type ReporteTab =
   | 'pedidos'
   | 'validadas'
   | 'rendimiento';
+
+type ViewMode = 'table' | 'chart';
+
+const VIEW_OPTIONS = [
+  { value: 'table', label: 'Vista de tabla' },
+  { value: 'chart', label: 'Vista de gráfico' },
+] as const;
 
 type ReporteData =
   | { tipo: 'rutas-centro'; filas: RutaPorCentroReporte[] }
@@ -59,6 +74,7 @@ function claseTasa(tasa: number): string {
  */
 export function ReportesPage() {
   const [activeTab, setActiveTab] = useState<ReporteTab>('rutas-centro');
+  const [viewMode, setViewMode] = useState<ViewMode>('table');
   const [filters, setFilters] = useState<ReporteFilters>({});
   const [data, setData] = useState<ReporteData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -288,6 +304,54 @@ export function ReportesPage() {
     );
   };
 
+  const renderGraficos = () => {
+    if (!data) {
+      return <div className="page-loading">Cargando reporte...</div>;
+    }
+
+    if (data.filas.length === 0) {
+      return (
+        <div className="table-empty">
+          No hay datos que coincidan con los filtros aplicados.
+        </div>
+      );
+    }
+
+    if (data.tipo === 'rutas-centro') {
+      return (
+        <RutasPorCentroChart
+          data={data.filas}
+          isLoading={isLoading}
+        />
+      );
+    }
+
+    if (data.tipo === 'pedidos') {
+      return (
+        <PedidosMasGestionadosChart
+          data={data.filas}
+          isLoading={isLoading}
+        />
+      );
+    }
+
+    if (data.tipo === 'validadas') {
+      return (
+        <RutasValidadasChart
+          data={data.filas}
+          isLoading={isLoading}
+        />
+      );
+    }
+
+    return (
+      <RendimientoRepartidoresChart
+        data={data.filas}
+        isLoading={isLoading}
+      />
+    );
+  };
+
   return (
     <div className="reportes-page">
       <header className="reportes-header">
@@ -321,9 +385,34 @@ export function ReportesPage() {
         ))}
       </div>
 
-      {isLoading && <div className="page-loading">Cargando reporte...</div>}
+      <div className="reportes-toolbar">
+        <Link
+          className="btn-secondary"
+          to="/dashboard/reportes/comparativa"
+        >
+          <GitCompareArrows size={16} />
+          Comparar centros
+        </Link>
+        <ViewToggle
+          value={viewMode}
+          options={VIEW_OPTIONS}
+          ariaLabel="Cambiar la visualización del reporte"
+          onChange={setViewMode}
+        />
+      </div>
+
       {error && <div className="alert-error">{error}</div>}
-      {!isLoading && !error && renderTabla()}
+
+      {!error &&
+        (viewMode === 'table' ? (
+          isLoading ? (
+            <div className="page-loading">Cargando reporte...</div>
+          ) : (
+            renderTabla()
+          )
+        ) : (
+          renderGraficos()
+        ))}
     </div>
   );
 }
