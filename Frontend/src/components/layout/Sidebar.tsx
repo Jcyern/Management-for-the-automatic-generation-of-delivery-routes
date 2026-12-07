@@ -10,6 +10,7 @@ import {
   MapPin,
   Layers,
   Truck,
+  GitCompareArrows,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../../features/auth/context/AuthContext';
@@ -27,6 +28,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   MapPin,
   Layers,
   Truck,
+  GitCompareArrows,
 };
 
 /**
@@ -56,7 +58,7 @@ export function Sidebar() {
             <NavLink
               key={item.path}
               to={item.path}
-              end={item.path === '/dashboard'}
+              end={item.path === '/dashboard' || item.path === '/dashboard/reportes'}
               className={({ isActive }) =>
                 isActive ? 'sidebar-link active' : 'sidebar-link'
               }
