@@ -102,3 +102,41 @@
   background: var(--color-surface);
   border-radius: var(--radius-lg);
 }
+
+.reportes-export-sheet {
+  position: fixed;
+  top: 0;
+  left: -20000px;
+  width: 1100px;
+  padding: 24px;
+  background: var(--color-surface);
+  color: var(--color-text-main);
+  pointer-events: none;
+}
+
+.reportes-export-sheet-header {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.reportes-export-sheet-header h1 {
+  font-size: 1.5rem;
+  color: var(--color-text-main);
+}
+
+.reportes-export-sheet-header p {
+  margin-top: 0.35rem;
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+}
+
+.reportes-export-section {
+  margin-top: 1.5rem;
+  break-inside: avoid;
+}
+
+.reportes-export-section h2 {
+  margin-bottom: 0.65rem;
+  font-size: 1rem;
+  color: var(--color-primary-dark);
+}

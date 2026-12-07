@@ -45,6 +45,13 @@ type ReporteData =
   | { tipo: 'validadas'; filas: RutaValidadaReporte[] }
   | { tipo: 'rendimiento'; filas: RendimientoRepartidorReporte[] };
 
+interface AllReportsData {
+  rutasCentro: RutaPorCentroReporte[];
+  pedidos: PedidoMasGestionadoReporte[];
+  validadas: RutaValidadaReporte[];
+  rendimiento: RendimientoRepartidorReporte[];
+}
+
 const TABS: Array<{ key: ReporteTab; label: string }> = [
   { key: 'rutas-centro', label: 'Rutas por centro' },
   { key: 'pedidos', label: 'Pedidos más gestionados' },
@@ -250,6 +257,49 @@ function fechaArchivo(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function resumenFiltros(filters: ReporteFilters): string {
+  const partes: string[] = [];
+
+  partes.push(
+    filters.idCentro
+      ? `Centro #${filters.idCentro}`
+      : 'Todos los centros',
+  );
+  partes.push(
+    filters.prioridad
+      ? `Prioridad ${filters.prioridad}`
+      : 'Todas las prioridades',
+  );
+  if (filters.fechaDesde) partes.push(`Desde ${filters.fechaDesde}`);
+  if (filters.fechaHasta) partes.push(`Hasta ${filters.fechaHasta}`);
+
+  return partes.join(' · ');
+}
+
+async function cargarTodosLosReportes(
+  filters: ReporteFilters,
+): Promise<AllReportsData> {
+  const [rutasCentro, pedidos, validadas, rendimiento] =
+    await Promise.all([
+      reportesService.getRutasPorCentro(filters),
+      reportesService.getPedidosMasGestionados(filters),
+      reportesService.getRutasValidadas(filters),
+      reportesService.getRendimientoRepartidores(filters),
+    ]);
+
+  return { rutasCentro, pedidos, validadas, rendimiento };
+}
+
+function esperarRenderizadoPdf(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setTimeout(resolve, 120);
+      });
+    });
+  });
+}
+
 /**
  * Page that displays the four operational reports with shared filters,
  * sortable tables, charts and PDF export.
@@ -261,6 +311,9 @@ export function ReportesPage() {
   const [data, setData] = useState<ReporteData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
+  const [isExportingAll, setIsExportingAll] = useState(false);
+  const [exportAllData, setExportAllData] =
+    useState<AllReportsData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -442,12 +495,40 @@ export function ReportesPage() {
     }
   };
 
+  const handleExportAll = async () => {
+    setIsExportingAll(true);
+    setExportError(null);
+
+    try {
+      const allData = await cargarTodosLosReportes(filters);
+      setExportAllData(allData);
+      await esperarRenderizadoPdf();
+      await exportToPdf(
+        'reportes-export-all',
+        `reportes-operacionales-${fechaArchivo()}`,
+      );
+    } catch (err) {
+      setExportError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo generar el PDF completo de los reportes.',
+      );
+    } finally {
+      setExportAllData(null);
+      setIsExportingAll(false);
+    }
+  };
+
   const canExport =
     !isLoading &&
     !error &&
     data !== null &&
     data.filas.length > 0 &&
-    !isExporting;
+    !isExporting &&
+    !isExportingAll;
+
+  const canExportAll =
+    !isLoading && !error && !isExporting && !isExportingAll;
 
   return (
     <div className="reportes-page">
@@ -496,9 +577,20 @@ export function ReportesPage() {
             className="btn-secondary"
             onClick={handleExport}
             disabled={!canExport}
+            title="Descargar solo el reporte visible"
           >
             <Download size={16} />
-            {isExporting ? 'Generando PDF...' : 'Descargar PDF'}
+            {isExporting ? 'Generando PDF...' : 'PDF de esta vista'}
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={handleExportAll}
+            disabled={!canExportAll}
+            title="Descargar los cuatro reportes operacionales en un solo PDF"
+          >
+            <Download size={16} />
+            {isExportingAll ? 'Generando PDF completo...' : 'PDF completo'}
           </button>
           <ViewToggle
             value={viewMode}
@@ -524,6 +616,88 @@ export function ReportesPage() {
             renderGraficos()
           ))}
       </div>
+
+      {exportAllData && (
+        <div
+          id="reportes-export-all"
+          className="reportes-export-sheet"
+          aria-hidden="true"
+        >
+          <header className="reportes-export-sheet-header">
+            <h1>Reportes operacionales</h1>
+            <p>Generado el {new Date().toLocaleString('es-ES')}</p>
+            <p>{resumenFiltros(filters)}</p>
+          </header>
+
+          {viewMode === 'table' ? (
+            <>
+              <section className="reportes-export-section">
+                <h2>Rutas por centro</h2>
+                <DataTable
+                  columns={RUTAS_CENTRO_COLUMNS}
+                  data={exportAllData.rutasCentro}
+                  getRowId={(fila) => fila.idRuta}
+                  emptyMessage="No hay datos para este reporte."
+                />
+              </section>
+              <section className="reportes-export-section">
+                <h2>Pedidos más gestionados</h2>
+                <DataTable
+                  columns={PEDIDOS_COLUMNS}
+                  data={exportAllData.pedidos}
+                  getRowId={(fila) => `${fila.zona}-${fila.prioridad}`}
+                  emptyMessage="No hay datos para este reporte."
+                />
+              </section>
+              <section className="reportes-export-section">
+                <h2>Rutas validadas</h2>
+                <DataTable
+                  columns={VALIDADAS_COLUMNS}
+                  data={exportAllData.validadas}
+                  getRowId={(fila) => fila.idRuta}
+                  emptyMessage="No hay datos para este reporte."
+                />
+              </section>
+              <section className="reportes-export-section">
+                <h2>Rendimiento de repartidores</h2>
+                <DataTable
+                  columns={RENDIMIENTO_COLUMNS}
+                  data={exportAllData.rendimiento}
+                  getRowId={(fila) => fila.idRepartidor}
+                  emptyMessage="No hay datos para este reporte."
+                />
+              </section>
+            </>
+          ) : (
+            <>
+              <section className="reportes-export-section">
+                <RutasPorCentroChart
+                  data={exportAllData.rutasCentro}
+                  isLoading={false}
+                />
+              </section>
+              <section className="reportes-export-section">
+                <PedidosMasGestionadosChart
+                  data={exportAllData.pedidos}
+                  isLoading={false}
+                />
+              </section>
+              <section className="reportes-export-section">
+                <RutasValidadasChart
+                  data={exportAllData.validadas}
+                  isLoading={false}
+                />
+              </section>
+              <section className="reportes-export-section">
+                <RendimientoRepartidoresChart
+                  data={exportAllData.rendimiento}
+                  isLoading={false}
+                />
+              </section>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }
