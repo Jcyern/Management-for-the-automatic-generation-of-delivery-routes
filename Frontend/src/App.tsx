@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { AuthProvider, useAuth } from './features/auth/context/AuthContext';
+import { useAuth } from './features/auth/context/AuthContext';
+import { AuthProvider } from './features/auth/context/AuthProvider';
 import { Login } from './features/auth/pages/Login/Login';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { RoleRoute } from './components/RoleRoute';

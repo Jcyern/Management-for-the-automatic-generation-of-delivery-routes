@@ -10,7 +10,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { Login } from './Login';
-import { AuthProvider } from '../../context/AuthContext';
+import { AuthProvider } from '../../context/AuthProvider';
 import type { User } from '../../types/auth';
 import { authService } from '../../services/authService';
 
