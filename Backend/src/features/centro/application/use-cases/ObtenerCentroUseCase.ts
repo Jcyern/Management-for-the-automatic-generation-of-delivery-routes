@@ -3,8 +3,12 @@ import {
   RecursoNoEncontrado,
 } from '../../../../shared/domain/DomainError.js';
 import type { CentroQueryPort } from '../ports/CentroQueryPort.js';
-import type { CentroRepositoryPort } from '../ports/CentroRepositoryPort.js';
+import type {
+  AsignacionesCentro,
+  CentroRepositoryPort,
+} from '../ports/CentroRepositoryPort.js';
 import type { CentroOutput } from '../dto/CentroDtos.js';
+import type { CentroZonaResumen } from '../models/CentroConZonas.js';
 import { aCentroOutput } from '../mappers/CentroMapper.js';
 
 export class ObtenerCentroUseCase {
@@ -35,7 +39,35 @@ export class ObtenerCentroUseCase {
     return aCentroOutput(vista);
   }
 
-  async obtenerAsignaciones(id: number) {
+  /**
+   * Returns the zones of an authorized center.
+   *
+   * @param id Center identifier.
+   * @param userId Authenticated user identifier.
+   * @param esAdmin Whether the user can bypass center assignment checks.
+   * @returns The center zones in the existing response shape.
+   */
+  async executeZonas(
+    id: number,
+    userId: number,
+    esAdmin: boolean,
+  ): Promise<CentroZonaResumen[]> {
+    const centro = await this.execute(id, userId, esAdmin);
+    return centro.zonas;
+  }
+
+  /**
+   * Returns the users assigned to an existing center.
+   *
+   * @param id Center identifier.
+   * @returns Coordinators and drivers assigned to the center.
+   */
+  async executeAsignaciones(id: number): Promise<AsignacionesCentro> {
+    const vista = await this.query.buscarPorIdConZonas(id);
+    if (!vista) {
+      throw new RecursoNoEncontrado('Centro', id);
+    }
+
     return this.repo.obtenerAsignaciones(id);
   }
 }
