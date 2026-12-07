@@ -1,34 +1,42 @@
-import { BadRequestException, Controller, DefaultValuePipe, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
-import { CRITERIOS, type CaminoResult, type Criterio } from './dto/camino.dto.js';
-import { GrafoService } from './grafo.service.js';
+import { Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
+import { CaminoMasCortoUseCase } from './application/use-cases/CaminoMasCortoUseCase.js';
+import { RutasAlternativasUseCase } from './application/use-cases/RutasAlternativasUseCase.js';
+import {
+  CaminoQueryDto,
+  RutasAlternativasQueryDto,
+} from './dto/CaminoQueryDto.js';
+import type { CaminoResult } from './dto/camino.dto.js';
 
+/** HTTP adapter for graph route queries. */
 @Controller('grafo')
 export class GrafoController {
-  constructor(private readonly grafoService: GrafoService) {}
+  constructor(
+    private readonly caminoMasCortoUC: CaminoMasCortoUseCase,
+    private readonly rutasAlternativasUC: RutasAlternativasUseCase,
+  ) {}
 
   @Get('zonas/:origenId/camino-mas-corto')
   caminoMasCorto(
     @Param('origenId', ParseIntPipe) origenId: number,
-    @Query('destinoId', ParseIntPipe) destinoId: number,
-    @Query('criterio', new DefaultValuePipe('distancia')) criterio: string,
+    @Query() query: CaminoQueryDto,
   ): Promise<CaminoResult> {
-    return this.grafoService.caminoMasCorto(origenId, destinoId, this.parseCriterio(criterio));
+    return this.caminoMasCortoUC.execute(
+      origenId,
+      query.destinoId,
+      query.criterio,
+    );
   }
 
   @Get('zonas/:origenId/rutas-alternativas')
   rutasAlternativas(
     @Param('origenId', ParseIntPipe) origenId: number,
-    @Query('destinoId', ParseIntPipe) destinoId: number,
-    @Query('criterio', new DefaultValuePipe('distancia')) criterio: string,
-    @Query('limite', new DefaultValuePipe(3), ParseIntPipe) limite: number,
+    @Query() query: RutasAlternativasQueryDto,
   ): Promise<CaminoResult[]> {
-    return this.grafoService.rutasAlternativas(origenId, destinoId, this.parseCriterio(criterio), limite);
-  }
-
-  private parseCriterio(valor: string): Criterio {
-    if (!GrafoService.esCriterioValido(valor)) {
-      throw new BadRequestException(`criterio invalido: '${valor}'. Valores: ${CRITERIOS.join(', ')}`);
-    }
-    return valor;
+    return this.rutasAlternativasUC.execute(
+      origenId,
+      query.destinoId,
+      query.criterio,
+      query.limite,
+    );
   }
 }
