@@ -24,8 +24,15 @@ describe('reportesService', () => {
       prioridad: 'urgente',
     });
 
+    const params = new URLSearchParams({
+      idCentro: '4',
+      fechaDesde: new Date(2026, 0, 1, 0, 0, 0, 0).toISOString(),
+      fechaHasta: new Date(2026, 0, 31, 23, 59, 59, 999).toISOString(),
+      prioridad: 'urgente',
+    });
+
     expect(mockRequest).toHaveBeenCalledWith(
-      '/reportes/rutas-por-centro?idCentro=4&fechaDesde=2026-01-01&fechaHasta=2026-01-31&prioridad=urgente',
+      `/reportes/rutas-por-centro?${params.toString()}`,
     );
   });
 

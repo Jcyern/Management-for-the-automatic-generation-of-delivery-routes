@@ -12,22 +12,14 @@ import { ListarRutasValidadasUseCase } from '../../../application/use-cases/List
 import { ObtenerRendimientoRepartidoresUseCase } from '../../../application/use-cases/ObtenerRendimientoRepartidoresUseCase.js';
 import { ComparativaQueryDto } from './dto/ComparativaQueryDto.js';
 import { ReporteQueryDto } from './dto/ReporteQueryDto.js';
+import {
+  parseFechaDesde,
+  parseFechaHasta,
+  validarRango,
+} from './fechasReporte.js';
 
 interface PeticionAutenticada {
   user: { userId: number; rol: RolEfectivo };
-}
-
-function fechaHastaFinDelDia(valor?: string): Date | undefined {
-  if (!valor) return undefined;
-
-  const fecha = new Date(valor);
-  if (Number.isNaN(fecha.getTime())) return undefined;
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
-    fecha.setUTCHours(23, 59, 59, 999);
-  }
-
-  return fecha;
 }
 
 /**
@@ -101,10 +93,9 @@ export class ReporteController {
   }
 
   private filtro(query: ReporteQueryDto): ReporteFiltroInput {
-    const fechaDesde = query.fechaDesde
-      ? new Date(query.fechaDesde)
-      : undefined;
-    const fechaHasta = fechaHastaFinDelDia(query.fechaHasta);
+    const fechaDesde = parseFechaDesde(query.fechaDesde);
+    const fechaHasta = parseFechaHasta(query.fechaHasta);
+    validarRango(fechaDesde, fechaHasta);
 
     return {
       ...(query.idCentro !== undefined ? { idCentro: query.idCentro } : {}),

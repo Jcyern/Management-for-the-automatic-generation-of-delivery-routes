@@ -7,6 +7,7 @@ import type {
   RutaPorCentroReporte,
   RutaValidadaReporte,
 } from '../types/reporte';
+import { finDiaIso, inicioDiaIso } from '../utils/fechasReporte';
 
 function buildQuery(filters: ReporteFilters): string {
   const params = new URLSearchParams();
@@ -14,8 +15,12 @@ function buildQuery(filters: ReporteFilters): string {
   if (filters.idCentro !== undefined) {
     params.set('idCentro', String(filters.idCentro));
   }
-  if (filters.fechaDesde) params.set('fechaDesde', filters.fechaDesde);
-  if (filters.fechaHasta) params.set('fechaHasta', filters.fechaHasta);
+  if (filters.fechaDesde) {
+    params.set('fechaDesde', inicioDiaIso(filters.fechaDesde));
+  }
+  if (filters.fechaHasta) {
+    params.set('fechaHasta', finDiaIso(filters.fechaHasta));
+  }
   if (filters.prioridad) params.set('prioridad', filters.prioridad);
 
   const query = params.toString();
