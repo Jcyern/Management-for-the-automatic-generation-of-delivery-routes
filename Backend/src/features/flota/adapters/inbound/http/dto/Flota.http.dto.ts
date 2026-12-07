@@ -7,7 +7,8 @@ export class CreateFlotaHttpDto {
 }
 
 export class UpdateFlotaHttpDto {
-  @IsString()
   @IsOptional()
+  @IsString()
+  @IsNotEmpty()
   nombre?: string;
 }

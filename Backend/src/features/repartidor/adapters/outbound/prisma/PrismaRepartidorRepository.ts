@@ -16,13 +16,6 @@ export class PrismaRepartidorRepository implements RepartidorRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
   async guardar(r: Repartidor): Promise<Repartidor> {
-    const data = {
-      nombre: r.nombre,
-      edad: r.edad,
-      idFlota: r.idFlota,
-      centros: { set: r.centrosIds.map(id => ({ id })) },
-    };
-
     const row = await this.prisma.repartidor.upsert({
       where: { idUser: r.idUser },
       create: { 

@@ -80,11 +80,13 @@ export class UpdateRutaHttpDto {
   @ValidateIf(ifDefined)
   @IsArray()
   @IsInt({ each: true })
+  @IsPositive({ each: true })
   zonasIds?: number[];
 
   @ValidateIf(ifDefined)
   @IsArray()
   @IsInt({ each: true })
+  @IsPositive({ each: true })
   pedidosIds?: number[];
 }
 
