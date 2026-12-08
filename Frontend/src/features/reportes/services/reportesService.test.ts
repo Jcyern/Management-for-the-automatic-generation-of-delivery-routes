@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { request } from '../../../lib/apiClient';
+import { inicioDiaIso } from '../utils/fechasReporte';
 import { reportesService } from './reportesService';
 
 vi.mock('../../../lib/apiClient', async (importOriginal) => {
@@ -51,8 +52,14 @@ describe('reportesService', () => {
       prioridad: 'urgente',
     });
 
+    const params = new URLSearchParams({
+      idCentro: '4',
+      fechaDesde: inicioDiaIso('2026-01-01'),
+      prioridad: 'urgente',
+    });
+
     expect(mockRequest).toHaveBeenCalledWith(
-      '/reportes/top-incumplimiento?idCentro=4&fechaDesde=2026-01-01&prioridad=urgente',
+      `/reportes/top-incumplimiento?${params.toString()}`,
     );
   });
 

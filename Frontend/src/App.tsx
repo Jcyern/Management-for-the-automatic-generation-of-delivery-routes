@@ -13,6 +13,7 @@ import { ReportesPage } from './features/reportes/pages/ReportesPage/ReportesPag
 import { ComparativaRutas } from './features/reportes/pages/ComparativaRutas';
 import { FlotasList } from './features/flotas/pages/FlotasList/FlotasList';
 import { VehiculosList } from './features/vehiculos/pages/VehiculosList/VehiculosList';
+import { UsuariosList } from './features/usuarios/pages/UsuariosList/UsuariosList';
 
 /**
  * Route wrapper that only allows access to authenticated users.
@@ -130,7 +131,7 @@ function AppRoutes() {
           path="/dashboard/usuarios"
           element={
             <RoleRoute allowedRoles={['admin']}>
-              <div>Página de Usuarios (por implementar)</div>
+              <UsuariosList />
             </RoleRoute>
           }
         />
