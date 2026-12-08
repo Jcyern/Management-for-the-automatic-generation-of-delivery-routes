@@ -90,6 +90,21 @@
   background: var(--color-surface-low);
 }
 
+.reporte-diff--good,
+.reporte-diff--bad {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.reporte-diff--good {
+  color: var(--color-primary-dark);
+}
+
+.reporte-diff--bad {
+  color: var(--color-alert);
+}
+
 .reportes-toolbar-actions {
   display: flex;
   align-items: center;

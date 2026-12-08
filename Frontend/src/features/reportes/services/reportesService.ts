@@ -1,11 +1,13 @@
 import { request } from '../../../lib/apiClient';
 import type {
+  ComparacionReprogramadorReporte,
   ComparativaCentroReporte,
   PedidoMasGestionadoReporte,
   RendimientoRepartidorReporte,
   ReporteFilters,
   RutaPorCentroReporte,
   RutaValidadaReporte,
+  TopIncumplimientoReporte,
 } from '../types/reporte';
 import { finDiaIso, inicioDiaIso } from '../utils/fechasReporte';
 
@@ -46,16 +48,44 @@ export const reportesService = {
   },
 
   /**
-   * Retrieves order counts grouped by zone and priority.
+   * Retrieves the orders included in the largest number of routes.
    *
    * @param filters Optional center, date range and priority filters.
-   * @returns The aggregated order rows.
+   * @returns The order inclusion rows.
    */
   getPedidosMasGestionados(
     filters: ReporteFilters = {},
   ): Promise<PedidoMasGestionadoReporte[]> {
     return request<PedidoMasGestionadoReporte[]>(
       `/reportes/pedidos-mas-gestionados${buildQuery(filters)}`,
+    );
+  },
+
+  /**
+   * Retrieves the top ten orders by non-compliance rate.
+   *
+   * @param filters Optional center, date range and priority filters.
+   * @returns The ranked order rows.
+   */
+  getTopIncumplimiento(
+    filters: ReporteFilters = {},
+  ): Promise<TopIncumplimientoReporte[]> {
+    return request<TopIncumplimientoReporte[]>(
+      `/reportes/top-incumplimiento${buildQuery(filters)}`,
+    );
+  },
+
+  /**
+   * Retrieves reprogramming requesters compared with their fleet average.
+   *
+   * @param filters Optional center, date range and priority filters.
+   * @returns The driver comparison rows.
+   */
+  getComparacionReprogramadores(
+    filters: ReporteFilters = {},
+  ): Promise<ComparacionReprogramadorReporte[]> {
+    return request<ComparacionReprogramadorReporte[]>(
+      `/reportes/comparacion-reprogramadores${buildQuery(filters)}`,
     );
   },
 

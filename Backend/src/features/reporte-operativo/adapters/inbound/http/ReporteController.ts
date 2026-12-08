@@ -5,11 +5,13 @@ import type {
   ContextoReporte,
   ReporteFiltroInput,
 } from '../../../application/dto/ReporteDtos.js';
+import { CompararReprogramadoresUseCase } from '../../../application/use-cases/CompararReprogramadoresUseCase.js';
 import { CompararRutasUseCase } from '../../../application/use-cases/CompararRutasUseCase.js';
 import { ListarPedidosMasGestionadosUseCase } from '../../../application/use-cases/ListarPedidosMasGestionadosUseCase.js';
 import { ListarRutasPorCentroUseCase } from '../../../application/use-cases/ListarRutasPorCentroUseCase.js';
 import { ListarRutasValidadasUseCase } from '../../../application/use-cases/ListarRutasValidadasUseCase.js';
 import { ObtenerRendimientoRepartidoresUseCase } from '../../../application/use-cases/ObtenerRendimientoRepartidoresUseCase.js';
+import { ObtenerTopIncumplimientoUseCase } from '../../../application/use-cases/ObtenerTopIncumplimientoUseCase.js';
 import { ComparativaQueryDto } from './dto/ComparativaQueryDto.js';
 import { ReporteQueryDto } from './dto/ReporteQueryDto.js';
 import {
@@ -33,6 +35,8 @@ export class ReporteController {
     private readonly rutasValidadas: ListarRutasValidadasUseCase,
     private readonly rendimientoRepartidores: ObtenerRendimientoRepartidoresUseCase,
     private readonly compararRutas: CompararRutasUseCase,
+    private readonly topIncumplimiento: ObtenerTopIncumplimientoUseCase,
+    private readonly comparacionReprogramadores: CompararReprogramadoresUseCase,
   ) {}
 
   @Get('rutas-por-centro')
@@ -54,6 +58,30 @@ export class ReporteController {
     @Req() req: PeticionAutenticada,
   ) {
     return this.pedidosMasGestionados.execute(
+      this.filtro(query),
+      this.contexto(req),
+    );
+  }
+
+  @Get('top-incumplimiento')
+  @Roles(RolEfectivo.ADMINISTRADOR, RolEfectivo.SUPERVISOR)
+  listarTopIncumplimiento(
+    @Query() query: ReporteQueryDto,
+    @Req() req: PeticionAutenticada,
+  ) {
+    return this.topIncumplimiento.execute(
+      this.filtro(query),
+      this.contexto(req),
+    );
+  }
+
+  @Get('comparacion-reprogramadores')
+  @Roles(RolEfectivo.ADMINISTRADOR, RolEfectivo.SUPERVISOR)
+  compararReprogramadores(
+    @Query() query: ReporteQueryDto,
+    @Req() req: PeticionAutenticada,
+  ) {
+    return this.comparacionReprogramadores.execute(
       this.filtro(query),
       this.contexto(req),
     );

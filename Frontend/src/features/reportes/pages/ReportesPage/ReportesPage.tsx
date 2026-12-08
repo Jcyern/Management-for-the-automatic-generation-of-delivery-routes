@@ -9,19 +9,23 @@ import { ViewToggle } from '../../../../components/common/ViewToggle';
 import { ApiError } from '../../../../lib/apiClient';
 import { exportToPdf } from '../../../../utils/pdfExport';
 import {
+  ComparacionReprogramadoresChart,
   PedidosMasGestionadosChart,
   RendimientoRepartidoresChart,
   RutasPorCentroChart,
   RutasValidadasChart,
+  TopIncumplimientoChart,
 } from '../../components/ReportCharts';
 import { ReportesFiltersBar } from '../../components/ReportesFiltersBar';
 import { reportesService } from '../../services/reportesService';
 import type {
+  ComparacionReprogramadorReporte,
   PedidoMasGestionadoReporte,
   RendimientoRepartidorReporte,
   ReporteFilters,
   RutaPorCentroReporte,
   RutaValidadaReporte,
+  TopIncumplimientoReporte,
 } from '../../types/reporte';
 import '../../../pedidos/components/PedidosTable.css';
 import './ReportesPage.css';
@@ -29,6 +33,8 @@ import './ReportesPage.css';
 type ReporteTab =
   | 'rutas-centro'
   | 'pedidos'
+  | 'incumplimiento'
+  | 'reprogramadores'
   | 'validadas'
   | 'rendimiento';
 
@@ -42,19 +48,28 @@ const VIEW_OPTIONS = [
 type ReporteData =
   | { tipo: 'rutas-centro'; filas: RutaPorCentroReporte[] }
   | { tipo: 'pedidos'; filas: PedidoMasGestionadoReporte[] }
+  | { tipo: 'incumplimiento'; filas: TopIncumplimientoReporte[] }
+  | {
+      tipo: 'reprogramadores';
+      filas: ComparacionReprogramadorReporte[];
+    }
   | { tipo: 'validadas'; filas: RutaValidadaReporte[] }
   | { tipo: 'rendimiento'; filas: RendimientoRepartidorReporte[] };
 
 interface AllReportsData {
   rutasCentro: RutaPorCentroReporte[];
   pedidos: PedidoMasGestionadoReporte[];
+  incumplimiento: TopIncumplimientoReporte[];
+  reprogramadores: ComparacionReprogramadorReporte[];
   validadas: RutaValidadaReporte[];
   rendimiento: RendimientoRepartidorReporte[];
 }
 
 const TABS: Array<{ key: ReporteTab; label: string }> = [
   { key: 'rutas-centro', label: 'Rutas por centro' },
-  { key: 'pedidos', label: 'Pedidos más gestionados' },
+  { key: 'pedidos', label: 'Pedidos más incluidos' },
+  { key: 'incumplimiento', label: 'Top incumplimiento' },
+  { key: 'reprogramadores', label: 'Comparación de reprogramadores' },
   { key: 'validadas', label: 'Rutas validadas' },
   { key: 'rendimiento', label: 'Rendimiento de repartidores' },
 ];
@@ -123,10 +138,28 @@ const RUTAS_CENTRO_COLUMNS: DataTableColumn<RutaPorCentroReporte>[] = [
 
 const PEDIDOS_COLUMNS: DataTableColumn<PedidoMasGestionadoReporte>[] = [
   {
+    id: 'idPedido',
+    header: 'Pedido',
+    accessor: (fila) => fila.idPedido,
+    render: (fila) => <span className="cell-id">#{fila.idPedido}</span>,
+  },
+  {
+    id: 'destinatario',
+    header: 'Destinatario',
+    accessor: (fila) => fila.destinatario,
+    render: (fila) => (
+      <span className="cell-destinatario">{fila.destinatario}</span>
+    ),
+  },
+  {
+    id: 'centro',
+    header: 'Centro',
+    accessor: (fila) => fila.centro,
+  },
+  {
     id: 'zona',
     header: 'Zona',
     accessor: (fila) => fila.zona,
-    render: (fila) => <span className="cell-centro">{fila.zona}</span>,
   },
   {
     id: 'prioridad',
@@ -139,11 +172,148 @@ const PEDIDOS_COLUMNS: DataTableColumn<PedidoMasGestionadoReporte>[] = [
     ),
   },
   {
-    id: 'cantidad',
-    header: 'Pedidos gestionados',
-    accessor: (fila) => fila.cantidad,
+    id: 'inclusiones',
+    header: 'Inclusiones en rutas',
+    accessor: (fila) => fila.totalInclusiones,
   },
 ];
+
+const INCUMPLIMIENTO_COLUMNS: DataTableColumn<TopIncumplimientoReporte>[] =
+  [
+    {
+      id: 'pedido',
+      header: 'Pedido',
+      accessor: (fila) => fila.idPedido,
+      render: (fila) => (
+        <span className="cell-id">#{fila.idPedido}</span>
+      ),
+    },
+    {
+      id: 'destinatario',
+      header: 'Destinatario',
+      accessor: (fila) => fila.destinatario,
+      render: (fila) => (
+        <span className="cell-destinatario">{fila.destinatario}</span>
+      ),
+    },
+    {
+      id: 'centro',
+      header: 'Centro',
+      accessor: (fila) => fila.centro,
+    },
+    {
+      id: 'coordinador',
+      header: 'Coordinador',
+      accessor: (fila) => fila.coordinador,
+    },
+    {
+      id: 'zona',
+      header: 'Zona',
+      accessor: (fila) => fila.zona,
+    },
+    {
+      id: 'prioridad',
+      header: 'Prioridad',
+      accessor: (fila) => fila.prioridad,
+      render: (fila) => (
+        <span className={`badge badge--${fila.prioridad}`}>
+          {fila.prioridad}
+        </span>
+      ),
+    },
+    {
+      id: 'fallos',
+      header: 'Fallos',
+      accessor: (fila) => fila.entregasFallidas,
+    },
+    {
+      id: 'reprogramaciones',
+      header: 'Reprogramaciones',
+      accessor: (fila) => fila.reprogramaciones,
+    },
+    {
+      id: 'inclusiones',
+      header: 'Inclusiones',
+      accessor: (fila) => fila.totalInclusiones,
+    },
+    {
+      id: 'tasa',
+      header: 'Tasa de incumplimiento',
+      accessor: (fila) => fila.tasaIncumplimiento,
+      render: (fila) => (
+        <span
+          className={`reporte-rate ${claseTasa(
+            fila.tasaIncumplimiento,
+          )}`}
+        >
+          {fila.tasaIncumplimiento.toFixed(2)}%
+        </span>
+      ),
+    },
+  ];
+
+const REPROGRAMADORES_COLUMNS: DataTableColumn<ComparacionReprogramadorReporte>[] =
+  [
+    {
+      id: 'repartidor',
+      header: 'Repartidor',
+      accessor: (fila) => fila.repartidor,
+      render: (fila) => (
+        <span className="cell-destinatario">{fila.repartidor}</span>
+      ),
+    },
+    {
+      id: 'flota',
+      header: 'Flota',
+      accessor: (fila) => fila.flota,
+    },
+    {
+      id: 'reprogramaciones',
+      header: 'Reprogramaciones',
+      accessor: (fila) => fila.reprogramaciones,
+    },
+    {
+      id: 'rutas',
+      header: 'Rutas',
+      accessor: (fila) => fila.rutasAsignadas,
+    },
+    {
+      id: 'paradas',
+      header: 'Paradas',
+      accessor: (fila) => fila.paradasAsignadas,
+    },
+    {
+      id: 'tasa',
+      header: 'Tasa a tiempo',
+      accessor: (fila) => fila.tasaATiempo,
+      render: (fila) => (
+        <span className={`reporte-rate ${claseTasa(fila.tasaATiempo)}`}>
+          {fila.tasaATiempo.toFixed(2)}%
+        </span>
+      ),
+    },
+    {
+      id: 'promedio',
+      header: 'Promedio de flota',
+      accessor: (fila) => fila.promedioFlota,
+      render: (fila) => `${fila.promedioFlota.toFixed(2)}%`,
+    },
+    {
+      id: 'diferencia',
+      header: 'Diferencia',
+      accessor: (fila) => fila.diferencia,
+      render: (fila) => (
+        <span
+          className={
+            fila.diferencia >= 0 ? 'reporte-diff--good' : 'reporte-diff--bad'
+          }
+        >
+          {fila.diferencia > 0 ? '+' : ''}
+          {fila.diferencia.toFixed(2)}%
+        </span>
+      ),
+    },
+  ];
 
 const VALIDADAS_COLUMNS: DataTableColumn<RutaValidadaReporte>[] = [
   {
@@ -279,15 +449,30 @@ function resumenFiltros(filters: ReporteFilters): string {
 async function cargarTodosLosReportes(
   filters: ReporteFilters,
 ): Promise<AllReportsData> {
-  const [rutasCentro, pedidos, validadas, rendimiento] =
-    await Promise.all([
-      reportesService.getRutasPorCentro(filters),
-      reportesService.getPedidosMasGestionados(filters),
-      reportesService.getRutasValidadas(filters),
-      reportesService.getRendimientoRepartidores(filters),
-    ]);
+  const [
+    rutasCentro,
+    pedidos,
+    incumplimiento,
+    reprogramadores,
+    validadas,
+    rendimiento,
+  ] = await Promise.all([
+    reportesService.getRutasPorCentro(filters),
+    reportesService.getPedidosMasGestionados(filters),
+    reportesService.getTopIncumplimiento(filters),
+    reportesService.getComparacionReprogramadores(filters),
+    reportesService.getRutasValidadas(filters),
+    reportesService.getRendimientoRepartidores(filters),
+  ]);
 
-  return { rutasCentro, pedidos, validadas, rendimiento };
+  return {
+    rutasCentro,
+    pedidos,
+    incumplimiento,
+    reprogramadores,
+    validadas,
+    rendimiento,
+  };
 }
 
 function esperarRenderizadoPdf(): Promise<void> {
@@ -301,7 +486,7 @@ function esperarRenderizadoPdf(): Promise<void> {
 }
 
 /**
- * Page that displays the four operational reports with shared filters,
+ * Page that displays the six operational reports with shared filters,
  * sortable tables, charts and PDF export.
  */
 export function ReportesPage() {
@@ -339,6 +524,21 @@ export function ReportesPage() {
               tipo: 'pedidos',
               filas:
                 await reportesService.getPedidosMasGestionados(filters),
+            };
+            break;
+          case 'incumplimiento':
+            result = {
+              tipo: 'incumplimiento',
+              filas: await reportesService.getTopIncumplimiento(filters),
+            };
+            break;
+          case 'reprogramadores':
+            result = {
+              tipo: 'reprogramadores',
+              filas:
+                await reportesService.getComparacionReprogramadores(
+                  filters,
+                ),
             };
             break;
           case 'validadas':
@@ -397,9 +597,33 @@ export function ReportesPage() {
         <DataTable
           columns={PEDIDOS_COLUMNS}
           data={data.filas}
-          getRowId={(fila) => `${fila.zona}-${fila.prioridad}`}
+          getRowId={(fila) => fila.idPedido}
           emptyMessage="No hay datos que coincidan con los filtros aplicados."
-          ariaLabel="Pedidos más gestionados"
+          ariaLabel="Pedidos incluidos en más rutas"
+        />
+      );
+    }
+
+    if (data.tipo === 'incumplimiento') {
+      return (
+        <DataTable
+          columns={INCUMPLIMIENTO_COLUMNS}
+          data={data.filas}
+          getRowId={(fila) => fila.idPedido}
+          emptyMessage="No hay datos que coincidan con los filtros aplicados."
+          ariaLabel="Top incumplimiento"
+        />
+      );
+    }
+
+    if (data.tipo === 'reprogramadores') {
+      return (
+        <DataTable
+          columns={REPROGRAMADORES_COLUMNS}
+          data={data.filas}
+          getRowId={(fila) => fila.idRepartidor}
+          emptyMessage="No hay datos que coincidan con los filtros aplicados."
+          ariaLabel="Comparación de reprogramadores"
         />
       );
     }
@@ -452,6 +676,24 @@ export function ReportesPage() {
     if (data.tipo === 'pedidos') {
       return (
         <PedidosMasGestionadosChart
+          data={data.filas}
+          isLoading={isLoading}
+        />
+      );
+    }
+
+    if (data.tipo === 'incumplimiento') {
+      return (
+        <TopIncumplimientoChart
+          data={data.filas}
+          isLoading={isLoading}
+        />
+      );
+    }
+
+    if (data.tipo === 'reprogramadores') {
+      return (
+        <ComparacionReprogramadoresChart
           data={data.filas}
           isLoading={isLoading}
         />
@@ -539,7 +781,8 @@ export function ReportesPage() {
             <span>Reportes operacionales</span>
           </h1>
           <p className="page-subtitle">
-            Consulta rutas, pedidos y desempeño de repartidores.
+            Consulta rutas, pedidos, incumplimiento y desempeño de
+            repartidores.
           </p>
         </div>
       </header>
@@ -587,7 +830,7 @@ export function ReportesPage() {
             className="btn-secondary"
             onClick={handleExportAll}
             disabled={!canExportAll}
-            title="Descargar los cuatro reportes operacionales en un solo PDF"
+            title="Descargar los seis reportes operacionales en un solo PDF"
           >
             <Download size={16} />
             {isExportingAll ? 'Generando PDF completo...' : 'PDF completo'}
@@ -641,11 +884,29 @@ export function ReportesPage() {
                 />
               </section>
               <section className="reportes-export-section">
-                <h2>Pedidos más gestionados</h2>
+                <h2>Pedidos incluidos en más rutas</h2>
                 <DataTable
                   columns={PEDIDOS_COLUMNS}
                   data={exportAllData.pedidos}
-                  getRowId={(fila) => `${fila.zona}-${fila.prioridad}`}
+                  getRowId={(fila) => fila.idPedido}
+                  emptyMessage="No hay datos para este reporte."
+                />
+              </section>
+              <section className="reportes-export-section">
+                <h2>Top incumplimiento</h2>
+                <DataTable
+                  columns={INCUMPLIMIENTO_COLUMNS}
+                  data={exportAllData.incumplimiento}
+                  getRowId={(fila) => fila.idPedido}
+                  emptyMessage="No hay datos para este reporte."
+                />
+              </section>
+              <section className="reportes-export-section">
+                <h2>Comparación de reprogramadores</h2>
+                <DataTable
+                  columns={REPROGRAMADORES_COLUMNS}
+                  data={exportAllData.reprogramadores}
+                  getRowId={(fila) => fila.idRepartidor}
                   emptyMessage="No hay datos para este reporte."
                 />
               </section>
@@ -679,6 +940,18 @@ export function ReportesPage() {
               <section className="reportes-export-section">
                 <PedidosMasGestionadosChart
                   data={exportAllData.pedidos}
+                  isLoading={false}
+                />
+              </section>
+              <section className="reportes-export-section">
+                <TopIncumplimientoChart
+                  data={exportAllData.incumplimiento}
+                  isLoading={false}
+                />
+              </section>
+              <section className="reportes-export-section">
+                <ComparacionReprogramadoresChart
+                  data={exportAllData.reprogramadores}
                   isLoading={false}
                 />
               </section>

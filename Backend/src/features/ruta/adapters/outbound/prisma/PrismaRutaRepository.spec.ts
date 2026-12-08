@@ -11,7 +11,8 @@ const prisma = vi.hoisted(() => ({
     delete: vi.fn(),
   },
   logistico: { findUnique: vi.fn() },
-  pedido: { findMany: vi.fn() },
+  pedido: { findMany: vi.fn(), updateMany: vi.fn() },
+  inclusionPedidoRuta: { createMany: vi.fn() },
   centroDeDistribucion: { findUnique: vi.fn(), findFirst: vi.fn() },
   reporte: { findUnique: vi.fn() },
   parada: { create: vi.fn() },
@@ -79,6 +80,21 @@ describe('PrismaRutaRepository', () => {
         }),
       }),
     );
+    expect(prisma.inclusionPedidoRuta.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          idPedido: 1,
+          idRuta: 7,
+          fechaInclusion: new Date('2026-11-04T10:00:00Z'),
+        },
+        {
+          idPedido: 2,
+          idRuta: 7,
+          fechaInclusion: new Date('2026-11-04T10:00:00Z'),
+        },
+      ],
+      skipDuplicates: true,
+    });
     expect(prisma.parada.create).toHaveBeenCalledTimes(2);
     expect(resultado).toEqual(expect.objectContaining({ id: 7, idReporte: null }));
   });

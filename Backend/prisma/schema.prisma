@@ -115,6 +115,7 @@ model Ruta {
 
   paradas Parada[] @relation(name: "ContieneParada")
   pedidos Pedido[] @relation(name: "Contener")
+  inclusionesPedidos InclusionPedidoRuta[] @relation("InclusionRuta")
 
 
   asignada Asignar? @relation(name: "Asignar")
@@ -175,7 +176,22 @@ model Pedido {
   zona Zona @relation(fields: [idZona], references: [id], name: "PertenecerZona")
 
   reprogramaciones Reprogramar[] @relation(name: "Reprogramar")
+  inclusionesRuta InclusionPedidoRuta[] @relation("InclusionPedido")
 
+}
+
+model InclusionPedidoRuta {
+  id             Int      @id @default(autoincrement())
+  idPedido       Int
+  idRuta         Int?
+  fechaInclusion DateTime @default(now())
+
+  pedido Pedido @relation(fields: [idPedido], references: [id], onDelete: Cascade, name: "InclusionPedido")
+  ruta   Ruta?  @relation(fields: [idRuta], references: [id], onDelete: SetNull, name: "InclusionRuta")
+
+  @@unique([idPedido, idRuta])
+  @@index([idPedido, fechaInclusion])
+  @@index([idRuta, fechaInclusion])
 }
 
 model Flota {

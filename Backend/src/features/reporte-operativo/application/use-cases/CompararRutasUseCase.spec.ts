@@ -43,6 +43,8 @@ function crearRepo(
     findCentrosAutorizados: vi.fn().mockResolvedValue(autorizados),
     listarRutasPorCentro: vi.fn(),
     listarPedidosMasGestionados: vi.fn(),
+    listarIncumplimientos: vi.fn(),
+    listarReprogramadores: vi.fn(),
     listarRutasValidadas: vi.fn(),
     listarRutasParaRendimiento: vi.fn(),
     obtenerDatosComparativa: vi.fn().mockResolvedValue(centros),

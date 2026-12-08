@@ -44,6 +44,26 @@ describe('reportesService', () => {
     );
   });
 
+  it('builds the non-compliance query with the shared filters', async () => {
+    await reportesService.getTopIncumplimiento({
+      idCentro: 4,
+      fechaDesde: '2026-01-01',
+      prioridad: 'urgente',
+    });
+
+    expect(mockRequest).toHaveBeenCalledWith(
+      '/reportes/top-incumplimiento?idCentro=4&fechaDesde=2026-01-01&prioridad=urgente',
+    );
+  });
+
+  it('builds the reprogrammer comparison query without filters', async () => {
+    await reportesService.getComparacionReprogramadores();
+
+    expect(mockRequest).toHaveBeenCalledWith(
+      '/reportes/comparacion-reprogramadores',
+    );
+  });
+
   it('builds the comparative endpoint with the selected centers', async () => {
     await reportesService.getComparativa([1, 2, 5]);
 

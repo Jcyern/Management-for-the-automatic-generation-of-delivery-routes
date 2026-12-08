@@ -12,6 +12,8 @@ function crearRepo(
     findCentrosAutorizados: vi.fn().mockResolvedValue(centros),
     listarRutasPorCentro: vi.fn(),
     listarPedidosMasGestionados: vi.fn(),
+    listarIncumplimientos: vi.fn(),
+    listarReprogramadores: vi.fn(),
     listarRutasValidadas: vi.fn(),
     listarRutasParaRendimiento: vi.fn().mockResolvedValue(rutas),
     obtenerDatosComparativa: vi.fn(),
@@ -25,6 +27,8 @@ describe('ObtenerRendimientoRepartidoresUseCase', () => {
         idRuta: 1,
         idRepartidor: 7,
         repartidor: 'Ana',
+        idFlota: 1,
+        flota: 'Flota Centro',
         paradas: [
           {
             id: 1,
@@ -90,6 +94,8 @@ describe('ObtenerRendimientoRepartidoresUseCase', () => {
         idRuta: 2,
         idRepartidor: 8,
         repartidor: 'Luis',
+        idFlota: 1,
+        flota: 'Flota Centro',
         paradas: [
           {
             id: 4,

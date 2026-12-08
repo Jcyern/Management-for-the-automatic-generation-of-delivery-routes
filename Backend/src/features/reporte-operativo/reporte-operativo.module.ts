@@ -6,11 +6,13 @@ import {
   REPORTE_REPOSITORY,
   type ReporteRepositoryPort,
 } from './application/ports/ReporteRepositoryPort.js';
+import { CompararReprogramadoresUseCase } from './application/use-cases/CompararReprogramadoresUseCase.js';
 import { CompararRutasUseCase } from './application/use-cases/CompararRutasUseCase.js';
 import { ListarPedidosMasGestionadosUseCase } from './application/use-cases/ListarPedidosMasGestionadosUseCase.js';
 import { ListarRutasPorCentroUseCase } from './application/use-cases/ListarRutasPorCentroUseCase.js';
 import { ListarRutasValidadasUseCase } from './application/use-cases/ListarRutasValidadasUseCase.js';
 import { ObtenerRendimientoRepartidoresUseCase } from './application/use-cases/ObtenerRendimientoRepartidoresUseCase.js';
+import { ObtenerTopIncumplimientoUseCase } from './application/use-cases/ObtenerTopIncumplimientoUseCase.js';
 
 @Module({
   imports: [PrismaModule],
@@ -46,6 +48,18 @@ import { ObtenerRendimientoRepartidoresUseCase } from './application/use-cases/O
       provide: ObtenerRendimientoRepartidoresUseCase,
       useFactory: (repo: ReporteRepositoryPort) =>
         new ObtenerRendimientoRepartidoresUseCase(repo),
+      inject: [REPORTE_REPOSITORY],
+    },
+    {
+      provide: ObtenerTopIncumplimientoUseCase,
+      useFactory: (repo: ReporteRepositoryPort) =>
+        new ObtenerTopIncumplimientoUseCase(repo),
+      inject: [REPORTE_REPOSITORY],
+    },
+    {
+      provide: CompararReprogramadoresUseCase,
+      useFactory: (repo: ReporteRepositoryPort) =>
+        new CompararReprogramadoresUseCase(repo),
       inject: [REPORTE_REPOSITORY],
     },
   ],
