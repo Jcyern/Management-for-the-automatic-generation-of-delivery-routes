@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
+  EstadoParada as PrismaEstadoParada,
+  EstadoPedido as PrismaEstadoPedido,
   EstadoRuta as PrismaEstadoRuta,
   type Prisma,
 } from '../../../../../generated/prisma/client.js';
@@ -14,8 +16,11 @@ import type {
   ValidacionRutaCreada,
 } from '../../../application/ports/RutaRepositoryPort.js';
 import type {
+  EstadoParada,
   EstadoRuta,
+  ParadaParaEntrega,
   PedidoGeneracion,
+  RegistrarEntregaData,
   RutaCreadaReadModel,
   RutaDetalleReadModel,
   RutaEstadoInfo,
@@ -202,6 +207,15 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
           select: { idSupervisor: true, aprobadoRechazado: true },
         },
         realizada: { select: { idRepartidor: true } },
+        paradas: {
+          where: {
+            OR: [
+              { estadoEjecucion: null },
+              { estadoEjecucion: PrismaEstadoParada.Pendiente },
+            ],
+          },
+          select: { id: true },
+        },
         _count: { select: { pedidos: true, paradas: true } },
       },
     });
@@ -224,6 +238,7 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
         : null,
       pedidosCount: row._count.pedidos,
       paradasCount: row._count.paradas,
+      paradasPendientes: row.paradas.length,
     };
   }
 
@@ -380,6 +395,14 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
           idVehiculo: input.idVehiculo,
         },
       });
+      await tx.pedido.updateMany({
+        where: { idRuta: input.idRuta },
+        data: { estado: PrismaEstadoPedido.En_Ruta },
+      });
+      await tx.parada.updateMany({
+        where: { rutas: { some: { id: input.idRuta } } },
+        data: { estadoEjecucion: PrismaEstadoParada.Pendiente },
+      });
       const row = await tx.ruta.update({
         where: { id: input.idRuta },
         data: { estado: 'En_Curso' },
@@ -396,6 +419,76 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
       include: RUTA_RESUMEN_INCLUDE,
     });
     return this.aRutaResumen(row);
+  }
+
+  async obtenerParadaParaEntrega(
+    idRuta: number,
+    idParada: number,
+  ): Promise<ParadaParaEntrega | null> {
+    const row = await this.prisma.ruta.findUnique({
+      where: { id: idRuta },
+      select: {
+        id: true,
+        estado: true,
+        asignada: { select: { idrepartidor: true } },
+        paradas: {
+          where: { id: idParada },
+          select: {
+            id: true,
+            estadoEjecucion: true,
+            pedidoAsociados: { select: { id: true } },
+          },
+        },
+      },
+    });
+    const parada = row?.paradas[0];
+    if (!row || !parada) return null;
+
+    return {
+      idRuta: row.id,
+      estadoRuta: row.estado as EstadoRuta,
+      idRepartidorAsignado: row.asignada?.idrepartidor ?? null,
+      parada: {
+        id: parada.id,
+        estadoEjecucion: parada.estadoEjecucion as EstadoParada | null,
+        pedidos: parada.pedidoAsociados.map((pedido) => pedido.id),
+      },
+    };
+  }
+
+  async registrarEntrega(
+    data: RegistrarEntregaData,
+  ): Promise<RutaDetalleReadModel> {
+    const estadoParada =
+      data.estado === 'Entregado'
+        ? PrismaEstadoParada.Visitada
+        : PrismaEstadoParada.Fallida;
+    const estadoPedido =
+      data.estado === 'Entregado'
+        ? PrismaEstadoPedido.Entregado
+        : PrismaEstadoPedido.Fallido;
+
+    const row = await this.prisma.$transaction(
+      async (tx: Prisma.TransactionClient) => {
+        await tx.parada.update({
+          where: { id: data.idParada },
+          data: {
+            estadoEjecucion: estadoParada,
+            observacionEntrega: data.observacion,
+          },
+        });
+        await tx.pedido.updateMany({
+          where: { idParada: data.idParada },
+          data: { estado: estadoPedido, fechaEntrega: data.fechaEntrega },
+        });
+        return tx.ruta.findUnique({
+          where: { id: data.idRuta },
+          include: RUTA_DETALLE_INCLUDE,
+        });
+      },
+    );
+    if (!row) throw new Error('Ruta no encontrada tras registrar la entrega');
+    return this.aRutaDetalle(row);
   }
 
   async usuarioAutorizadoEnCentro(

@@ -129,8 +129,9 @@ model Ruta {
 }
 
 model Parada {
-  id              Int     @id @default(autoincrement())
-  estadoEjecucion EstadoParada?
+  id                 Int           @id @default(autoincrement())
+  estadoEjecucion    EstadoParada?
+  observacionEntrega String?
 
   // posicion de la parada dentro del recorrido de la ruta
   orden Int @default(0)

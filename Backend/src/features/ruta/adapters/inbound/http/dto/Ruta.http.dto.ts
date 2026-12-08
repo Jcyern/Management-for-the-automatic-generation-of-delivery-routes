@@ -13,6 +13,7 @@ import {
 } from 'class-validator';
 import {
   CRITERIOS_PLANIFICACION,
+  ESTADOS_ENTREGA,
   ESTADOS_RUTA,
 } from '../../../../domain/ruta.types.js';
 
@@ -120,4 +121,17 @@ export class IniciarRutaHttpDto {
   @IsPositive()
   @IsNotEmpty()
   idVehiculo: number;
+}
+
+export class RegistrarEntregaHttpDto {
+  @IsIn(ESTADOS_ENTREGA)
+  estado!: 'Entregado' | 'Fallido';
+
+  @IsOptional()
+  @IsDateString()
+  fechaEntrega?: string;
+
+  @IsOptional()
+  @IsString()
+  observacion?: string;
 }

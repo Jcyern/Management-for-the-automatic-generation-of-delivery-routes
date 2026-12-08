@@ -1,4 +1,4 @@
-import { Route, RefreshCw, BarChart3, Building2 } from 'lucide-react';
+import { Route, RefreshCw, ClipboardCheck, Building2 } from 'lucide-react';
 import { StatCard } from '../../../components/StatCard';
 import { QuickAction } from '../../../components/QuickAction';
 import { SectionHeader } from '../../../components/SectionHeader';
@@ -62,10 +62,10 @@ export function RepartidorHome() {
           icon={<RefreshCw size={20} />}
         />
         <QuickAction
-          label="Mis reportes"
+          label="Mis entregas"
           description="Consultar historial de entregas"
-          to="/dashboard/reportes"
-          icon={<BarChart3 size={20} />}
+          to="/dashboard/mis-entregas"
+          icon={<ClipboardCheck size={20} />}
         />
       </div>
     </>

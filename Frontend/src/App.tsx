@@ -9,6 +9,7 @@ import { Home } from './features/dashboard/pages/Home/Home';
 import { PedidosList } from './features/pedidos/pages/PedidosList/PedidosList';
 import { ZonasList } from './features/zonas/pages/ZonasList/ZonasList';
 import { CentrosList } from './features/centros/pages/CentrosList/CentrosList';
+import { MisEntregasPage } from './features/rutas/pages/MisEntregas/MisEntregasPage';
 import { RutasList } from './features/rutas/pages/RutasList/RutasList';
 import { ReportesPage } from './features/reportes/pages/ReportesPage/ReportesPage';
 import { ComparativaRutas } from './features/reportes/pages/ComparativaRutas';
@@ -84,6 +85,14 @@ function AppRoutes() {
           element={
             <RoleRoute allowedRoles={['logistico', 'supervisor', 'repartidor', 'admin']}>
               <RutasList />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/dashboard/mis-entregas"
+          element={
+            <RoleRoute allowedRoles={['repartidor']}>
+              <MisEntregasPage />
             </RoleRoute>
           }
         />

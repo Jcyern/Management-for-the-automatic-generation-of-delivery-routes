@@ -26,6 +26,7 @@ import { ListarMisRutasUseCase } from './application/use-cases/ListarMisRutasUse
 import { ListarRutasPorCentroUseCase } from './application/use-cases/ListarRutasPorCentroUseCase.js';
 import { ListarRutasUseCase } from './application/use-cases/ListarRutasUseCase.js';
 import { ObtenerRutaUseCase } from './application/use-cases/ObtenerRutaUseCase.js';
+import { RegistrarEntregaUseCase } from './application/use-cases/RegistrarEntregaUseCase.js';
 import { TerminarRutaUseCase } from './application/use-cases/TerminarRutaUseCase.js';
 import { ValidarRutaUseCase } from './application/use-cases/ValidarRutaUseCase.js';
 
@@ -100,6 +101,12 @@ import { ValidarRutaUseCase } from './application/use-cases/ValidarRutaUseCase.j
     {
       provide: TerminarRutaUseCase,
       useFactory: (repo: RutaRepositoryPort) => new TerminarRutaUseCase(repo),
+      inject: [RUTA_REPOSITORY],
+    },
+    {
+      provide: RegistrarEntregaUseCase,
+      useFactory: (repo: RutaRepositoryPort) =>
+        new RegistrarEntregaUseCase(repo),
       inject: [RUTA_REPOSITORY],
     },
   ],
