@@ -534,6 +534,20 @@ describe('Casos de uso de Ruta', () => {
       );
     });
 
+    it('no termina la ruta si quedan paradas sin registrar', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'En_Curso',
+        realizada: { idRepartidor: 5 },
+        paradasPendientes: 2,
+      });
+
+      await expect(terminar.execute(1, 5)).rejects.toThrow(
+        'Registra todas las paradas antes de terminar la ruta.',
+      );
+      expect(repo.terminarRuta).not.toHaveBeenCalled();
+    });
+
     it('lanza NotFoundException si la ruta a terminar no existe', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue(null);
 

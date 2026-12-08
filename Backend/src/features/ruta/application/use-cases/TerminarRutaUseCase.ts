@@ -21,6 +21,11 @@ export class TerminarRutaUseCase {
       }
       throw new BadRequestException('No eres el repartidor de esta ruta.');
     }
+    if (info.paradasPendientes > 0) {
+      throw new BadRequestException(
+        'Registra todas las paradas antes de terminar la ruta.',
+      );
+    }
 
     return aRutaResumenOutput(await this.repo.terminarRuta(idRuta));
   }

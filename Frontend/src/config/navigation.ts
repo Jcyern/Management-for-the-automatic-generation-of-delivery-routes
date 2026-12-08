@@ -54,6 +54,12 @@ export const NAV_ITEMS: NavItem[] = [
     allowedRoles: ['logistico', 'repartidor'],
   },
   {
+    label: 'Mis entregas',
+    path: '/dashboard/mis-entregas',
+    icon: 'ClipboardCheck',
+    allowedRoles: ['repartidor'],
+  },
+  {
     label: 'Reportes',
     path: '/dashboard/reportes',
     icon: 'BarChart3',

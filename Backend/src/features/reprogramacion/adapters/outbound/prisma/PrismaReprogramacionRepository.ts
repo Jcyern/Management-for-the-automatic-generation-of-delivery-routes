@@ -1,10 +1,40 @@
 import { Injectable } from '@nestjs/common';
-import { Reprogramacion } from '../../../domain/Reprogramacion.js';
-import type { ReprogramacionRepositoryPort } from '../../../application/ports/ReprogramacionRepositoryPort.js';
+import type { Prisma } from '../../../../../generated/prisma/client.js';
 import { PrismaService } from '../../../../../prismaModule/prisma.service.js';
+import { Reprogramacion } from '../../../domain/Reprogramacion.js';
+import type {
+  ReprogramacionDetalleOutput,
+  ReprogramacionFiltro,
+} from '../../../application/dto/ReprogramacionDtos.js';
+import type { ReprogramacionRepositoryPort } from '../../../application/ports/ReprogramacionRepositoryPort.js';
 
+const REPROGRAMACION_DETALLE_INCLUDE = {
+  pedido: {
+    select: {
+      id: true,
+      destinatario: true,
+      direccion: true,
+      estado: true,
+      fechaPrevista: true,
+      idRuta: true,
+      idCentro: true,
+      idCoordinador: true,
+      centro: { select: { id: true, nombre: true } },
+    },
+  },
+  repartidor: { select: { idUser: true, nombre: true } },
+  coordinador: { select: { idUser: true, nombre: true } },
+} satisfies Prisma.ReprogramarInclude;
+
+type ReprogramacionDetalleRow = Prisma.ReprogramarGetPayload<{
+  include: typeof REPROGRAMACION_DETALLE_INCLUDE;
+}>;
+
+/** Prisma adapter for reschedule request persistence and reads. */
 @Injectable()
-export class PrismaReprogramacionRepository implements ReprogramacionRepositoryPort {
+export class PrismaReprogramacionRepository
+  implements ReprogramacionRepositoryPort
+{
   constructor(private readonly prisma: PrismaService) {}
 
   async guardar(r: Reprogramacion): Promise<Reprogramacion> {
@@ -30,9 +60,13 @@ export class PrismaReprogramacionRepository implements ReprogramacionRepositoryP
       });
     }
     return Reprogramacion.rehidratar({
-      id: row.id, idCoordinador: row.idCoordinador, idRepartidor: row.idRepartidor,
-      idPedido: row.idPedido, fechaSolicitada: row.fechaSolicitada,
-      fechaResultado: row.fechaResultado, resultado: row.resultado,
+      id: row.id,
+      idCoordinador: row.idCoordinador,
+      idRepartidor: row.idRepartidor,
+      idPedido: row.idPedido,
+      fechaSolicitada: row.fechaSolicitada,
+      fechaResultado: row.fechaResultado,
+      resultado: row.resultado,
     });
   }
 
@@ -40,19 +74,70 @@ export class PrismaReprogramacionRepository implements ReprogramacionRepositoryP
     const row = await this.prisma.reprogramar.findUnique({ where: { id } });
     if (!row) return null;
     return Reprogramacion.rehidratar({
-      id: row.id, idCoordinador: row.idCoordinador, idRepartidor: row.idRepartidor,
-      idPedido: row.idPedido, fechaSolicitada: row.fechaSolicitada,
+      id: row.id,
+      idCoordinador: row.idCoordinador,
+      idRepartidor: row.idRepartidor,
+      idPedido: row.idPedido,
+      fechaSolicitada: row.fechaSolicitada,
       fechaResultado: row.fechaResultado,
       resultado: row.resultado,
     });
   }
 
-  async listar(): Promise<Reprogramacion[]> {
-    const rows = await this.prisma.reprogramar.findMany();
-    return rows.map(row => Reprogramacion.rehidratar({
-      id: row.id, idCoordinador: row.idCoordinador, idRepartidor: row.idRepartidor,
-      idPedido: row.idPedido, fechaSolicitada: row.fechaSolicitada,
-      fechaResultado: row.fechaResultado, resultado: row.resultado,
-    }));
+  async listar(
+    filtro: ReprogramacionFiltro,
+  ): Promise<ReprogramacionDetalleOutput[]> {
+    const where: Prisma.ReprogramarWhereInput = {
+      ...(filtro.idRepartidor !== undefined
+        ? { idRepartidor: filtro.idRepartidor }
+        : {}),
+      ...(filtro.idCoordinador !== undefined
+        ? { idCoordinador: filtro.idCoordinador }
+        : {}),
+    };
+
+    const rows = await this.prisma.reprogramar.findMany({
+      where,
+      include: REPROGRAMACION_DETALLE_INCLUDE,
+      orderBy: { fechaSolicitada: 'desc' },
+    });
+
+    return rows.map((row) => this.aDetalle(row));
+  }
+
+  async buscarPedidoDeRepartidor(
+    idPedido: number,
+    idRepartidor: number,
+  ): Promise<{ id: number; idCoordinador: number } | null> {
+    return this.prisma.pedido.findFirst({
+      where: {
+        id: idPedido,
+        ruta: {
+          is: {
+            asignada: {
+              is: { idrepartidor: idRepartidor },
+            },
+          },
+        },
+      },
+      select: { id: true, idCoordinador: true },
+    });
+  }
+
+  private aDetalle(
+    row: ReprogramacionDetalleRow,
+  ): ReprogramacionDetalleOutput {
+    return {
+      id: row.id,
+      idCoordinador: row.idCoordinador,
+      idRepartidor: row.idRepartidor,
+      idPedido: row.idPedido,
+      fechaSolicitada: row.fechaSolicitada,
+      fechaResultado: row.fechaResultado,
+      resultado: row.resultado,
+      pedido: row.pedido,
+      repartidor: row.repartidor,
+      coordinador: row.coordinador,
+    };
   }
 }

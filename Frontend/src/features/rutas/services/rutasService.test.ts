@@ -129,3 +129,51 @@ describe('rutasService.validate', () => {
     });
   });
 });
+
+describe('rutasService ejecución de ruta', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('inicia la ruta con el vehículo seleccionado', async () => {
+    const ruta = { id: 7, estado: 'En_Curso' };
+    mockRequest.mockResolvedValue(ruta);
+
+    await expect(rutasService.iniciarRuta(7, 3)).resolves.toBe(ruta);
+    expect(mockRequest).toHaveBeenCalledWith('/ruta/7/iniciar', {
+      method: 'PUT',
+      body: JSON.stringify({ idVehiculo: 3 }),
+    });
+  });
+
+  it('termina la ruta sin cuerpo', async () => {
+    const ruta = { id: 7, estado: 'Terminada' };
+    mockRequest.mockResolvedValue(ruta);
+
+    await expect(rutasService.terminarRuta(7)).resolves.toBe(ruta);
+    expect(mockRequest).toHaveBeenCalledWith('/ruta/7/terminar', {
+      method: 'PUT',
+    });
+  });
+
+  it('registra el resultado de una parada', async () => {
+    const ruta = { id: 7, paradas: [] };
+    const data = {
+      estado: 'Entregado' as const,
+      fechaEntrega: '2026-12-07T12:00:00.000Z',
+      observacion: 'Recibido',
+    };
+    mockRequest.mockResolvedValue(ruta);
+
+    await expect(rutasService.registrarEntrega(7, 10, data)).resolves.toBe(
+      ruta,
+    );
+    expect(mockRequest).toHaveBeenCalledWith(
+      '/ruta/7/paradas/10/entrega',
+      {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      },
+    );
+  });
+});

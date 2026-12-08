@@ -21,12 +21,14 @@ import { ListarMisRutasUseCase } from '../../../application/use-cases/ListarMisR
 import { ListarRutasPorCentroUseCase } from '../../../application/use-cases/ListarRutasPorCentroUseCase.js';
 import { ListarRutasUseCase } from '../../../application/use-cases/ListarRutasUseCase.js';
 import { ObtenerRutaUseCase } from '../../../application/use-cases/ObtenerRutaUseCase.js';
+import { RegistrarEntregaUseCase } from '../../../application/use-cases/RegistrarEntregaUseCase.js';
 import { TerminarRutaUseCase } from '../../../application/use-cases/TerminarRutaUseCase.js';
 import { ValidarRutaUseCase } from '../../../application/use-cases/ValidarRutaUseCase.js';
 import {
   AsignarRutaHttpDto,
   CreateRutaHttpDto,
   IniciarRutaHttpDto,
+  RegistrarEntregaHttpDto,
   UpdateRutaHttpDto,
   ValidarRutaHttpDto,
 } from './dto/Ruta.http.dto.js';
@@ -49,6 +51,7 @@ export class RutaController {
     private readonly validar: ValidarRutaUseCase,
     private readonly iniciar: IniciarRutaUseCase,
     private readonly terminar: TerminarRutaUseCase,
+    private readonly registrar: RegistrarEntregaUseCase,
   ) {}
 
   @Post()
@@ -176,5 +179,29 @@ export class RutaController {
   @Roles(RolEfectivo.REPARTIDOR)
   terminarRuta(@Param('id', ParseIntPipe) id: number, @Req() req: AuthenticatedRequest) {
     return this.terminar.execute(id, req.user.userId);
+  }
+
+  @Put(':id/paradas/:idParada/entrega')
+  @Roles(RolEfectivo.REPARTIDOR)
+  registrarEntrega(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('idParada', ParseIntPipe) idParada: number,
+    @Body() dto: RegistrarEntregaHttpDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.registrar.execute(
+      id,
+      idParada,
+      {
+        estado: dto.estado,
+        ...(dto.fechaEntrega !== undefined
+          ? { fechaEntrega: dto.fechaEntrega }
+          : {}),
+        ...(dto.observacion !== undefined
+          ? { observacion: dto.observacion }
+          : {}),
+      },
+      req.user.userId,
+    );
   }
 }

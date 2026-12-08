@@ -1,8 +1,10 @@
 import { useState, useEffect, type FormEvent } from 'react';
 import {
   CheckCircle2,
+  ClipboardCheck,
   EyeOff,
   Pencil,
+  Play,
   Route,
   Settings2,
   Trash2,
@@ -16,6 +18,8 @@ import { usePermissions } from '../../../../hooks/usePermissions';
 import { useCentrosPedido } from '../../../pedidos/hooks/useCentrosPedido';
 import { rutasService } from '../../services/rutasService';
 import { AsignarRutaForm } from '../../components/AsignarRutaForm';
+import { EjecutarRutaModal } from '../../components/EjecutarRutaModal';
+import { IniciarRutaForm } from '../../components/IniciarRutaForm';
 import { ValidarRutaModal } from '../../components/ValidarRutaModal';
 import { NotificacionRutaRechazada } from '../../components/NotificacionRutaRechazada';
 import { useVehiculos } from '../../../vehiculos/hooks/useVehiculos';
@@ -116,6 +120,8 @@ export function RutasList() {
   const [pedidosReloadKey, setPedidosReloadKey] = useState(0);
   const [editingRuta, setEditingRuta] = useState<Ruta | null>(null);
   const [assigningRuta, setAssigningRuta] = useState<Ruta | null>(null);
+  const [startingRuta, setStartingRuta] = useState<Ruta | null>(null);
+  const [executingRuta, setExecutingRuta] = useState<Ruta | null>(null);
   const [validatingRuta, setValidatingRuta] = useState<Ruta | null>(null);
   const [editFecha, setEditFecha] = useState('');
   const [editEstado, setEditEstado] = useState<EstadoRuta>('Pendiente');
@@ -362,6 +368,21 @@ export function RutasList() {
 
   const canDeleteRuta = (ruta: Ruta) => canModifyRuta(ruta);
 
+  const esRepartidorAsignado = (ruta: Ruta) =>
+    role === 'repartidor' &&
+    userId !== null &&
+    (ruta.asignada?.idrepartidor === userId ||
+      ruta.realizada?.idRepartidor === userId);
+
+  const puedeIniciarRuta = (ruta: Ruta) =>
+    esRepartidorAsignado(ruta) &&
+    ruta.estado === 'Pendiente' &&
+    ruta.validada?.aprobadoRechazado === true;
+
+  const puedeEjecutarRuta = (ruta: Ruta) =>
+    esRepartidorAsignado(ruta) &&
+    (ruta.estado === 'En_Curso' || ruta.estado === 'Terminada');
+
   const puedeAsignarRuta = (ruta: Ruta) =>
     canAssignRuta &&
     ruta.estado === 'Pendiente' &&
@@ -391,6 +412,18 @@ export function RutasList() {
   const handleAssignedRuta = () => {
     closeAssignRuta();
     setReloadKey((key) => key + 1);
+  };
+
+  const handleStartedRuta = () => {
+    setStartingRuta(null);
+    setReloadKey((key) => key + 1);
+  };
+
+  const handleRouteUpdated = (actualizada: Ruta) => {
+    setExecutingRuta(actualizada);
+    setRutas((prev) =>
+      prev.map((ruta) => (ruta.id === actualizada.id ? actualizada : ruta)),
+    );
   };
 
   const openValidarRuta = (ruta: Ruta) => {
@@ -1035,8 +1068,35 @@ export function RutasList() {
 
                 {(canAssignRuta ||
                   canModifyRuta(ruta) ||
-                  canValidateRuta) && (
+                  canValidateRuta ||
+                  esRepartidorAsignado(ruta)) && (
                   <div className="ruta-item-actions">
+                    {puedeIniciarRuta(ruta) && (
+                      <button
+                        type="button"
+                        className="btn-icon"
+                        title="Iniciar ruta"
+                        aria-label={`Iniciar ruta ${ruta.id}`}
+                        onClick={() => setStartingRuta(ruta)}
+                      >
+                        <Play size={15} />
+                      </button>
+                    )}
+                    {puedeEjecutarRuta(ruta) && (
+                      <button
+                        type="button"
+                        className="btn-icon"
+                        title={
+                          ruta.estado === 'Terminada'
+                            ? 'Ver entregas'
+                            : 'Ejecutar ruta'
+                        }
+                        aria-label={`Ejecutar ruta ${ruta.id}`}
+                        onClick={() => setExecutingRuta(ruta)}
+                      >
+                        <ClipboardCheck size={15} />
+                      </button>
+                    )}
                     {canValidateRuta &&
                       ruta.estado === 'Pendiente' &&
                       !ruta.validada && (
@@ -1113,6 +1173,35 @@ export function RutasList() {
             ruta={assigningRuta}
             onAssigned={handleAssignedRuta}
             onCancel={closeAssignRuta}
+          />
+        )}
+      </Modal>
+
+      <Modal
+        isOpen={startingRuta !== null}
+        title={`Iniciar ruta #${startingRuta?.id ?? ''}`}
+        onClose={() => setStartingRuta(null)}
+      >
+        {startingRuta && (
+          <IniciarRutaForm
+            ruta={startingRuta}
+            onStarted={handleStartedRuta}
+            onCancel={() => setStartingRuta(null)}
+          />
+        )}
+      </Modal>
+
+      <Modal
+        isOpen={executingRuta !== null}
+        title={`Ruta #${executingRuta?.id ?? ''}`}
+        onClose={() => setExecutingRuta(null)}
+      >
+        {executingRuta && (
+          <EjecutarRutaModal
+            key={executingRuta.id}
+            ruta={executingRuta}
+            onUpdated={handleRouteUpdated}
+            onClose={() => setExecutingRuta(null)}
           />
         )}
       </Modal>

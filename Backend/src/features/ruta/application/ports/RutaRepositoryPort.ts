@@ -1,7 +1,9 @@
 import type {
   EstadoRuta,
+  ParadaParaEntrega,
   ParadaPlan,
   PedidoGeneracion,
+  RegistrarEntregaData,
   RutaCreadaReadModel,
   RutaDetalleReadModel,
   RutaEstadoInfo,
@@ -106,6 +108,11 @@ export interface RutaRepositoryPort {
     idVehiculo: number;
   }): Promise<RutaResumenReadModel>;
   terminarRuta(idRuta: number): Promise<RutaResumenReadModel>;
+  obtenerParadaParaEntrega(
+    idRuta: number,
+    idParada: number,
+  ): Promise<ParadaParaEntrega | null>;
+  registrarEntrega(data: RegistrarEntregaData): Promise<RutaDetalleReadModel>;
 
   // --- consultas por contexto ---
   usuarioAutorizadoEnCentro(idCentro: number, userId: number): Promise<boolean>;

@@ -9,6 +9,9 @@ const prisma = vi.hoisted(() => ({
     findUnique: vi.fn(),
     findMany: vi.fn(),
   },
+  pedido: {
+    findFirst: vi.fn(),
+  },
 }));
 
 const fechaSolicitada = new Date('2026-11-30T10:00:00Z');
@@ -23,6 +26,23 @@ const fila = (overrides: Record<string, unknown> = {}) => ({
   fechaResultado: null,
   resultado: null,
   ...overrides,
+});
+
+const filaDetalle = (overrides: Record<string, unknown> = {}) => ({
+  ...fila(overrides),
+  pedido: {
+    id: 4,
+    destinatario: 'Ana Pérez',
+    direccion: 'Calle 23 #10',
+    estado: 'Pendiente',
+    fechaPrevista: new Date('2026-12-07T12:00:00Z'),
+    idRuta: 7,
+    idCentro: 1,
+    idCoordinador: 2,
+    centro: { id: 1, nombre: 'Centro Habana' },
+  },
+  repartidor: { idUser: 3, nombre: 'Luis Gómez' },
+  coordinador: { idUser: 2, nombre: 'Carla Díaz' },
 });
 
 describe('PrismaReprogramacionRepository', () => {
@@ -103,5 +123,56 @@ describe('PrismaReprogramacionRepository', () => {
       data: { fechaResultado, resultado: true },
     });
     expect(guardada.resultado).toBe(true);
+  });
+
+  it('lista solicitudes con pedido y personas relacionadas', async () => {
+    prisma.reprogramar.findMany.mockResolvedValue([filaDetalle()]);
+
+    const solicitudes = await repo.listar({ idRepartidor: 3 });
+
+    expect(prisma.reprogramar.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { idRepartidor: 3 },
+      }),
+    );
+    expect(solicitudes[0]?.pedido.destinatario).toBe('Ana Pérez');
+    expect(solicitudes[0]?.repartidor.nombre).toBe('Luis Gómez');
+    expect(solicitudes[0]?.coordinador.nombre).toBe('Carla Díaz');
+  });
+
+  it('filtra las solicitudes por coordinador', async () => {
+    prisma.reprogramar.findMany.mockResolvedValue([]);
+
+    await repo.listar({ idCoordinador: 2 });
+
+    expect(prisma.reprogramar.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { idCoordinador: 2 },
+      }),
+    );
+  });
+
+  it('encuentra un pedido asignado al repartidor', async () => {
+    prisma.pedido.findFirst.mockResolvedValue({
+      id: 4,
+      idCoordinador: 2,
+    });
+
+    const pedido = await repo.buscarPedidoDeRepartidor(4, 3);
+
+    expect(pedido).toEqual({ id: 4, idCoordinador: 2 });
+    expect(prisma.pedido.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: 4,
+        ruta: {
+          is: {
+            asignada: {
+              is: { idrepartidor: 3 },
+            },
+          },
+        },
+      },
+      select: { id: true, idCoordinador: true },
+    });
   });
 });

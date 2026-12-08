@@ -3,6 +3,12 @@
  */
 export type EstadoRuta = 'Pendiente' | 'En_Curso' | 'Terminada';
 
+/** Execution state of a route stop. */
+export type EstadoParada = 'Pendiente' | 'Visitada' | 'Fallida';
+
+/** Result a driver can register for a stop. */
+export type EstadoEntrega = 'Entregado' | 'Fallido';
+
 /**
  * Order summary embedded in a route response.
  */
@@ -58,13 +64,20 @@ export interface RutaPedidoDetalle {
   direccion: string;
   prioridad: string;
   tipoEntrega: string;
+  estado: string;
+  fechaPrevista: string;
+  fechaEntrega: string | null;
   idZona: number;
+  idCentro: number;
+  idCoordinador: number;
 }
 
 /** Stop in a route, including its associated order data. */
 export interface RutaParada {
   id: number;
   orden: number;
+  estadoEjecucion: EstadoParada | null;
+  observacionEntrega: string | null;
   distanciaDesdeAnteriorKm: number | null;
   tiempoEstimadoMin: number | null;
   pedidoAsociados: RutaPedidoDetalle[];
@@ -131,4 +144,11 @@ export interface RutaValidacionInput {
   fecha: string;
   observaciones?: string;
   aprobadoRechazado: boolean;
+}
+
+/** Payload accepted when a driver closes a route stop. */
+export interface RegistrarEntregaInput {
+  estado: EstadoEntrega;
+  fechaEntrega?: string;
+  observacion?: string;
 }

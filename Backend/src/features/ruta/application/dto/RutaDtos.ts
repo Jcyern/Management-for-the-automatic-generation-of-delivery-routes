@@ -1,5 +1,6 @@
 import type {
   CriterioPlanificacion,
+  EstadoEntrega,
   EstadoRuta,
 } from '../../domain/ruta.types.js';
 
@@ -36,6 +37,12 @@ export interface ValidarRutaInput {
 
 export interface IniciarRutaInput {
   idVehiculo: number;
+}
+
+export interface RegistrarEntregaInput {
+  estado: EstadoEntrega;
+  fechaEntrega?: string;
+  observacion?: string;
 }
 
 export interface RutaEliminadaOutput {
