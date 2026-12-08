@@ -11,6 +11,7 @@ import { ZonasList } from './features/zonas/pages/ZonasList/ZonasList';
 import { CentrosList } from './features/centros/pages/CentrosList/CentrosList';
 import { MisEntregasPage } from './features/rutas/pages/MisEntregas/MisEntregasPage';
 import { RutasList } from './features/rutas/pages/RutasList/RutasList';
+import { ReprogramacionesPage } from './features/reprogramaciones/pages/ReprogramacionesPage/ReprogramacionesPage';
 import { ReportesPage } from './features/reportes/pages/ReportesPage/ReportesPage';
 import { ComparativaRutas } from './features/reportes/pages/ComparativaRutas';
 import { FlotasList } from './features/flotas/pages/FlotasList/FlotasList';
@@ -101,6 +102,14 @@ function AppRoutes() {
           element={
             <RoleRoute allowedRoles={['admin', 'supervisor', 'logistico', 'repartidor']}>
               <CentrosList />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/dashboard/reprogramaciones"
+          element={
+            <RoleRoute allowedRoles={['logistico', 'repartidor']}>
+              <ReprogramacionesPage />
             </RoleRoute>
           }
         />
