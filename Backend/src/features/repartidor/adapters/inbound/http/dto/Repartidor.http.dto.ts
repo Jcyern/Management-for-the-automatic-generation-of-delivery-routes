@@ -1,32 +1,56 @@
-import { IsArray, IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Min } from 'class-validator';
+import {
+  IsArray,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Min,
+} from 'class-validator';
 
 export class CreateRepartidorHttpDto {
-  @IsInt() @IsPositive() @IsNotEmpty()
+  @IsInt()
+  @IsPositive()
   idUser!: number;
 
-  @IsString() @IsNotEmpty()
+  @IsString()
+  @IsNotEmpty()
   nombre!: string;
 
-  @IsInt() @Min(18)
+  @IsInt()
+  @Min(18)
   edad!: number;
 
-  @IsInt() @IsPositive() @IsNotEmpty()
+  @IsInt()
+  @IsPositive()
   idFlota!: number;
 
-  @IsArray() @IsInt({ each: true }) @IsOptional()
+  @IsOptional()
+  @IsArray()
+  @IsInt({ each: true })
+  @IsPositive({ each: true })
   centrosIds?: number[];
 }
 
 export class UpdateRepartidorHttpDto {
-  @IsString() @IsOptional()
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
   nombre?: string;
 
-  @IsInt() @Min(18) @IsOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(18)
   edad?: number;
 
-  @IsInt() @IsPositive() @IsOptional()
+  @IsOptional()
+  @IsInt()
+  @IsPositive()
   idFlota?: number;
 
-  @IsArray() @IsInt({ each: true }) @IsOptional()
+  @IsOptional()
+  @IsArray()
+  @IsInt({ each: true })
+  @IsPositive({ each: true })
   centrosIds?: number[];
 }

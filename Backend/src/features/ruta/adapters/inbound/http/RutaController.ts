@@ -9,6 +9,7 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
+import type { AuthenticatedRequest } from '../../../../../shared/adapters/inbound/http/AuthenticatedRequest.js';
 import { Roles } from '../../../../auth/adapters/inbound/http/RolesDecorator.js';
 import { RolEfectivo } from '../../../../auth/domain/RolEfectivo.js';
 import { ActualizarRutaUseCase } from '../../../application/use-cases/ActualizarRutaUseCase.js';
@@ -72,13 +73,13 @@ export class RutaController {
 
   @Get('centro/:idCentro')
   @Roles(RolEfectivo.LOGISTICO, RolEfectivo.SUPERVISOR, RolEfectivo.ADMINISTRADOR)
-  findByCentro(@Param('idCentro', ParseIntPipe) idCentro: number, @Req() req: any) {
+  findByCentro(@Param('idCentro', ParseIntPipe) idCentro: number, @Req() req: AuthenticatedRequest) {
     return this.listarPorCentro.execute(idCentro, req.user.userId);
   }
 
   @Get('mis-rutas')
   @Roles(RolEfectivo.REPARTIDOR)
-  getMisRutas(@Req() req: any) {
+  getMisRutas(@Req() req: AuthenticatedRequest) {
     return this.listarMisRutas.execute(req.user.userId);
   }
 
@@ -92,7 +93,7 @@ export class RutaController {
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateRutaHttpDto,
-    @Req() req: any,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.actualizar.execute(
       id,
@@ -118,7 +119,7 @@ export class RutaController {
 
   @Delete(':id')
   @Roles(RolEfectivo.LOGISTICO, RolEfectivo.SUPERVISOR, RolEfectivo.ADMINISTRADOR)
-  remove(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+  remove(@Param('id', ParseIntPipe) id: number, @Req() req: AuthenticatedRequest) {
     return this.eliminar.execute(id, req.user.userId, req.user.rol);
   }
 
@@ -127,7 +128,7 @@ export class RutaController {
   asignarRuta(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: AsignarRutaHttpDto,
-    @Req() req: any,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.asignar.execute(
       id,
@@ -141,7 +142,7 @@ export class RutaController {
   validarRuta(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: ValidarRutaHttpDto,
-    @Req() req: any,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.validar.execute(
       id,
@@ -162,7 +163,7 @@ export class RutaController {
   iniciarRuta(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: IniciarRutaHttpDto,
-    @Req() req: any,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.iniciar.execute(
       id,
@@ -173,7 +174,7 @@ export class RutaController {
 
   @Put(':id/terminar')
   @Roles(RolEfectivo.REPARTIDOR)
-  terminarRuta(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+  terminarRuta(@Param('id', ParseIntPipe) id: number, @Req() req: AuthenticatedRequest) {
     return this.terminar.execute(id, req.user.userId);
   }
 }

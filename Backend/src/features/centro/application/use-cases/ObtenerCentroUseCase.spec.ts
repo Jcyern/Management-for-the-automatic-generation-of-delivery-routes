@@ -27,6 +27,7 @@ function vistaCentro(): CentroConZonas {
 function crearDependencias() {
   const buscarPorIdConZonas = vi.fn();
   const estaAutorizado = vi.fn();
+  const obtenerAsignaciones = vi.fn();
 
   const query: CentroQueryPort = {
     buscarPorIdConZonas,
@@ -42,7 +43,7 @@ function crearDependencias() {
     tieneDependencias: vi.fn(),
     eliminar: vi.fn(),
     buscarPorNombre: vi.fn(),
-    obtenerAsignaciones: vi.fn(),
+    obtenerAsignaciones,
     asignarPorCorreo: vi.fn(),
     desasignarPorCorreo: vi.fn(),
   };
@@ -51,6 +52,7 @@ function crearDependencias() {
     caso: new ObtenerCentroUseCase(query, repo),
     buscarPorIdConZonas,
     estaAutorizado,
+    obtenerAsignaciones,
   };
 }
 
@@ -97,5 +99,41 @@ describe('ObtenerCentroUseCase', () => {
       RecursoNoEncontrado,
     );
     expect(d.estaAutorizado).not.toHaveBeenCalled();
+  });
+
+  it('devuelve solo las zonas del centro autorizado', async () => {
+    const d = crearDependencias();
+    d.buscarPorIdConZonas.mockResolvedValue(vistaCentro());
+    d.estaAutorizado.mockResolvedValue(true);
+
+    await expect(d.caso.executeZonas(3, 5, false)).resolves.toEqual([
+      { id: 20, nombre: 'Zona Sur' },
+    ]);
+    expect(d.estaAutorizado).toHaveBeenCalledWith(3, 5);
+  });
+
+  it('devuelve las asignaciones de un centro existente', async () => {
+    const d = crearDependencias();
+    const asignaciones = {
+      coordinadoresCrear: [],
+      coordinadoresValidar: [],
+      repartidores: [],
+    };
+    d.buscarPorIdConZonas.mockResolvedValue(vistaCentro());
+    d.obtenerAsignaciones.mockResolvedValue(asignaciones);
+
+    await expect(d.caso.executeAsignaciones(3)).resolves.toEqual(asignaciones);
+    expect(d.obtenerAsignaciones).toHaveBeenCalledWith(3);
+    expect(d.estaAutorizado).not.toHaveBeenCalled();
+  });
+
+  it('lanza 404 al pedir asignaciones de un centro inexistente', async () => {
+    const d = crearDependencias();
+    d.buscarPorIdConZonas.mockResolvedValue(null);
+
+    await expect(d.caso.executeAsignaciones(99)).rejects.toBeInstanceOf(
+      RecursoNoEncontrado,
+    );
+    expect(d.obtenerAsignaciones).not.toHaveBeenCalled();
   });
 });

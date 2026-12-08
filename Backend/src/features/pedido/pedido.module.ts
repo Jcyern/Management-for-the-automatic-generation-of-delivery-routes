@@ -20,6 +20,7 @@ import {
 import { ActualizarPedidoUseCase } from './application/use-cases/ActualizarPedidoUseCase.js';
 import { CrearPedidoUseCase } from './application/use-cases/CrearPedidoUseCase.js';
 import { EliminarPedidoUseCase } from './application/use-cases/EliminarPedidoUseCase.js';
+import { ListarCentrosPedidoUseCase } from './application/use-cases/ListarCentrosPedidoUseCase.js';
 import { ListarPedidosUseCase } from './application/use-cases/ListarPedidosUseCase.js';
 import { ObtenerPedidoUseCase } from './application/use-cases/ObtenerPedidoUseCase.js';
 
@@ -53,6 +54,12 @@ import { ObtenerPedidoUseCase } from './application/use-cases/ObtenerPedidoUseCa
         centros: CentroPedidoPort,
       ) => new ListarPedidosUseCase(repo, centros),
       inject: [PEDIDO_REPOSITORY, CENTRO_PEDIDO_PORT],
+    },
+    {
+      provide: ListarCentrosPedidoUseCase,
+      useFactory: (centros: CentroPedidoPort) =>
+        new ListarCentrosPedidoUseCase(centros),
+      inject: [CENTRO_PEDIDO_PORT],
     },
     {
       provide: ObtenerPedidoUseCase,

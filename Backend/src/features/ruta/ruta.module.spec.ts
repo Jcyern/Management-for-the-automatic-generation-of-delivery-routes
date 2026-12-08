@@ -1,6 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { describe, expect, it } from 'vitest';
-import { GrafoService } from '../../grafo/grafo.service.js';
+import { Neo4jGrafoRepository } from '../../grafo/adapters/outbound/neo4j/Neo4jGrafoRepository.js';
 import { PrismaService } from '../../prismaModule/prisma.service.js';
 import { GrafoCostosZonasAdapter } from './adapters/outbound/grafo/GrafoCostosZonasAdapter.js';
 import { PrismaRutaRepository } from './adapters/outbound/prisma/PrismaRutaRepository.js';
@@ -19,7 +19,7 @@ describe('RutaHexModule', () => {
     })
       .overrideProvider(PrismaService)
       .useValue({})
-      .overrideProvider(GrafoService)
+      .overrideProvider(Neo4jGrafoRepository)
       .useValue({ matrizCostos: async () => [] })
       .compile();
 
