@@ -1,7 +1,7 @@
 import type {
   CentroComparativaDatos,
+  PedidoDistribucionDatos,
   PedidoIncumplimientoDatos,
-  PedidoMasGestionadoReporte,
   ReporteFiltro,
   ReprogramadorDatos,
   RutaPorCentroReporte,
@@ -17,9 +17,9 @@ export interface ReporteRepositoryPort {
   listarRutasPorCentro(
     filtro: ReporteFiltro,
   ): Promise<RutaPorCentroReporte[]>;
-  listarPedidosMasGestionados(
+  listarPedidosParaDistribucion(
     filtro: ReporteFiltro,
-  ): Promise<PedidoMasGestionadoReporte[]>;
+  ): Promise<PedidoDistribucionDatos[]>;
   listarIncumplimientos(
     filtro: ReporteFiltro,
   ): Promise<PedidoIncumplimientoDatos[]>;

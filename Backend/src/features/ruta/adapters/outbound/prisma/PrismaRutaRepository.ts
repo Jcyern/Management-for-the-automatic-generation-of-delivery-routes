@@ -154,14 +154,6 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
         },
       });
 
-      await tx.inclusionPedidoRuta.createMany({
-        data: data.pedidosIds.map((idPedido) => ({
-          idPedido,
-          idRuta: ruta.id,
-          fechaInclusion: data.fechaRealizacion,
-        })),
-        skipDuplicates: true,
-      });
 
       for (const parada of data.paradas) {
         await tx.parada.create({
@@ -280,16 +272,6 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
           await tx.validar.deleteMany({ where: { idRuta: id } });
         }
 
-        if (rutaData.pedidosIds !== undefined) {
-          await tx.inclusionPedidoRuta.createMany({
-            data: rutaData.pedidosIds.map((idPedido: number) => ({
-              idPedido,
-              idRuta: id,
-              fechaInclusion: actualizada.fechaRealizacion,
-            })),
-            skipDuplicates: true,
-          });
-        }
 
         return actualizada;
       },

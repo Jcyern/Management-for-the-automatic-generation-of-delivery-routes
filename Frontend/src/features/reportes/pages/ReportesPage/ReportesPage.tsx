@@ -10,7 +10,7 @@ import { ApiError } from '../../../../lib/apiClient';
 import { exportToPdf } from '../../../../utils/pdfExport';
 import {
   ComparacionReprogramadoresChart,
-  PedidosMasGestionadosChart,
+  PedidosPorTipoUrgenciaCharts,
   RendimientoRepartidoresChart,
   RutasPorCentroChart,
   RutasValidadasChart,
@@ -20,7 +20,8 @@ import { ReportesFiltersBar } from '../../components/ReportesFiltersBar';
 import { reportesService } from '../../services/reportesService';
 import type {
   ComparacionReprogramadorReporte,
-  PedidoMasGestionadoReporte,
+  DistribucionReporte,
+  PedidosPorTipoUrgenciaReporte,
   RendimientoRepartidorReporte,
   ReporteFilters,
   RutaPorCentroReporte,
@@ -47,7 +48,7 @@ const VIEW_OPTIONS = [
 
 type ReporteData =
   | { tipo: 'rutas-centro'; filas: RutaPorCentroReporte[] }
-  | { tipo: 'pedidos'; filas: PedidoMasGestionadoReporte[] }
+  | { tipo: 'pedidos'; reporte: PedidosPorTipoUrgenciaReporte }
   | { tipo: 'incumplimiento'; filas: TopIncumplimientoReporte[] }
   | {
       tipo: 'reprogramadores';
@@ -58,7 +59,7 @@ type ReporteData =
 
 interface AllReportsData {
   rutasCentro: RutaPorCentroReporte[];
-  pedidos: PedidoMasGestionadoReporte[];
+  pedidos: PedidosPorTipoUrgenciaReporte;
   incumplimiento: TopIncumplimientoReporte[];
   reprogramadores: ComparacionReprogramadorReporte[];
   validadas: RutaValidadaReporte[];
@@ -67,7 +68,7 @@ interface AllReportsData {
 
 const TABS: Array<{ key: ReporteTab; label: string }> = [
   { key: 'rutas-centro', label: 'Rutas por centro' },
-  { key: 'pedidos', label: 'Pedidos mÃ¡s incluidos' },
+  { key: 'pedidos', label: 'Tipos y urgencia' },
   { key: 'incumplimiento', label: 'Top incumplimiento' },
   { key: 'reprogramadores', label: 'ComparaciÃ³n de reprogramadores' },
   { key: 'validadas', label: 'Rutas validadas' },
@@ -136,45 +137,43 @@ const RUTAS_CENTRO_COLUMNS: DataTableColumn<RutaPorCentroReporte>[] = [
   },
 ];
 
-const PEDIDOS_COLUMNS: DataTableColumn<PedidoMasGestionadoReporte>[] = [
+const TIPO_COLUMNS: DataTableColumn<DistribucionReporte>[] = [
   {
-    id: 'idPedido',
-    header: 'Pedido',
-    accessor: (fila) => fila.idPedido,
-    render: (fila) => <span className="cell-id">#{fila.idPedido}</span>,
+    id: 'tipo',
+    header: 'Tipo de entrega',
+    accessor: (fila) => fila.etiqueta,
+    render: (fila) => <span className="cell-destinatario">{fila.etiqueta}</span>,
   },
   {
-    id: 'destinatario',
-    header: 'Destinatario',
-    accessor: (fila) => fila.destinatario,
-    render: (fila) => (
-      <span className="cell-destinatario">{fila.destinatario}</span>
-    ),
+    id: 'cantidad',
+    header: 'Pedidos',
+    accessor: (fila) => fila.cantidad,
   },
   {
-    id: 'centro',
-    header: 'Centro',
-    accessor: (fila) => fila.centro,
+    id: 'porcentaje',
+    header: 'Porcentaje',
+    accessor: (fila) => fila.porcentaje,
+    render: (fila) => `${fila.porcentaje.toFixed(2)}%`,
   },
-  {
-    id: 'zona',
-    header: 'Zona',
-    accessor: (fila) => fila.zona,
-  },
+];
+
+const PRIORIDAD_COLUMNS: DataTableColumn<DistribucionReporte>[] = [
   {
     id: 'prioridad',
-    header: 'Prioridad',
-    accessor: (fila) => fila.prioridad,
-    render: (fila) => (
-      <span className={`badge badge--${fila.prioridad}`}>
-        {fila.prioridad}
-      </span>
-    ),
+    header: 'Urgencia',
+    accessor: (fila) => fila.etiqueta,
+    render: (fila) => <span className="cell-destinatario">{fila.etiqueta}</span>,
   },
   {
-    id: 'inclusiones',
-    header: 'Inclusiones en rutas',
-    accessor: (fila) => fila.totalInclusiones,
+    id: 'cantidad',
+    header: 'Pedidos',
+    accessor: (fila) => fila.cantidad,
+  },
+  {
+    id: 'porcentaje',
+    header: 'Porcentaje',
+    accessor: (fila) => fila.porcentaje,
+    render: (fila) => `${fila.porcentaje.toFixed(2)}%`,
   },
 ];
 
@@ -232,9 +231,9 @@ const INCUMPLIMIENTO_COLUMNS: DataTableColumn<TopIncumplimientoReporte>[] =
       accessor: (fila) => fila.reprogramaciones,
     },
     {
-      id: 'inclusiones',
-      header: 'Inclusiones',
-      accessor: (fila) => fila.totalInclusiones,
+      id: 'intentos',
+      header: 'Intentos',
+      accessor: (fila) => fila.reprogramaciones + 1,
     },
     {
       id: 'tasa',
@@ -458,7 +457,7 @@ async function cargarTodosLosReportes(
     rendimiento,
   ] = await Promise.all([
     reportesService.getRutasPorCentro(filters),
-    reportesService.getPedidosMasGestionados(filters),
+    reportesService.getPedidosPorTipoUrgencia(filters),
     reportesService.getTopIncumplimiento(filters),
     reportesService.getComparacionReprogramadores(filters),
     reportesService.getRutasValidadas(filters),
@@ -522,8 +521,11 @@ export function ReportesPage() {
           case 'pedidos':
             result = {
               tipo: 'pedidos',
-              filas:
-                await reportesService.getPedidosMasGestionados(filters),
+              reporte: await reportesService.getPedidosPorTipoUrgencia({
+                idCentro: filters.idCentro,
+                fechaDesde: filters.fechaDesde,
+                fechaHasta: filters.fechaHasta,
+              }),
             };
             break;
           case 'incumplimiento':
@@ -593,14 +595,46 @@ export function ReportesPage() {
     }
 
     if (data.tipo === 'pedidos') {
+      if (data.reporte.totalPedidos === 0) {
+        return (
+          <div className="table-empty">
+            No hay datos que coincidan con los filtros aplicados.
+          </div>
+        );
+      }
+
       return (
-        <DataTable
-          columns={PEDIDOS_COLUMNS}
-          data={data.filas}
-          getRowId={(fila) => fila.idPedido}
-          emptyMessage="No hay datos que coincidan con los filtros aplicados."
-          ariaLabel="Pedidos incluidos en mÃ¡s rutas"
-        />
+        <div className="reportes-distribucion">
+          <div className="reportes-summary-card">
+            <span className="reportes-summary-label">Pedidos únicos</span>
+            <strong className="reportes-summary-value">
+              {data.reporte.totalPedidos}
+            </strong>
+            <span className="reportes-summary-meta">
+              Tasa de incumplimiento: {data.reporte.tasaIncumplimiento.toFixed(2)}%
+            </span>
+          </div>
+          <section className="reportes-export-section">
+            <h2>Por tipo de entrega</h2>
+            <DataTable
+              columns={TIPO_COLUMNS}
+              data={data.reporte.porTipo}
+              getRowId={(fila) => fila.etiqueta}
+              emptyMessage="No hay datos para este reporte."
+              ariaLabel="Pedidos por tipo de entrega"
+            />
+          </section>
+          <section className="reportes-export-section">
+            <h2>Por urgencia</h2>
+            <DataTable
+              columns={PRIORIDAD_COLUMNS}
+              data={data.reporte.porPrioridad}
+              getRowId={(fila) => fila.etiqueta}
+              emptyMessage="No hay datos para este reporte."
+              ariaLabel="Pedidos por urgencia"
+            />
+          </section>
+        </div>
       );
     }
 
@@ -656,7 +690,12 @@ export function ReportesPage() {
       return <div className="page-loading">Cargando reporte...</div>;
     }
 
-    if (data.filas.length === 0) {
+    const vacio =
+      data.tipo === 'pedidos'
+        ? data.reporte.totalPedidos === 0
+        : data.filas.length === 0;
+
+    if (vacio && data.tipo !== 'pedidos') {
       return (
         <div className="table-empty">
           No hay datos que coincidan con los filtros aplicados.
@@ -675,10 +714,18 @@ export function ReportesPage() {
 
     if (data.tipo === 'pedidos') {
       return (
-        <PedidosMasGestionadosChart
-          data={data.filas}
-          isLoading={isLoading}
-        />
+        <div className="reportes-distribucion">
+          <div className="reportes-summary-card">
+            <span className="reportes-summary-label">Pedidos únicos</span>
+            <strong className="reportes-summary-value">
+              {data.reporte.totalPedidos}
+            </strong>
+            <span className="reportes-summary-meta">
+              Tasa de incumplimiento: {data.reporte.tasaIncumplimiento.toFixed(2)}%
+            </span>
+          </div>
+          <PedidosPorTipoUrgenciaCharts data={data.reporte} isLoading={isLoading} />
+        </div>
       );
     }
 
@@ -765,7 +812,9 @@ export function ReportesPage() {
     !isLoading &&
     !error &&
     data !== null &&
-    data.filas.length > 0 &&
+    (data.tipo === 'pedidos'
+      ? data.reporte.totalPedidos > 0
+      : data.filas.length > 0) &&
     !isExporting &&
     !isExportingAll;
 
@@ -787,7 +836,11 @@ export function ReportesPage() {
         </div>
       </header>
 
-      <ReportesFiltersBar filters={filters} onChange={setFilters} />
+      <ReportesFiltersBar
+        filters={filters}
+        onChange={setFilters}
+        mostrarPrioridad={activeTab !== 'pedidos'}
+      />
 
       <div className="reportes-tabs" role="tablist">
         {TABS.map((tab) => (
@@ -938,10 +991,12 @@ export function ReportesPage() {
                 />
               </section>
               <section className="reportes-export-section">
-                <PedidosMasGestionadosChart
-                  data={exportAllData.pedidos}
-                  isLoading={false}
-                />
+                <div className="reportes-summary-card">
+                  <span className="reportes-summary-label">Pedidos únicos</span>
+                  <strong className="reportes-summary-value">{exportAllData.pedidos.totalPedidos}</strong>
+                  <span className="reportes-summary-meta">Tasa de incumplimiento: {exportAllData.pedidos.tasaIncumplimiento.toFixed(2)}%</span>
+                </div>
+                <PedidosPorTipoUrgenciaCharts data={exportAllData.pedidos} isLoading={false} />
               </section>
               <section className="reportes-export-section">
                 <TopIncumplimientoChart
@@ -974,3 +1029,6 @@ export function ReportesPage() {
     </div>
   );
 }
+
+
+

@@ -16,7 +16,7 @@ function crearRepo(
   return {
     findCentrosAutorizados: vi.fn().mockResolvedValue(centros),
     listarRutasPorCentro: vi.fn(),
-    listarPedidosMasGestionados: vi.fn(),
+    listarPedidosParaDistribucion: vi.fn(),
     listarIncumplimientos: vi.fn<
       () => Promise<PedidoIncumplimientoDatos[]>
     >(),

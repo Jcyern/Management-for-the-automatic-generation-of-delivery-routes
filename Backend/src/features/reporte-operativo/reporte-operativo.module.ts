@@ -8,9 +8,9 @@ import {
 } from './application/ports/ReporteRepositoryPort.js';
 import { CompararReprogramadoresUseCase } from './application/use-cases/CompararReprogramadoresUseCase.js';
 import { CompararRutasUseCase } from './application/use-cases/CompararRutasUseCase.js';
-import { ListarPedidosMasGestionadosUseCase } from './application/use-cases/ListarPedidosMasGestionadosUseCase.js';
 import { ListarRutasPorCentroUseCase } from './application/use-cases/ListarRutasPorCentroUseCase.js';
 import { ListarRutasValidadasUseCase } from './application/use-cases/ListarRutasValidadasUseCase.js';
+import { ObtenerPedidosPorTipoUrgenciaUseCase } from './application/use-cases/ObtenerPedidosPorTipoUrgenciaUseCase.js';
 import { ObtenerRendimientoRepartidoresUseCase } from './application/use-cases/ObtenerRendimientoRepartidoresUseCase.js';
 import { ObtenerTopIncumplimientoUseCase } from './application/use-cases/ObtenerTopIncumplimientoUseCase.js';
 
@@ -27,9 +27,9 @@ import { ObtenerTopIncumplimientoUseCase } from './application/use-cases/Obtener
       inject: [REPORTE_REPOSITORY],
     },
     {
-      provide: ListarPedidosMasGestionadosUseCase,
+      provide: ObtenerPedidosPorTipoUrgenciaUseCase,
       useFactory: (repo: ReporteRepositoryPort) =>
-        new ListarPedidosMasGestionadosUseCase(repo),
+        new ObtenerPedidosPorTipoUrgenciaUseCase(repo),
       inject: [REPORTE_REPOSITORY],
     },
     {

@@ -20,7 +20,7 @@ const datos: CentroComparativaDatos[] = [
         idZona: 10,
         zona: 'Vedado',
         prioridad: 'media',
-        tipoEntrega: 'sin_clasificar',
+        tipoEntrega: 'documentos',
         idRuta: 1,
       },
       {
@@ -42,7 +42,7 @@ function crearRepo(
   return {
     findCentrosAutorizados: vi.fn().mockResolvedValue(autorizados),
     listarRutasPorCentro: vi.fn(),
-    listarPedidosMasGestionados: vi.fn(),
+    listarPedidosParaDistribucion: vi.fn(),
     listarIncumplimientos: vi.fn(),
     listarReprogramadores: vi.fn(),
     listarRutasValidadas: vi.fn(),
@@ -110,3 +110,4 @@ describe('CompararRutasUseCase', () => {
     ).rejects.toThrow('al menos un centro');
   });
 });
+

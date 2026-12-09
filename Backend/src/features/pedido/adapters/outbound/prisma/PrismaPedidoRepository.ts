@@ -46,8 +46,6 @@ const TIPO_ENTREGA_DESDE_PRISMA: Record<TipoPedido, TipoEntregaPedido> = {
   [TipoPedido.Paqueteria]: 'paqueteria',
   [TipoPedido.Documentos]: 'documentos',
   [TipoPedido.Perecederos]: 'perecederos',
-  // Historical database value; the current contract does not expose it.
-  [TipoPedido.Sin_Clasificar]: 'paqueteria',
 };
 
 const ESTADO_A_PRISMA: Record<EstadoPedidoDominio, EstadoPedido> = {
