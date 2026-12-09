@@ -1,0 +1,44 @@
+
+.pedido-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.pedido-form .form-row {
+  display: flex;
+  gap: 1rem;
+  width: 100%;
+}
+
+.pedido-form .form-row--split > .form-group {
+  flex: 1;
+  min-width: 0; 
+}
+
+.pedido-form .form-hint {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+  margin-top: 0.2rem;
+}
+
+.pedido-form .form-error {
+  font-size: 0.78rem;
+  color: #c53030;
+  margin-top: 0.2rem;
+}
+
+.pedido-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.pedido-form-actions .btn-secondary,
+.pedido-form-actions .btn-primary {
+  padding: 0.65rem 1.25rem;
+  font-size: 0.9rem;
+}

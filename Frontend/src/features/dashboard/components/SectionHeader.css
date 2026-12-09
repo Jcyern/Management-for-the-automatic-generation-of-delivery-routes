@@ -1,0 +1,17 @@
+.section-header {
+  margin-bottom: 1rem;
+  margin-top: 2rem;
+}
+
+.section-header-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--color-text-main);
+  margin: 0;
+}
+
+.section-header-subtitle {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  margin: 0.25rem 0 0 0;
+}

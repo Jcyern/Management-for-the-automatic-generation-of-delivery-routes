@@ -1,0 +1,79 @@
+.asignar-repartidores-hint {
+  display: block;
+  font-size: 0.85rem;
+  color: #718096;
+  margin: 0 0 1rem;
+}
+
+.asignar-repartidores-vacio {
+  display: block;
+  font-size: 0.9rem;
+  color: #718096;
+  font-style: italic;
+}
+
+.asignar-repartidores-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.asignar-repartidores-tabla th,
+.asignar-repartidores-tabla td {
+  text-align: left;
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid #edf2f7;
+}
+
+.asignar-repartidores-tabla th {
+  background: #f7fafc;
+  color: #4a5568;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.asignar-repartidores-tabla tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.asignar-repartidores-btn {
+  padding: 0.4rem 0.75rem;
+  border: 1px solid #4ecdc4;
+  border-radius: 6px;
+  background: transparent;
+  color: #2ba89e;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.asignar-repartidores-btn:hover:not(:disabled) {
+  background: #4ecdc4;
+  color: white;
+}
+
+.asignar-repartidores-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.asignar-repartidores-error,
+.asignar-repartidores-ok {
+  display: block;
+  font-size: 0.85rem;
+  margin-bottom: 0.75rem;
+}
+
+.asignar-repartidores-error {
+  color: #c53030;
+}
+
+.asignar-repartidores-ok {
+  color: #15803d;
+}
