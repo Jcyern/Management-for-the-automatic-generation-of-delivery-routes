@@ -33,6 +33,12 @@ lerna-debug.log*
 .env.*
 !.env.example
 
+# Respaldos locales de base de datos (pueden contener datos reales)
+Backend/.backups/
+
+# Respaldos locales de base de datos (pueden contener datos reales)
+Backend/.backups/
+
 # Sistema operativo
 .DS_Store
 Thumbs.db
@@ -75,5 +81,3 @@ skills-lock.json
 
 *.db
 /generated/prisma
-Backend
-Frontend
