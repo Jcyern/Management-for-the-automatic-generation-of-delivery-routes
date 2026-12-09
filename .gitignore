@@ -74,3 +74,6 @@ AGENTS.md
 skills-lock.json
 
 *.db
+/generated/prisma
+Backend
+Frontend
