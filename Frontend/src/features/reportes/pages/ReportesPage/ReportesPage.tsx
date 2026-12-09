@@ -1,0 +1,703 @@
+import { useEffect, useState } from 'react';
+import { BarChart3, Download, GitCompareArrows } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import {
+  DataTable,
+  type DataTableColumn,
+} from '../../../../components/common/DataTable';
+import { ViewToggle } from '../../../../components/common/ViewToggle';
+import { ApiError } from '../../../../lib/apiClient';
+import { exportToPdf } from '../../../../utils/pdfExport';
+import {
+  PedidosMasGestionadosChart,
+  RendimientoRepartidoresChart,
+  RutasPorCentroChart,
+  RutasValidadasChart,
+} from '../../components/ReportCharts';
+import { ReportesFiltersBar } from '../../components/ReportesFiltersBar';
+import { reportesService } from '../../services/reportesService';
+import type {
+  PedidoMasGestionadoReporte,
+  RendimientoRepartidorReporte,
+  ReporteFilters,
+  RutaPorCentroReporte,
+  RutaValidadaReporte,
+} from '../../types/reporte';
+import '../../../pedidos/components/PedidosTable.css';
+import './ReportesPage.css';
+
+type ReporteTab =
+  | 'rutas-centro'
+  | 'pedidos'
+  | 'validadas'
+  | 'rendimiento';
+
+type ViewMode = 'table' | 'chart';
+
+const VIEW_OPTIONS = [
+  { value: 'table', label: 'Vista de tabla' },
+  { value: 'chart', label: 'Vista de gráfico' },
+] as const;
+
+type ReporteData =
+  | { tipo: 'rutas-centro'; filas: RutaPorCentroReporte[] }
+  | { tipo: 'pedidos'; filas: PedidoMasGestionadoReporte[] }
+  | { tipo: 'validadas'; filas: RutaValidadaReporte[] }
+  | { tipo: 'rendimiento'; filas: RendimientoRepartidorReporte[] };
+
+interface AllReportsData {
+  rutasCentro: RutaPorCentroReporte[];
+  pedidos: PedidoMasGestionadoReporte[];
+  validadas: RutaValidadaReporte[];
+  rendimiento: RendimientoRepartidorReporte[];
+}
+
+const TABS: Array<{ key: ReporteTab; label: string }> = [
+  { key: 'rutas-centro', label: 'Rutas por centro' },
+  { key: 'pedidos', label: 'Pedidos más gestionados' },
+  { key: 'validadas', label: 'Rutas validadas' },
+  { key: 'rendimiento', label: 'Rendimiento de repartidores' },
+];
+
+const ESTADO_RUTA_LABELS: Record<string, string> = {
+  Pendiente: 'Pendiente',
+  En_Curso: 'En curso',
+  Terminada: 'Terminada',
+};
+
+const RUTAS_CENTRO_COLUMNS: DataTableColumn<RutaPorCentroReporte>[] = [
+  {
+    id: 'idRuta',
+    header: 'Ruta',
+    accessor: (fila) => fila.idRuta,
+    render: (fila) => <span className="cell-id">#{fila.idRuta}</span>,
+  },
+  {
+    id: 'centro',
+    header: 'Centro',
+    accessor: (fila) => fila.centro,
+    render: (fila) => <span className="cell-centro">{fila.centro}</span>,
+  },
+  {
+    id: 'creador',
+    header: 'Creador',
+    accessor: (fila) => fila.creador,
+  },
+  {
+    id: 'fecha',
+    header: 'Fecha',
+    accessor: (fila) => new Date(fila.fecha),
+    sortType: 'date',
+    render: (fila) => (
+      <span className="cell-fecha">{formatearFechaHora(fila.fecha)}</span>
+    ),
+  },
+  {
+    id: 'estado',
+    header: 'Estado',
+    accessor: (fila) => fila.estado,
+    render: (fila) => (
+      <span className="badge badge--estado-pendiente">
+        {ESTADO_RUTA_LABELS[fila.estado] ?? fila.estado}
+      </span>
+    ),
+  },
+  {
+    id: 'pedidos',
+    header: 'Pedidos',
+    accessor: (fila) => fila.cantidadPedidos,
+  },
+  {
+    id: 'distribucion',
+    header: 'Distribución',
+    accessor: (fila) => fila.proporcionPedidosTipoEntrega,
+    render: (fila) => `${fila.proporcionPedidosTipoEntrega}%`,
+  },
+  {
+    id: 'zonas',
+    header: 'Zonas',
+    accessor: (fila) => fila.zonas.join(', '),
+    render: (fila) => fila.zonas.join(', ') || 'Sin zonas',
+  },
+];
+
+const PEDIDOS_COLUMNS: DataTableColumn<PedidoMasGestionadoReporte>[] = [
+  {
+    id: 'zona',
+    header: 'Zona',
+    accessor: (fila) => fila.zona,
+    render: (fila) => <span className="cell-centro">{fila.zona}</span>,
+  },
+  {
+    id: 'prioridad',
+    header: 'Prioridad',
+    accessor: (fila) => fila.prioridad,
+    render: (fila) => (
+      <span className={`badge badge--${fila.prioridad}`}>
+        {fila.prioridad}
+      </span>
+    ),
+  },
+  {
+    id: 'cantidad',
+    header: 'Pedidos gestionados',
+    accessor: (fila) => fila.cantidad,
+  },
+];
+
+const VALIDADAS_COLUMNS: DataTableColumn<RutaValidadaReporte>[] = [
+  {
+    id: 'idRuta',
+    header: 'Ruta',
+    accessor: (fila) => fila.idRuta,
+    render: (fila) => <span className="cell-id">#{fila.idRuta}</span>,
+  },
+  {
+    id: 'centro',
+    header: 'Centro',
+    accessor: (fila) => fila.centro,
+    render: (fila) => <span className="cell-centro">{fila.centro}</span>,
+  },
+  {
+    id: 'revisor',
+    header: 'Revisor',
+    accessor: (fila) => fila.revisor,
+  },
+  {
+    id: 'fecha',
+    header: 'Fecha',
+    accessor: (fila) => new Date(fila.fecha),
+    sortType: 'date',
+    render: (fila) => (
+      <span className="cell-fecha">{formatearFechaHora(fila.fecha)}</span>
+    ),
+  },
+  {
+    id: 'resultado',
+    header: 'Resultado',
+    accessor: (fila) => (fila.aprobada ? 'Aprobada' : 'Rechazada'),
+    render: (fila) => (
+      <span
+        className={`badge ${
+          fila.aprobada
+            ? 'badge--estado-entregado'
+            : 'badge--estado-fallido'
+        }`}
+      >
+        {fila.aprobada ? 'Aprobada' : 'Rechazada'}
+      </span>
+    ),
+  },
+  {
+    id: 'observaciones',
+    header: 'Observaciones',
+    accessor: (fila) => fila.observaciones ?? '',
+    render: (fila) => fila.observaciones || 'Sin observaciones',
+  },
+  {
+    id: 'pedidos',
+    header: 'Pedidos',
+    accessor: (fila) => fila.cantidadPedidos,
+  },
+];
+
+const RENDIMIENTO_COLUMNS: DataTableColumn<RendimientoRepartidorReporte>[] = [
+  {
+    id: 'repartidor',
+    header: 'Repartidor',
+    accessor: (fila) => fila.repartidor,
+    render: (fila) => (
+      <span className="cell-destinatario">{fila.repartidor}</span>
+    ),
+  },
+  {
+    id: 'rutasAsignadas',
+    header: 'Rutas asignadas',
+    accessor: (fila) => fila.rutasAsignadas,
+  },
+  {
+    id: 'paradasAsignadas',
+    header: 'Paradas asignadas',
+    accessor: (fila) => fila.paradasAsignadas,
+  },
+  {
+    id: 'paradasEnTiempo',
+    header: 'Paradas en tiempo',
+    accessor: (fila) => fila.paradasEnTiempo,
+  },
+  {
+    id: 'tasaATiempo',
+    header: 'Tasa a tiempo',
+    accessor: (fila) => fila.tasaATiempo,
+    render: (fila) => (
+      <span className={`reporte-rate ${claseTasa(fila.tasaATiempo)}`}>
+        {fila.tasaATiempo.toFixed(2)}%
+      </span>
+    ),
+  },
+];
+
+function formatearFechaHora(valor: string): string {
+  return new Date(valor).toLocaleString('es-ES', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function claseTasa(tasa: number): string {
+  if (tasa >= 90) return 'reporte-rate--good';
+  if (tasa >= 70) return 'reporte-rate--warn';
+  return 'reporte-rate--bad';
+}
+
+function fechaArchivo(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function resumenFiltros(filters: ReporteFilters): string {
+  const partes: string[] = [];
+
+  partes.push(
+    filters.idCentro
+      ? `Centro #${filters.idCentro}`
+      : 'Todos los centros',
+  );
+  partes.push(
+    filters.prioridad
+      ? `Prioridad ${filters.prioridad}`
+      : 'Todas las prioridades',
+  );
+  if (filters.fechaDesde) partes.push(`Desde ${filters.fechaDesde}`);
+  if (filters.fechaHasta) partes.push(`Hasta ${filters.fechaHasta}`);
+
+  return partes.join(' · ');
+}
+
+async function cargarTodosLosReportes(
+  filters: ReporteFilters,
+): Promise<AllReportsData> {
+  const [rutasCentro, pedidos, validadas, rendimiento] =
+    await Promise.all([
+      reportesService.getRutasPorCentro(filters),
+      reportesService.getPedidosMasGestionados(filters),
+      reportesService.getRutasValidadas(filters),
+      reportesService.getRendimientoRepartidores(filters),
+    ]);
+
+  return { rutasCentro, pedidos, validadas, rendimiento };
+}
+
+function esperarRenderizadoPdf(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setTimeout(resolve, 120);
+      });
+    });
+  });
+}
+
+/**
+ * Page that displays the four operational reports with shared filters,
+ * sortable tables, charts and PDF export.
+ */
+export function ReportesPage() {
+  const [activeTab, setActiveTab] = useState<ReporteTab>('rutas-centro');
+  const [viewMode, setViewMode] = useState<ViewMode>('table');
+  const [filters, setFilters] = useState<ReporteFilters>({});
+  const [data, setData] = useState<ReporteData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
+  const [isExportingAll, setIsExportingAll] = useState(false);
+  const [exportAllData, setExportAllData] =
+    useState<AllReportsData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      setIsLoading(true);
+      setError(null);
+
+      try {
+        let result: ReporteData;
+
+        switch (activeTab) {
+          case 'rutas-centro':
+            result = {
+              tipo: 'rutas-centro',
+              filas: await reportesService.getRutasPorCentro(filters),
+            };
+            break;
+          case 'pedidos':
+            result = {
+              tipo: 'pedidos',
+              filas:
+                await reportesService.getPedidosMasGestionados(filters),
+            };
+            break;
+          case 'validadas':
+            result = {
+              tipo: 'validadas',
+              filas: await reportesService.getRutasValidadas(filters),
+            };
+            break;
+          case 'rendimiento':
+            result = {
+              tipo: 'rendimiento',
+              filas:
+                await reportesService.getRendimientoRepartidores(filters),
+            };
+            break;
+        }
+
+        if (!cancelled) setData(result);
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError
+              ? err.message
+              : 'No se pudieron cargar los reportes',
+          );
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    }
+
+    load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, filters]);
+
+  const renderTabla = () => {
+    if (!data) return null;
+
+    if (data.tipo === 'rutas-centro') {
+      return (
+        <DataTable
+          columns={RUTAS_CENTRO_COLUMNS}
+          data={data.filas}
+          getRowId={(fila) => fila.idRuta}
+          emptyMessage="No hay datos que coincidan con los filtros aplicados."
+          ariaLabel="Rutas por centro"
+        />
+      );
+    }
+
+    if (data.tipo === 'pedidos') {
+      return (
+        <DataTable
+          columns={PEDIDOS_COLUMNS}
+          data={data.filas}
+          getRowId={(fila) => `${fila.zona}-${fila.prioridad}`}
+          emptyMessage="No hay datos que coincidan con los filtros aplicados."
+          ariaLabel="Pedidos más gestionados"
+        />
+      );
+    }
+
+    if (data.tipo === 'validadas') {
+      return (
+        <DataTable
+          columns={VALIDADAS_COLUMNS}
+          data={data.filas}
+          getRowId={(fila) => fila.idRuta}
+          emptyMessage="No hay datos que coincidan con los filtros aplicados."
+          ariaLabel="Rutas validadas"
+        />
+      );
+    }
+
+    return (
+      <DataTable
+        columns={RENDIMIENTO_COLUMNS}
+        data={data.filas}
+        getRowId={(fila) => fila.idRepartidor}
+        emptyMessage="No hay datos que coincidan con los filtros aplicados."
+        ariaLabel="Rendimiento de repartidores"
+      />
+    );
+  };
+
+  const renderGraficos = () => {
+    if (!data) {
+      return <div className="page-loading">Cargando reporte...</div>;
+    }
+
+    if (data.filas.length === 0) {
+      return (
+        <div className="table-empty">
+          No hay datos que coincidan con los filtros aplicados.
+        </div>
+      );
+    }
+
+    if (data.tipo === 'rutas-centro') {
+      return (
+        <RutasPorCentroChart
+          data={data.filas}
+          isLoading={isLoading}
+        />
+      );
+    }
+
+    if (data.tipo === 'pedidos') {
+      return (
+        <PedidosMasGestionadosChart
+          data={data.filas}
+          isLoading={isLoading}
+        />
+      );
+    }
+
+    if (data.tipo === 'validadas') {
+      return (
+        <RutasValidadasChart
+          data={data.filas}
+          isLoading={isLoading}
+        />
+      );
+    }
+
+    return (
+      <RendimientoRepartidoresChart
+        data={data.filas}
+        isLoading={isLoading}
+      />
+    );
+  };
+
+  const handleExport = async () => {
+    setIsExporting(true);
+    setExportError(null);
+
+    try {
+      await exportToPdf(
+        'reportes-export',
+        `reporte-${activeTab}-${fechaArchivo()}`,
+      );
+    } catch (err) {
+      setExportError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo generar el PDF del reporte.',
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleExportAll = async () => {
+    setIsExportingAll(true);
+    setExportError(null);
+
+    try {
+      const allData = await cargarTodosLosReportes(filters);
+      setExportAllData(allData);
+      await esperarRenderizadoPdf();
+      await exportToPdf(
+        'reportes-export-all',
+        `reportes-operacionales-${fechaArchivo()}`,
+      );
+    } catch (err) {
+      setExportError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo generar el PDF completo de los reportes.',
+      );
+    } finally {
+      setExportAllData(null);
+      setIsExportingAll(false);
+    }
+  };
+
+  const canExport =
+    !isLoading &&
+    !error &&
+    data !== null &&
+    data.filas.length > 0 &&
+    !isExporting &&
+    !isExportingAll;
+
+  const canExportAll =
+    !isLoading && !error && !isExporting && !isExportingAll;
+
+  return (
+    <div className="reportes-page">
+      <header className="reportes-header">
+        <div>
+          <h1 className="page-title">
+            <BarChart3 size={24} />
+            <span>Reportes operacionales</span>
+          </h1>
+          <p className="page-subtitle">
+            Consulta rutas, pedidos y desempeño de repartidores.
+          </p>
+        </div>
+      </header>
+
+      <ReportesFiltersBar filters={filters} onChange={setFilters} />
+
+      <div className="reportes-tabs" role="tablist">
+        {TABS.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.key}
+            className={`reportes-tab ${
+              activeTab === tab.key ? 'reportes-tab--active' : ''
+            }`}
+            onClick={() => setActiveTab(tab.key)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="reportes-toolbar">
+        <Link
+          className="btn-secondary"
+          to="/dashboard/reportes/comparativa"
+        >
+          <GitCompareArrows size={16} />
+          Comparar centros
+        </Link>
+        <div className="reportes-toolbar-actions">
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={handleExport}
+            disabled={!canExport}
+            title="Descargar solo el reporte visible"
+          >
+            <Download size={16} />
+            {isExporting ? 'Generando PDF...' : 'PDF de esta vista'}
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={handleExportAll}
+            disabled={!canExportAll}
+            title="Descargar los cuatro reportes operacionales en un solo PDF"
+          >
+            <Download size={16} />
+            {isExportingAll ? 'Generando PDF completo...' : 'PDF completo'}
+          </button>
+          <ViewToggle
+            value={viewMode}
+            options={VIEW_OPTIONS}
+            ariaLabel="Cambiar la visualización del reporte"
+            onChange={setViewMode}
+          />
+        </div>
+      </div>
+
+      {error && <div className="alert-error">{error}</div>}
+      {exportError && <div className="alert-error">{exportError}</div>}
+
+      <div id="reportes-export" className="reportes-export">
+        {!error &&
+          (viewMode === 'table' ? (
+            isLoading ? (
+              <div className="page-loading">Cargando reporte...</div>
+            ) : (
+              renderTabla()
+            )
+          ) : (
+            renderGraficos()
+          ))}
+      </div>
+
+      {exportAllData && (
+        <div
+          id="reportes-export-all"
+          className="reportes-export-sheet"
+          aria-hidden="true"
+        >
+          <header className="reportes-export-sheet-header">
+            <h1>Reportes operacionales</h1>
+            <p>Generado el {new Date().toLocaleString('es-ES')}</p>
+            <p>{resumenFiltros(filters)}</p>
+          </header>
+
+          {viewMode === 'table' ? (
+            <>
+              <section className="reportes-export-section">
+                <h2>Rutas por centro</h2>
+                <DataTable
+                  columns={RUTAS_CENTRO_COLUMNS}
+                  data={exportAllData.rutasCentro}
+                  getRowId={(fila) => fila.idRuta}
+                  emptyMessage="No hay datos para este reporte."
+                />
+              </section>
+              <section className="reportes-export-section">
+                <h2>Pedidos más gestionados</h2>
+                <DataTable
+                  columns={PEDIDOS_COLUMNS}
+                  data={exportAllData.pedidos}
+                  getRowId={(fila) => `${fila.zona}-${fila.prioridad}`}
+                  emptyMessage="No hay datos para este reporte."
+                />
+              </section>
+              <section className="reportes-export-section">
+                <h2>Rutas validadas</h2>
+                <DataTable
+                  columns={VALIDADAS_COLUMNS}
+                  data={exportAllData.validadas}
+                  getRowId={(fila) => fila.idRuta}
+                  emptyMessage="No hay datos para este reporte."
+                />
+              </section>
+              <section className="reportes-export-section">
+                <h2>Rendimiento de repartidores</h2>
+                <DataTable
+                  columns={RENDIMIENTO_COLUMNS}
+                  data={exportAllData.rendimiento}
+                  getRowId={(fila) => fila.idRepartidor}
+                  emptyMessage="No hay datos para este reporte."
+                />
+              </section>
+            </>
+          ) : (
+            <>
+              <section className="reportes-export-section">
+                <RutasPorCentroChart
+                  data={exportAllData.rutasCentro}
+                  isLoading={false}
+                />
+              </section>
+              <section className="reportes-export-section">
+                <PedidosMasGestionadosChart
+                  data={exportAllData.pedidos}
+                  isLoading={false}
+                />
+              </section>
+              <section className="reportes-export-section">
+                <RutasValidadasChart
+                  data={exportAllData.validadas}
+                  isLoading={false}
+                />
+              </section>
+              <section className="reportes-export-section">
+                <RendimientoRepartidoresChart
+                  data={exportAllData.rendimiento}
+                  isLoading={false}
+                />
+              </section>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

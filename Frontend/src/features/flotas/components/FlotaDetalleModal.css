@@ -1,0 +1,46 @@
+.flota-detalle-seccion + .flota-detalle-seccion {
+  margin-top: 1.5rem;
+}
+
+.flota-detalle-titulo {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #2d3748;
+  margin: 0 0 0.6rem;
+}
+
+.flota-detalle-vacio {
+  font-size: 0.88rem;
+  color: #718096;
+  font-style: italic;
+  margin: 0;
+}
+
+.flota-detalle-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.flota-detalle-tabla th,
+.flota-detalle-tabla td {
+  text-align: left;
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid #edf2f7;
+}
+
+.flota-detalle-tabla th {
+  background: #f7fafc;
+  color: #4a5568;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.flota-detalle-tabla tbody tr:last-child td {
+  border-bottom: none;
+}

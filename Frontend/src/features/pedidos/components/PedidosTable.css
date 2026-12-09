@@ -1,0 +1,204 @@
+
+.table-wrapper {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.table-empty {
+  padding: 3rem;
+  text-align: center;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  font-size: 0.9rem;
+}
+
+.pedidos-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.pedidos-table thead {
+  background: var(--color-surface-low);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.pedidos-table th {
+  text-align: left;
+  padding: 0.85rem 1rem;
+  font-weight: 600;
+  color: #4a5568;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  user-select: none;
+}
+
+.pedidos-table th.sortable {
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.pedidos-table th.sortable:hover {
+  color: var(--color-primary);
+}
+
+.th-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.pedidos-table tbody tr {
+  border-bottom: 1px solid var(--color-border);
+  transition: background 0.12s;
+}
+
+.pedidos-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.pedidos-table tbody tr:hover {
+  background: var(--color-bg-stage);
+}
+
+.pedidos-table td {
+  padding: 0.85rem 1rem;
+  color: var(--color-text-main);
+  vertical-align: middle;
+}
+
+.cell-id {
+  font-family: monospace;
+  font-size: 0.85rem;
+  color: #4a5568;
+}
+
+.cell-centro {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-primary-dark);
+  white-space: nowrap;
+}
+
+.cell-destinatario {
+  font-weight: 600;
+  color: var(--color-text-main);
+}
+
+.pedidos-table .cell-ubicacion {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.1rem;
+}
+
+.pedidos-table .cell-direccion {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+.pedidos-table .cell-coords {
+  font-family: monospace;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+  background: var(--color-surface-low);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0.05rem 0.35rem;
+  white-space: nowrap;
+}
+
+.cell-fecha {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge--baja {
+  background: var(--color-border);
+  color: #4a5568;
+}
+
+.badge--media {
+  background: rgba(255, 230, 109, 0.35);
+  color: #7a5c00;
+}
+
+.badge--urgente {
+  background: rgba(255, 107, 107, 0.18);
+  color: #c53030;
+}
+
+.badge--estado-pendiente {
+  background: #ebf8ff;
+  color: #2b6cb0;
+}
+
+.badge--estado-en_ruta {
+  background: rgba(78, 205, 196, 0.18);
+  color: var(--color-primary-dark);
+}
+
+.badge--estado-entregado {
+  background: #c6f6d5;
+  color: #276749;
+}
+
+.badge--estado-fallido {
+  background: #fed7d7;
+  color: #822727;
+}
+
+.cell-actions {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.table-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.btn-icon:hover {
+  color: var(--color-primary-dark);
+  border-color: var(--color-primary);
+  background: var(--color-surface-low);
+}
+
+.btn-icon--danger:hover {
+  color: var(--color-alert);
+  border-color: var(--color-alert);
+}
