@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   EyeOff,
+  Map as MapaIcon,
   Pencil,
   Play,
   Route,
@@ -19,12 +20,13 @@ import { useCentrosPedido } from '../../../pedidos/hooks/useCentrosPedido';
 import { rutasService } from '../../services/rutasService';
 import { AsignarRutaForm } from '../../components/AsignarRutaForm';
 import { EjecutarRutaModal } from '../../components/EjecutarRutaModal';
+import { MapaRuta } from '../../components/MapaRuta';
 import { IniciarRutaForm } from '../../components/IniciarRutaForm';
 import { ValidarRutaModal } from '../../components/ValidarRutaModal';
 import { NotificacionRutaRechazada } from '../../components/NotificacionRutaRechazada';
 import { useVehiculos } from '../../../vehiculos/hooks/useVehiculos';
 import type { Pedido } from '../../../pedidos/types/pedido';
-import type { EstadoRuta, Ruta } from '../../types/ruta';
+import type { EstadoRuta, Ruta, RutaCentroResumen } from '../../types/ruta';
 import { obtenerEstadoVisualRuta } from '../../utils/estadoRuta';
 import {
   coincideFiltroDisponibilidad,
@@ -88,6 +90,21 @@ function rutaPerteneceAlCentro(ruta: Ruta, centroId: number): boolean {
 }
 
 /**
+ * Finds the distribution center that acts as the route origin.
+ *
+ * The first stop's order carries the center id; if the route has no stops yet,
+ * the order summaries are used as fallback.
+ */
+function obtenerCentroRuta(ruta: Ruta): RutaCentroResumen | null {
+  const centros = ruta.zonasCubiertas.flatMap((zona) => zona.centros ?? []);
+  const idCentro =
+    ruta.paradas?.[0]?.pedidoAsociados[0]?.idCentro ??
+    ruta.pedidos[0]?.idCentro;
+
+  return centros.find((centro) => centro.id === idCentro) ?? centros[0] ?? null;
+}
+
+/**
  * Page for generating and managing delivery routes.
  *
  * Coordinators can select available orders and generate a route. Every role
@@ -123,6 +140,13 @@ export function RutasList() {
   const [startingRuta, setStartingRuta] = useState<Ruta | null>(null);
   const [executingRuta, setExecutingRuta] = useState<Ruta | null>(null);
   const [validatingRuta, setValidatingRuta] = useState<Ruta | null>(null);
+  const [mapaAbierto, setMapaAbierto] = useState<Ruta | null>(null);
+  const [mapaDetalle, setMapaDetalle] = useState<Ruta | null>(null);
+  const [mapaGeometria, setMapaGeometria] = useState<[number, number][] | null>(
+    null,
+  );
+  const [isLoadingMapa, setIsLoadingMapa] = useState(false);
+  const [mapaError, setMapaError] = useState<string | null>(null);
   const [editFecha, setEditFecha] = useState('');
   const [editEstado, setEditEstado] = useState<EstadoRuta>('Pendiente');
   const [rutaAEliminar, setRutaAEliminar] = useState<Ruta | null>(null);
@@ -433,6 +457,40 @@ export function RutasList() {
 
   const closeValidarRuta = () => {
     setValidatingRuta(null);
+  };
+
+  /**
+   * Loads the route detail (the list endpoint does not include stops) and
+   * opens the map modal.
+   */
+  const openMapaRuta = async (ruta: Ruta) => {
+    setMapaAbierto(ruta);
+    setMapaDetalle(null);
+    setMapaGeometria(null);
+    setMapaError(null);
+    setIsLoadingMapa(true);
+    try {
+      const [detalle, geometria] = await Promise.all([
+        rutasService.getById(ruta.id),
+        rutasService.getGeometria(ruta.id).catch(() => null),
+      ]);
+      setMapaDetalle(detalle);
+      setMapaGeometria(geometria?.geometria ?? null);
+    } catch (error) {
+      setMapaError(
+        error instanceof ApiError
+          ? error.message
+          : 'No se pudo cargar el recorrido de la ruta',
+      );
+    } finally {
+      setIsLoadingMapa(false);
+    }
+  };
+
+  const closeMapaRuta = () => {
+    setMapaAbierto(null);
+    setMapaDetalle(null);
+    setMapaGeometria(null);
   };
 
   const handleValidatedRuta = (aprobado: boolean) => {
@@ -1066,6 +1124,15 @@ export function RutasList() {
                   </p>
                 )}
 
+                <button
+                  type="button"
+                  className="btn-secondary ruta-mapa-button"
+                  onClick={() => void openMapaRuta(ruta)}
+                >
+                  <MapaIcon size={15} />
+                  Ver recorrido en el mapa
+                </button>
+
                 {(canAssignRuta ||
                   canModifyRuta(ruta) ||
                   canValidateRuta ||
@@ -1299,6 +1366,28 @@ export function RutasList() {
             {isDeleting ? 'Eliminando...' : 'Eliminar'}
           </button>
         </div>
+      </Modal>
+
+      <Modal
+        className="modal--wide"
+        isOpen={mapaAbierto !== null}
+        title={`Mapa de la ruta #${mapaAbierto?.id ?? ''}`}
+        onClose={closeMapaRuta}
+      >
+        {isLoadingMapa ? (
+          <div className="page-loading">Cargando recorrido...</div>
+        ) : mapaError ? (
+          <div className="alert-error">{mapaError}</div>
+        ) : mapaDetalle ? (
+          <div className="mapa-ruta-container">
+            <MapaRuta
+              key={mapaDetalle.id}
+              paradas={mapaDetalle.paradas ?? []}
+              centro={obtenerCentroRuta(mapaDetalle)}
+              geometria={mapaGeometria}
+            />
+          </div>
+        ) : null}
       </Modal>
     </div>
   );

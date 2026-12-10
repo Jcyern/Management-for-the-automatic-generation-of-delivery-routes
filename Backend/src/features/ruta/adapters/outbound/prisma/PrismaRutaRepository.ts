@@ -40,7 +40,11 @@ const RUTA_RESUMEN_INCLUDE = {
 const RUTA_DETALLE_INCLUDE = {
   logistico: true,
   zonasCubiertas: {
-    include: { centros: { select: { id: true, nombre: true } } },
+    include: {
+      centros: {
+        select: { id: true, nombre: true, latitud: true, longitud: true },
+      },
+    },
   },
   pedidos: true,
   paradas: { orderBy: { orden: 'asc' }, include: { pedidoAsociados: true } },
@@ -59,7 +63,16 @@ type RutaMisRutasRow = Prisma.RutaGetPayload<{
   include: {
     logistico: true;
     zonasCubiertas: {
-      include: { centros: { select: { id: true; nombre: true } } };
+      include: {
+        centros: {
+          select: {
+            id: true;
+            nombre: true;
+            latitud: true;
+            longitud: true;
+          };
+        };
+      };
     };
     paradas: {
       orderBy: { orden: 'asc' };
@@ -531,7 +544,16 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
       include: {
         logistico: true,
         zonasCubiertas: {
-          include: { centros: { select: { id: true, nombre: true } } },
+          include: {
+            centros: {
+              select: {
+                id: true,
+                nombre: true,
+                latitud: true,
+                longitud: true,
+              },
+            },
+          },
         },
         paradas: {
           orderBy: { orden: 'asc' },

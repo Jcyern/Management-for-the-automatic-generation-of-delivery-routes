@@ -104,6 +104,25 @@ describe('rutasService.getById', () => {
   });
 });
 
+describe('rutasService.getGeometria', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('requests the route geometry endpoint', async () => {
+    const geometria = {
+      geometria: [
+        [23.13, -82.38],
+        [23.12, -82.36],
+      ] as [number, number][],
+    };
+    mockRequest.mockResolvedValue(geometria);
+
+    await expect(rutasService.getGeometria(7)).resolves.toBe(geometria);
+    expect(mockRequest).toHaveBeenCalledWith('/ruta/7/geometria');
+  });
+});
+
 describe('rutasService.validate', () => {
   beforeEach(() => {
     vi.clearAllMocks();

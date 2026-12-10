@@ -23,6 +23,8 @@ export interface RutaPedidoResumen {
 export interface RutaCentroResumen {
   id: number;
   nombre?: string;
+  latitud?: number | null;
+  longitud?: number | null;
 }
 
 /**
@@ -70,6 +72,8 @@ export interface RutaPedidoDetalle {
   idZona: number;
   idCentro: number;
   idCoordinador: number;
+  latitud?: number | null;
+  longitud?: number | null;
 }
 
 /** Stop in a route, including its associated order data. */
@@ -81,6 +85,11 @@ export interface RutaParada {
   distanciaDesdeAnteriorKm: number | null;
   tiempoEstimadoMin: number | null;
   pedidoAsociados: RutaPedidoDetalle[];
+}
+
+/** Geometry of a route as `[latitud, longitud]` pairs ready for Leaflet. */
+export interface RutaGeometria {
+  geometria: [number, number][];
 }
 
 /**
