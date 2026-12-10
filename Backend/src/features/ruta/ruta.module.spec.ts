@@ -9,6 +9,7 @@ import { COSTOS_ZONAS_PORT } from './application/ports/CostosZonasPort.js';
 import { RUTA_REPOSITORY } from './application/ports/RutaRepositoryPort.js';
 import { VEHICULO_RUTA_PORT } from './application/ports/VehiculoRutaPort.js';
 import { GenerarRutaUseCase } from './application/use-cases/GenerarRutaUseCase.js';
+import { SolicitarCambioRutaUseCase } from './application/use-cases/SolicitarCambioRutaUseCase.js';
 import { TerminarRutaUseCase } from './application/use-cases/TerminarRutaUseCase.js';
 import { RutaHexModule } from './ruta.module.js';
 
@@ -34,6 +35,9 @@ describe('RutaHexModule', () => {
     );
     expect(moduleRef.get(GenerarRutaUseCase)).toBeInstanceOf(
       GenerarRutaUseCase,
+    );
+    expect(moduleRef.get(SolicitarCambioRutaUseCase)).toBeInstanceOf(
+      SolicitarCambioRutaUseCase,
     );
     expect(moduleRef.get(TerminarRutaUseCase)).toBeInstanceOf(
       TerminarRutaUseCase,

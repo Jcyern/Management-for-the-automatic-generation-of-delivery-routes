@@ -57,6 +57,17 @@ export interface RutaValidacion {
   supervisor?: { idUser: number; nombre: string };
 }
 
+/** Supervisor request asking the coordinator to review balance criteria. */
+export interface SolicitudCambioRutaPayload {
+  cambiarProporcion: boolean;
+  cambiarCantidad: boolean;
+  cambiarZonas: boolean;
+  proporcionSugerida: number | null;
+  cantidadSugerida: number | null;
+  zonasSugeridasIds: number[];
+  observaciones: string | null;
+}
+
 /** Order data displayed inside a route stop. */
 export interface RutaPedidoDetalle {
   id: number;
@@ -137,6 +148,9 @@ export interface RutaCreateInput {
 export interface RutaUpdateInput {
   fechaRealizacion?: string;
   estado?: EstadoRuta;
+  proporcionPedidosTipoEntrega?: number;
+  cantidadTotalPedidos?: number;
+  zonasIds?: number[];
 }
 
 /** Payload accepted by the supervisor route-validation endpoint. */
@@ -144,6 +158,17 @@ export interface RutaValidacionInput {
   fecha: string;
   observaciones?: string;
   aprobadoRechazado: boolean;
+}
+
+/** Payload accepted when a supervisor requests a balance review. */
+export interface SolicitudCambioRutaInput {
+  cambiarProporcion: boolean;
+  cambiarCantidad: boolean;
+  cambiarZonas: boolean;
+  proporcionSugerida?: number;
+  cantidadSugerida?: number;
+  zonasSugeridasIds?: number[];
+  observaciones?: string;
 }
 
 /** Payload accepted when a driver closes a route stop. */

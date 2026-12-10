@@ -7,6 +7,7 @@ import {
   Play,
   Route,
   Settings2,
+  SlidersHorizontal,
   Trash2,
   Truck,
   UserPlus,
@@ -22,10 +23,17 @@ import { EjecutarRutaModal } from '../../components/EjecutarRutaModal';
 import { IniciarRutaForm } from '../../components/IniciarRutaForm';
 import { ValidarRutaModal } from '../../components/ValidarRutaModal';
 import { NotificacionRutaRechazada } from '../../components/NotificacionRutaRechazada';
+import { SolicitarCambioRutaModal } from '../../components/SolicitarCambioRutaModal';
 import { useVehiculos } from '../../../vehiculos/hooks/useVehiculos';
+import { useZonas } from '../../../zonas/hooks/useZonas';
 import type { Pedido } from '../../../pedidos/types/pedido';
 import type { EstadoRuta, Ruta } from '../../types/ruta';
 import { obtenerEstadoVisualRuta } from '../../utils/estadoRuta';
+import {
+  aplicarSolicitudCambioAValores,
+  describirCriteriosSolicitados,
+  parsearSolicitudCambio,
+} from '../../utils/solicitudCambio';
 import {
   coincideFiltroDisponibilidad,
   obtenerDisponibilidadPedido,
@@ -104,6 +112,7 @@ export function RutasList() {
     isLoading: isLoadingVehiculos,
     error: vehiculosError,
   } = useVehiculos(canGenerateRuta);
+  const { zonas, isLoading: isLoadingZonas, error: zonasError } = useZonas();
   const role = user?.role;
 
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
@@ -123,8 +132,12 @@ export function RutasList() {
   const [startingRuta, setStartingRuta] = useState<Ruta | null>(null);
   const [executingRuta, setExecutingRuta] = useState<Ruta | null>(null);
   const [validatingRuta, setValidatingRuta] = useState<Ruta | null>(null);
+  const [requestingRuta, setRequestingRuta] = useState<Ruta | null>(null);
   const [editFecha, setEditFecha] = useState('');
   const [editEstado, setEditEstado] = useState<EstadoRuta>('Pendiente');
+  const [editProporcion, setEditProporcion] = useState('');
+  const [editCantidad, setEditCantidad] = useState('');
+  const [editZonas, setEditZonas] = useState<number[]>([]);
   const [rutaAEliminar, setRutaAEliminar] = useState<Ruta | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showPendingOnly, setShowPendingOnly] = useState(false);
@@ -389,16 +402,79 @@ export function RutasList() {
     !ruta.asignada &&
     (!ruta.validada || ruta.validada.aprobadoRechazado);
 
+  const puedeSolicitarAjuste = (ruta: Ruta) =>
+    canValidateRuta &&
+    ruta.estado === 'Pendiente' &&
+    (!ruta.validada ||
+      (!ruta.validada.aprobadoRechazado &&
+        ruta.validada.idSupervisor === Number(user?.id)));
+
   const openEditRuta = (ruta: Ruta) => {
     setEditingRuta(ruta);
     setEditFecha(toLocalInputValue(ruta.fechaRealizacion));
     setEditEstado(ruta.estado);
+    setEditProporcion(
+      Number.isFinite(ruta.proporcionPedidosTipoEntrega)
+        ? String(ruta.proporcionPedidosTipoEntrega)
+        : '',
+    );
+    setEditCantidad(
+      Number.isFinite(ruta.cantidadTotalPedidos)
+        ? String(ruta.cantidadTotalPedidos)
+        : '',
+    );
+    setEditZonas(ruta.zonasCubiertas.map((zona) => zona.id));
     setActionError(null);
+  };
+
+  const openEditRutaConSolicitud = (ruta: Ruta) => {
+    openEditRuta(ruta);
+    const solicitud = parsearSolicitudCambio(ruta.validada?.observaciones);
+    if (!solicitud) return;
+
+    const valores = aplicarSolicitudCambioAValores(solicitud, {
+      proporcion: Number.isFinite(ruta.proporcionPedidosTipoEntrega)
+        ? String(ruta.proporcionPedidosTipoEntrega)
+        : '',
+      cantidad: Number.isFinite(ruta.cantidadTotalPedidos)
+        ? String(ruta.cantidadTotalPedidos)
+        : '',
+      zonasIds: ruta.zonasCubiertas.map((zona) => zona.id),
+    });
+
+    setEditProporcion(valores.proporcion);
+    setEditCantidad(valores.cantidad);
+    setEditZonas(valores.zonasIds);
   };
 
   const closeEditRuta = () => {
     setEditingRuta(null);
     setEditFecha('');
+    setEditProporcion('');
+    setEditCantidad('');
+    setEditZonas([]);
+  };
+
+  const toggleEditZona = (idZona: number) => {
+    setEditZonas((actuales) =>
+      actuales.includes(idZona)
+        ? actuales.filter((id) => id !== idZona)
+        : [...actuales, idZona],
+    );
+  };
+
+  const openRequestCambio = (ruta: Ruta) => {
+    setRequestingRuta(ruta);
+    setActionError(null);
+  };
+
+  const closeRequestCambio = () => {
+    setRequestingRuta(null);
+  };
+
+  const handleRequestedCambio = () => {
+    setRequestingRuta(null);
+    setReloadKey((key) => key + 1);
   };
 
   const openAssignRuta = (ruta: Ruta) => {
@@ -467,12 +543,30 @@ export function RutasList() {
     event.preventDefault();
     if (!editingRuta) return;
 
+    const proporcion = Number(editProporcion);
+    const cantidad = Number(editCantidad);
+    if (
+      !Number.isFinite(proporcion) ||
+      proporcion < 1 ||
+      proporcion > 100 ||
+      !Number.isFinite(cantidad) ||
+      cantidad < 1
+    ) {
+      setActionError(
+        'La proporción debe estar entre 1 y 100 y la cantidad de pedidos debe ser mayor que cero.',
+      );
+      return;
+    }
+
     setIsSaving(true);
     setActionError(null);
     try {
       await rutasService.update(editingRuta.id, {
         fechaRealizacion: new Date(editFecha).toISOString(),
         estado: editEstado,
+        proporcionPedidosTipoEntrega: proporcion,
+        cantidadTotalPedidos: cantidad,
+        zonasIds: editZonas,
       });
       closeEditRuta();
       setReloadKey((key) => key + 1);
@@ -591,7 +685,7 @@ export function RutasList() {
         <section className="ruta-notificaciones">
           <header className="rutas-section-header">
             <h2 className="rutas-section-title">
-              Rutas rechazadas por supervisión
+              Rechazos y ajustes solicitados por supervisión
             </h2>
             <span className="rutas-count">
               {notificacionesRechazo.length}
@@ -602,6 +696,8 @@ export function RutasList() {
               <NotificacionRutaRechazada
                 key={ruta.id}
                 ruta={ruta}
+                zonas={zonas}
+                onEdit={() => openEditRutaConSolicitud(ruta)}
                 onDelete={() => handleDeleteRuta(ruta)}
                 onDismiss={() => handleDismissRejection(ruta)}
               />
@@ -1055,6 +1151,10 @@ export function RutasList() {
                     <dd>{ruta.cantidadTotalPedidos}</dd>
                   </div>
                   <div>
+                    <dt>Clasificados</dt>
+                    <dd>{ruta.proporcionPedidosTipoEntrega}%</dd>
+                  </div>
+                  <div>
                     <dt>Zonas</dt>
                     <dd>{ruta.zonasCubiertas.length}</dd>
                   </div>
@@ -1062,7 +1162,16 @@ export function RutasList() {
 
                 {ruta.validada?.observaciones && (
                   <p className="ruta-item-observaciones">
-                    {ruta.validada.observaciones}
+                    {(() => {
+                      const solicitud = parsearSolicitudCambio(
+                        ruta.validada?.observaciones,
+                      );
+                      if (!solicitud) return ruta.validada?.observaciones;
+                      return `Ajuste solicitado: ${describirCriteriosSolicitados(
+                        solicitud,
+                        zonas,
+                      ).join(' · ')}`;
+                    })()}
                   </p>
                 )}
 
@@ -1110,6 +1219,17 @@ export function RutasList() {
                           <CheckCircle2 size={15} />
                         </button>
                       )}
+                    {puedeSolicitarAjuste(ruta) && (
+                      <button
+                        type="button"
+                        className="btn-icon"
+                        title="Solicitar ajuste de equilibrio"
+                        aria-label={`Solicitar ajuste de equilibrio para la ruta ${ruta.id}`}
+                        onClick={() => openRequestCambio(ruta)}
+                      >
+                        <SlidersHorizontal size={15} />
+                      </button>
+                    )}
                     {canValidateRuta && !ignoredRouteIds.has(ruta.id) && (
                       <button
                         type="button"
@@ -1220,6 +1340,21 @@ export function RutasList() {
       </Modal>
 
       <Modal
+        isOpen={requestingRuta !== null}
+        title={`Solicitar ajuste de equilibrio · Ruta #${requestingRuta?.id ?? ''}`}
+        onClose={closeRequestCambio}
+      >
+        {requestingRuta && (
+          <SolicitarCambioRutaModal
+            key={requestingRuta.id}
+            ruta={requestingRuta}
+            onRequested={handleRequestedCambio}
+            onCancel={closeRequestCambio}
+          />
+        )}
+      </Modal>
+
+      <Modal
         isOpen={editingRuta !== null}
         title={`Editar ruta #${editingRuta?.id ?? ''}`}
         onClose={closeEditRuta}
@@ -1253,6 +1388,63 @@ export function RutasList() {
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="ruta-proporcion">
+              Proporción de pedidos clasificados (%)
+            </label>
+            <input
+              id="ruta-proporcion"
+              type="number"
+              min={1}
+              max={100}
+              value={editProporcion}
+              onChange={(event) => setEditProporcion(event.target.value)}
+              disabled={isSaving}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="ruta-cantidad">Cantidad total de pedidos</label>
+            <input
+              id="ruta-cantidad"
+              type="number"
+              min={1}
+              value={editCantidad}
+              onChange={(event) => setEditCantidad(event.target.value)}
+              disabled={isSaving}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <span>Zonas cubiertas</span>
+            {isLoadingZonas ? (
+              <p className="ruta-edit-zonas-status">Cargando zonas...</p>
+            ) : zonasError ? (
+              <p className="alert-error">{zonasError}</p>
+            ) : zonas.length === 0 ? (
+              <p className="ruta-edit-zonas-status">
+                No hay zonas registradas.
+              </p>
+            ) : (
+              <div className="ruta-edit-zonas">
+                {zonas.map((zona) => (
+                  <label key={zona.id} htmlFor={`ruta-zona-${zona.id}`}>
+                    <input
+                      id={`ruta-zona-${zona.id}`}
+                      type="checkbox"
+                      checked={editZonas.includes(zona.id)}
+                      onChange={() => toggleEditZona(zona.id)}
+                      disabled={isSaving}
+                    />
+                    {zona.nombre}
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="pedido-form-actions">

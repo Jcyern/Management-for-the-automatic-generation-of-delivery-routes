@@ -13,10 +13,11 @@ const prisma = vi.hoisted(() => ({
   logistico: { findUnique: vi.fn() },
   pedido: { findMany: vi.fn(), updateMany: vi.fn() },
   centroDeDistribucion: { findUnique: vi.fn(), findFirst: vi.fn() },
+  zona: { count: vi.fn() },
   reporte: { findUnique: vi.fn() },
   parada: { create: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
   asignar: { findFirst: vi.fn(), create: vi.fn() },
-  validar: { create: vi.fn() },
+  validar: { create: vi.fn(), upsert: vi.fn() },
   realizar: { create: vi.fn() },
   $transaction: vi.fn(),
 }));
@@ -331,5 +332,59 @@ describe('PrismaRutaRepository entregas', () => {
       where: { idParada: 10 },
       data: { estado: 'Fallido', fechaEntrega: expect.any(Date) },
     });
+  });
+
+  it('guarda la solicitud de ajuste como rechazo estructurado de la ruta', async () => {
+    const fecha = new Date('2026-12-10T10:00:00Z');
+    prisma.validar.upsert.mockResolvedValue({
+      idRuta: 1,
+      idSupervisor: 3,
+      fecha,
+      observaciones: '[SOLICITUD_AJUSTE_RUTA]{"cambiarZonas":true}',
+      aprobadoRechazado: false,
+      supervisor: { id: 3, nombre: 'Supervisora' },
+    });
+
+    await repo.guardarSolicitudCambioRuta({
+      idRuta: 1,
+      idSupervisor: 3,
+      fecha,
+      observaciones: '[SOLICITUD_AJUSTE_RUTA]{"cambiarZonas":true}',
+    });
+
+    expect(prisma.validar.upsert).toHaveBeenCalledWith({
+      where: { idRuta: 1 },
+      create: {
+        idRuta: 1,
+        idSupervisor: 3,
+        fecha,
+        observaciones: '[SOLICITUD_AJUSTE_RUTA]{"cambiarZonas":true}',
+        aprobadoRechazado: false,
+      },
+      update: {
+        idSupervisor: 3,
+        fecha,
+        observaciones: '[SOLICITUD_AJUSTE_RUTA]{"cambiarZonas":true}',
+        aprobadoRechazado: false,
+      },
+      include: { supervisor: true },
+    });
+  });
+
+  it('comprueba que todas las zonas sugeridas existen', async () => {
+    prisma.zona.count.mockResolvedValue(2);
+
+    await expect(repo.zonasExisten([2, 3, 3])).resolves.toBe(true);
+    expect(prisma.zona.count).toHaveBeenCalledWith({
+      where: { id: { in: [2, 3] } },
+    });
+
+    prisma.zona.count.mockResolvedValue(1);
+    await expect(repo.zonasExisten([2, 3])).resolves.toBe(false);
+  });
+
+  it('considera válida una lista vacía de zonas', async () => {
+    await expect(repo.zonasExisten([])).resolves.toBe(true);
+    expect(prisma.zona.count).not.toHaveBeenCalled();
   });
 });
