@@ -1,8 +1,8 @@
-import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CaminoMasCortoUseCase } from './application/use-cases/CaminoMasCortoUseCase.js';
+import { RutasAlternativasUseCase } from './application/use-cases/RutasAlternativasUseCase.js';
 import { GrafoController } from './grafo.controller.js';
-import { GrafoService } from './grafo.service.js';
 
 const caminoMasCorto = vi.fn();
 const rutasAlternativas = vi.fn();
@@ -16,15 +16,19 @@ describe('GrafoController', () => {
       controllers: [GrafoController],
       providers: [
         {
-          provide: GrafoService,
-          useValue: { caminoMasCorto, rutasAlternativas },
+          provide: CaminoMasCortoUseCase,
+          useValue: { execute: caminoMasCorto },
+        },
+        {
+          provide: RutasAlternativasUseCase,
+          useValue: { execute: rutasAlternativas },
         },
       ],
     }).compile();
     controller = module.get(GrafoController);
   });
 
-  it('delega el camino mas corto', async () => {
+  it('delega el camino mas corto al caso de uso', async () => {
     caminoMasCorto.mockResolvedValue({
       zonas: [1],
       distanciaKm: 0,
@@ -33,22 +37,23 @@ describe('GrafoController', () => {
       saltos: 0,
     });
 
-    await controller.caminoMasCorto(1, 2, 'distancia');
+    await controller.caminoMasCorto(1, {
+      destinoId: 2,
+      criterio: 'distancia',
+    });
 
     expect(caminoMasCorto).toHaveBeenCalledWith(1, 2, 'distancia');
   });
 
-  it('delega las rutas alternativas', async () => {
+  it('delega las rutas alternativas al caso de uso', async () => {
     rutasAlternativas.mockResolvedValue([]);
 
-    await controller.rutasAlternativas(1, 2, 'tiempo', 3);
+    await controller.rutasAlternativas(1, {
+      destinoId: 2,
+      criterio: 'tiempo',
+      limite: 3,
+    });
 
     expect(rutasAlternativas).toHaveBeenCalledWith(1, 2, 'tiempo', 3);
-  });
-
-  it('rechaza un criterio invalido', () => {
-    expect(() => controller.caminoMasCorto(1, 2, 'foo')).toThrow(
-      BadRequestException,
-    );
   });
 });

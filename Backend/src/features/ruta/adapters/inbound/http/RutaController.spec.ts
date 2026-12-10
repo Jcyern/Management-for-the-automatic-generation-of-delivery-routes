@@ -15,6 +15,8 @@ const asignar = { execute: vi.fn() };
 const validar = { execute: vi.fn() };
 const iniciar = { execute: vi.fn() };
 const terminar = { execute: vi.fn() };
+const registrar = { execute: vi.fn() };
+const solicitarCambio = { execute: vi.fn() };
 
 const req = { user: { userId: 9, rol: RolEfectivo.SUPERVISOR } } as any;
 
@@ -43,6 +45,8 @@ describe('RutaController', () => {
       validar as any,
       iniciar as any,
       terminar as any,
+      registrar as any,
+      solicitarCambio as any,
     );
   });
 
@@ -85,6 +89,7 @@ describe('RutaController', () => {
     expect(getRoles('validarRuta')).toEqual([RolEfectivo.SUPERVISOR]);
     expect(getRoles('iniciarRuta')).toEqual([RolEfectivo.REPARTIDOR]);
     expect(getRoles('terminarRuta')).toEqual([RolEfectivo.REPARTIDOR]);
+    expect(getRoles('registrarEntrega')).toEqual([RolEfectivo.REPARTIDOR]);
   });
 
   it('GET /ruta/:id no exige roles adicionales', () => {
@@ -179,5 +184,58 @@ describe('RutaController', () => {
     );
     expect(iniciar.execute).toHaveBeenCalledWith(1, { idVehiculo: 10 }, 9);
     expect(terminar.execute).toHaveBeenCalledWith(1, 9);
+  });
+
+  it('registrarEntrega delega con la parada y el usuario de la request', async () => {
+    registrar.execute.mockResolvedValue({ id: 1 });
+
+    await controller.registrarEntrega(
+      1,
+      10,
+      { estado: 'Entregado', observacion: 'Recibido' },
+      req,
+    );
+
+    expect(registrar.execute).toHaveBeenCalledWith(
+      1,
+      10,
+      { estado: 'Entregado', observacion: 'Recibido' },
+      9,
+    );
+  });
+
+  it('restringe la solicitud de cambio al supervisor', () => {
+    expect(getRoles('solicitarCambioRuta')).toEqual([RolEfectivo.SUPERVISOR]);
+  });
+
+  it('solicitarCambioRuta delega los criterios y el usuario de la request', async () => {
+    solicitarCambio.execute.mockResolvedValue({ idRuta: 1 });
+
+    await controller.solicitarCambioRuta(
+      1,
+      {
+        cambiarProporcion: true,
+        cambiarCantidad: false,
+        cambiarZonas: true,
+        proporcionSugerida: 80,
+        zonasSugeridasIds: [2, 3],
+        observaciones: 'Priorizar zonas',
+      },
+      req,
+    );
+
+    expect(solicitarCambio.execute).toHaveBeenCalledWith(
+      1,
+      {
+        cambiarProporcion: true,
+        cambiarCantidad: false,
+        cambiarZonas: true,
+        proporcionSugerida: 80,
+        zonasSugeridasIds: [2, 3],
+        observaciones: 'Priorizar zonas',
+      },
+      9,
+      RolEfectivo.SUPERVISOR,
+    );
   });
 });

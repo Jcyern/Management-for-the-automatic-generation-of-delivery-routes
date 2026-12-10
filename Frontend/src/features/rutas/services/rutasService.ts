@@ -10,6 +10,8 @@ import type {
   RutaUpdateInput,
   RutaValidacion,
   RutaValidacionInput,
+  RegistrarEntregaInput,
+  SolicitudCambioRutaInput,
 } from '../types/ruta';
 
 /** Raised when the backend rejects a duplicated route assignment. */
@@ -116,6 +118,22 @@ export const rutasService = {
   },
 
   /**
+   * Registers a supervisor request to review the balance criteria of a route.
+   *
+   * @param id Route identifier.
+   * @param data Criteria selected and optional suggested values.
+   */
+  async solicitarCambio(
+    id: number,
+    data: SolicitudCambioRutaInput,
+  ): Promise<void> {
+    await request<void>(`/ruta/${id}/solicitud-cambio`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+
+  /**
    * Generates a route from the selected orders.
    *
    * @param pedidoIds Orders selected for the route.
@@ -168,5 +186,48 @@ export const rutasService = {
    */
   async remove(id: number): Promise<void> {
     await request<void>(`/ruta/${id}`, { method: 'DELETE' });
+  },
+
+  /**
+   * Starts a validated route assigned to the authenticated driver.
+   *
+   * @param id Route identifier.
+   * @param idVehiculo Vehicle selected for the route.
+   * @returns The route in `En_Curso` state.
+   */
+  async iniciarRuta(id: number, idVehiculo: number): Promise<Ruta> {
+    return request<Ruta>(`/ruta/${id}/iniciar`, {
+      method: 'PUT',
+      body: JSON.stringify({ idVehiculo }),
+    });
+  },
+
+  /**
+   * Finishes a route after every stop has a result.
+   *
+   * @param id Route identifier.
+   * @returns The route in `Terminada` state.
+   */
+  async terminarRuta(id: number): Promise<Ruta> {
+    return request<Ruta>(`/ruta/${id}/terminar`, { method: 'PUT' });
+  },
+
+  /**
+   * Registers the result of one route stop.
+   *
+   * @param id Route identifier.
+   * @param idParada Stop identifier.
+   * @param data Delivery result, optional date and observation.
+   * @returns The updated route with stops and order states.
+   */
+  async registrarEntrega(
+    id: number,
+    idParada: number,
+    data: RegistrarEntregaInput,
+  ): Promise<Ruta> {
+    return request<Ruta>(`/ruta/${id}/paradas/${idParada}/entrega`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
   },
 };

@@ -1,6 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { Criterio } from '../../../../../grafo/dto/camino.dto.js';
-import { GrafoService } from '../../../../../grafo/grafo.service.js';
+import {
+  GRAFO_REPOSITORY,
+  type GrafoRepositoryPort,
+} from '../../../../../grafo/application/ports/GrafoRepositoryPort.js';
 import type { CostosZonasPort } from '../../../application/ports/CostosZonasPort.js';
 import type {
   CostoZonas,
@@ -10,7 +13,10 @@ import type {
 /** Adaptador outbound: expone el grafo Neo4j como CostosZonasPort. */
 @Injectable()
 export class GrafoCostosZonasAdapter implements CostosZonasPort {
-  constructor(private readonly grafo: GrafoService) {}
+  constructor(
+    @Inject(GRAFO_REPOSITORY)
+    private readonly grafo: GrafoRepositoryPort,
+  ) {}
 
   async obtenerMatriz(
     zonasIds: number[],

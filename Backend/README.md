@@ -31,6 +31,21 @@
 $ npm install
 ```
 
+## Base de datos
+
+El proyecto usa **PostgreSQL local en Docker** (`localhost:5433`) y **Neon** como copia
+compartida para sincronizar datos. La guía completa para el equipo está en
+[`docs/DB_LOCAL_NEON.md`](../docs/DB_LOCAL_NEON.md).
+
+Inicio rápido (desde `Backend/`):
+
+```bash
+npm run db:up              # levanta Postgres local en :5433
+npm run db:local:migrate   # aplica migraciones
+npm run db:pull:neon       # trae datos de Neon (VPN OFF)
+npm run start:dev
+```
+
 ## Compile and run the project
 
 ```bash

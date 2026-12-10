@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
+import type { AuthenticatedUser } from '../../../../../shared/adapters/inbound/http/AuthenticatedRequest.js';
 import { RolEfectivo } from '../../../domain/RolEfectivo.js';
 import { JWT_SECRET_FALLBACK } from './auth.constants.js';
 
@@ -24,7 +25,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
 
-  validate(payload: JwtPayload) {
+  validate(payload: JwtPayload): AuthenticatedUser {
     return {
       userId: payload.sub,
       email: payload.email,

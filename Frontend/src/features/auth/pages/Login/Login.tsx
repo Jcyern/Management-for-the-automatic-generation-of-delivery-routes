@@ -55,7 +55,10 @@ export function Login() {
 
   const handleUserEditing = () => {
     setHasAttempted(false);
+    setButtonOffset(0);
   };
+
+  const formValid = isFormValid();
 
   useEffect(() => {
     return () => {
@@ -64,18 +67,12 @@ export function Login() {
   }, []);
 
   useEffect(() => {
-    if (isFormValid()) {
-      setButtonOffset(0);
-    }
-  }, [email, password]);
-
-  useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       const form = formRef.current;
       const btn = buttonRef.current;
       if (!form || !btn) return;
 
-      if (isFormValid()) {
+      if (formValid) {
         setButtonOffset(0);
         return;
       }
@@ -104,7 +101,7 @@ export function Login() {
 
     window.addEventListener('mousemove', handleMouseMove);
     return () => window.removeEventListener('mousemove', handleMouseMove);
-  }, [email, password]);
+  }, [formValid]);
 
   const handlePasswordChange = (e: ChangeEvent<HTMLInputElement>) => {
     setPassword(e.target.value);
@@ -137,7 +134,6 @@ export function Login() {
     }
   };
 
-  const formValid = isFormValid();
   const hint = hasAttempted && !formValid ? getValidationHint() : '';
 
   return (
@@ -209,7 +205,7 @@ export function Login() {
             type="submit"
             disabled={isSubmitting}
             className={formValid ? '' : 'btn-escape'}
-            style={{ transform: `translateX(${buttonOffset}px)` }}
+            style={{ transform: `translateX(${formValid ? 0 : buttonOffset}px)` }}
           >
             {isSubmitting ? 'Iniciando sesión...' : 'Iniciar sesión'}
           </button>

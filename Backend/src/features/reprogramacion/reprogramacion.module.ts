@@ -4,6 +4,7 @@ import { PrismaReprogramacionRepository } from './adapters/outbound/prisma/Prism
 import { REPROGRAMACION_REPOSITORY } from './application/ports/ReprogramacionRepositoryPort.js';
 import { SolicitarReprogramacionUseCase } from './application/use-cases/SolicitarReprogramacionUseCase.js';
 import { ResolverReprogramacionUseCase } from './application/use-cases/ResolverReprogramacionUseCase.js';
+import { ListarReprogramacionesUseCase } from './application/use-cases/ListarReprogramacionesUseCase.js';
 import { PrismaModule } from '../../prismaModule/prisma.module.js';
 
 @Module({
@@ -19,6 +20,11 @@ import { PrismaModule } from '../../prismaModule/prisma.module.js';
     {
       provide: ResolverReprogramacionUseCase,
       useFactory: (repo) => new ResolverReprogramacionUseCase(repo),
+      inject: [REPROGRAMACION_REPOSITORY],
+    },
+    {
+      provide: ListarReprogramacionesUseCase,
+      useFactory: (repo) => new ListarReprogramacionesUseCase(repo),
       inject: [REPROGRAMACION_REPOSITORY],
     },
   ],

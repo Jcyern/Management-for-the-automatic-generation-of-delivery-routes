@@ -1,20 +1,22 @@
-import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Neo4jService } from '../neo4j/neo4j.service.js';
-import { GrafoService } from './grafo.service.js';
+import { Neo4jService } from '../../../../neo4j/neo4j.service.js';
+import { Neo4jGrafoRepository } from './Neo4jGrafoRepository.js';
 
 const read = vi.fn();
 
-describe('GrafoService', () => {
-  let service: GrafoService;
+describe('Neo4jGrafoRepository', () => {
+  let repository: Neo4jGrafoRepository;
 
   beforeEach(async () => {
     vi.clearAllMocks();
     const module: TestingModule = await Test.createTestingModule({
-      providers: [GrafoService, { provide: Neo4jService, useValue: { read } }],
+      providers: [
+        Neo4jGrafoRepository,
+        { provide: Neo4jService, useValue: { read } },
+      ],
     }).compile();
-    service = module.get(GrafoService);
+    repository = module.get(Neo4jGrafoRepository);
   });
 
   it('devuelve el camino mas corto con distancia y tiempo', async () => {
@@ -28,7 +30,7 @@ describe('GrafoService', () => {
       },
     ]);
 
-    const resultado = await service.caminoMasCorto(1, 2, 'distancia');
+    const resultado = await repository.caminoMasCorto(1, 2, 'distancia');
 
     expect(resultado).toEqual({
       zonas: [1, 5, 2],
@@ -57,20 +59,21 @@ describe('GrafoService', () => {
       },
     ]);
 
-    const resultado = await service.caminoMasCorto(1, 2, 'tiempo');
+    const resultado = await repository.caminoMasCorto(1, 2, 'tiempo');
 
-    expect(resultado.distanciaKm).toBe(11);
-    expect(resultado.tiempoMin).toBe(27);
-    expect(resultado.costo).toBe(27);
+    expect(resultado).not.toBeNull();
+    expect(resultado?.distanciaKm).toBe(11);
+    expect(resultado?.tiempoMin).toBe(27);
+    expect(resultado?.costo).toBe(27);
     expect(read.mock.calls[0]![0]).toContain("'tiempoMin'");
   });
 
-  it('lanza NotFoundException si no hay camino', async () => {
+  it('devuelve null si no hay camino', async () => {
     read.mockResolvedValue([]);
 
     await expect(
-      service.caminoMasCorto(1, 99, 'distancia'),
-    ).rejects.toBeInstanceOf(NotFoundException);
+      repository.caminoMasCorto(1, 99, 'distancia'),
+    ).resolves.toBeNull();
   });
 
   it('devuelve alternativas con distancia y tiempo', async () => {
@@ -91,7 +94,7 @@ describe('GrafoService', () => {
       },
     ]);
 
-    const resultado = await service.rutasAlternativas(1, 2, 'distancia', 3);
+    const resultado = await repository.rutasAlternativas(1, 2, 'distancia', 3);
 
     expect(resultado).toHaveLength(2);
     expect(resultado[0]).toEqual({
@@ -103,12 +106,12 @@ describe('GrafoService', () => {
     });
   });
 
-  it('lanza NotFoundException si no hay alternativas', async () => {
+  it('devuelve una lista vacia si no hay alternativas', async () => {
     read.mockResolvedValue([]);
 
     await expect(
-      service.rutasAlternativas(1, 99, 'distancia', 3),
-    ).rejects.toBeInstanceOf(NotFoundException);
+      repository.rutasAlternativas(1, 99, 'distancia', 3),
+    ).resolves.toEqual([]);
   });
 
   it('limita el maximo de rutas alternativas a 10', async () => {
@@ -122,14 +125,9 @@ describe('GrafoService', () => {
       },
     ]);
 
-    await service.rutasAlternativas(1, 2, 'distancia', 99);
+    await repository.rutasAlternativas(1, 2, 'distancia', 99);
 
     expect(read.mock.calls[0]![0]).toContain('LIMIT 10');
   });
 
-  it('valida los criterios permitidos', () => {
-    expect(GrafoService.esCriterioValido('distancia')).toBe(true);
-    expect(GrafoService.esCriterioValido('tiempo')).toBe(true);
-    expect(GrafoService.esCriterioValido('foo')).toBe(false);
-  });
 });

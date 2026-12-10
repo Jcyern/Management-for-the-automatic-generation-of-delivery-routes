@@ -1,11 +1,19 @@
+name: rutas
+
 services:
-  frontend:
-    build:
-      context: ./Frontend
-      dockerfile: Dockerfile
-    container_name: rutas-frontend
+  redis:
+    image: redis:alpine
+    container_name: rutas-redis
+    command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "8090:80"
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
 
   neo4j:
@@ -16,21 +24,97 @@ services:
       - "7687:7687"
     environment:
       NEO4J_AUTH: "neo4j/${NEO4J_PASSWORD:-password}"
+      AUTH_PASSWORD: ${NEO4J_PASSWORD:-password}
       NEO4J_PLUGINS: '["apoc"]'
     volumes:
       - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p \"$${AUTH_PASSWORD}\" 'RETURN 1' >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 40s
     restart: unless-stopped
 
-  redis:
-    image: redis:7-alpine
-    container_name: rutas-redis
+  backend:
+    build:
+      context: ./Backend
+      dockerfile: Dockerfile
+    container_name: rutas-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
     ports:
-      - "6379:6379"
-    command: ["redis-server", "--appendonly", "yes"]
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-rutas}:${POSTGRES_PASSWORD:-rutas}@postgres:5432/${POSTGRES_DB:-rutas}
+      DIRECT_URL: postgresql://${POSTGRES_USER:-rutas}:${POSTGRES_PASSWORD:-rutas}@postgres:5432/${POSTGRES_DB:-rutas}
+      REDIS_URL: redis://redis:6379
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-password}
+      NEO4J_DATABASE: ${NEO4J_DATABASE:-neo4j}
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@rutas.local}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Admin123!}
+      SEED_ADMIN_NOMBRE: ${SEED_ADMIN_NOMBRE:-Administrador}
+      GEO_BASE_URL: ${GEO_BASE_URL:-https://nominatim.openstreetmap.org}
+      GEO_USER_AGENT: ${GEO_USER_AGENT:-management-delivery-routes/1.0}
+      GEO_TIMEOUT_MS: ${GEO_TIMEOUT_MS:-8000}
+      GEO_MIN_INTERVAL_MS: ${GEO_MIN_INTERVAL_MS:-1000}
+      GEO_ESTRICTO: ${GEO_ESTRICTO:-false}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then((res) => process.exit(res.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./Frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3000}
+    container_name: rutas-frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8090:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:17}
+    container_name: rutas-postgres
+    environment:
+      POSTGRES_USER: rutas
+      POSTGRES_PASSWORD: rutas
+      POSTGRES_DB: rutas
+    ports:
+      - "5433:5432"
     volumes:
-      - redis_data:/data
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rutas -d rutas"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
 volumes:
-  neo4j_data:
+  postgres_data:
   redis_data:
+  neo4j_data:
