@@ -4,7 +4,12 @@
 export type EstadoRuta = 'Pendiente' | 'En_Curso' | 'Terminada';
 
 /** Execution state of a route stop. */
-export type EstadoParada = 'Pendiente' | 'Visitada' | 'Fallida';
+export type EstadoParada =
+  | 'Pendiente'
+  | 'Visitada'
+  | 'Fallida'
+  | 'Reprogramacion_Solicitada'
+  | 'Reprogramada';
 
 /** Result a driver can register for a stop. */
 export type EstadoEntrega = 'Entregado' | 'Fallido';

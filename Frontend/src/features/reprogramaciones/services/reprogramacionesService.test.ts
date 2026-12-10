@@ -29,21 +29,36 @@ describe('reprogramacionesService', () => {
     expect(mockRequest).toHaveBeenCalledWith('/reprogramaciones');
   });
 
-  it('creates a request for the selected order', async () => {
-    mockRequest.mockResolvedValue({ id: 1 } as never);
+  it('creates a request for the selected stop', async () => {
+    mockRequest.mockResolvedValue([{ id: 1 }] as never);
 
-    await reprogramacionesService.create({
-      idCoordinador: 2,
-      idPedido: 4,
-    });
+    await reprogramacionesService.create({ idParada: 10 });
 
-    expect(mockRequest).toHaveBeenCalledWith('/reprogramaciones', {
+    expect(mockRequest).toHaveBeenCalledWith('/reprogramaciones/parada', {
       method: 'POST',
-      body: JSON.stringify({ idCoordinador: 2, idPedido: 4 }),
+      body: JSON.stringify({ idParada: 10 }),
     });
   });
 
-  it('sends the coordinator decision', async () => {
+  it('sends the coordinator approval with the new date', async () => {
+    mockRequest.mockResolvedValue({ id: 1 } as never);
+
+    await reprogramacionesService.resolve(
+      1,
+      true,
+      '2026-12-15T09:00:00.000Z',
+    );
+
+    expect(mockRequest).toHaveBeenCalledWith('/reprogramaciones/1', {
+      method: 'PUT',
+      body: JSON.stringify({
+        resultado: true,
+        fechaReprogramada: '2026-12-15T09:00:00.000Z',
+      }),
+    });
+  });
+
+  it('sends a rejection without a date', async () => {
     mockRequest.mockResolvedValue({ id: 1 } as never);
 
     await reprogramacionesService.resolve(1, false);
