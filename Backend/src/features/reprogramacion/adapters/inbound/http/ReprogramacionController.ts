@@ -45,30 +45,26 @@ export class ReprogramacionController {
   }
 
   /**
-   * Creates a request for an order assigned to the authenticated driver.
+   * Creates a reschedule request for every order of a driver's route stop.
    *
-   * @param dto Coordinator and order identifiers.
+   * @param dto Stop identifier.
    * @param req Authenticated request with the driver identity.
-   * @returns The persisted pending request.
+   * @returns The persisted pending requests.
    */
-  @Post()
+  @Post('parada')
   @Roles(RolEfectivo.REPARTIDOR)
   crearSolicitud(
     @Body() dto: CrearReprogramacionHttpDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.solicitar.execute(
-      dto.idCoordinador,
-      req.user.userId,
-      dto.idPedido,
-    );
+    return this.solicitar.execute(dto.idParada, req.user.userId);
   }
 
   /**
-   * Resolves a pending request.
+   * Resolves a pending request and applies the effect to the whole stop.
    *
    * @param id Request identifier.
-   * @param dto Coordinator decision.
+   * @param dto Coordinator decision and, on approval, the new date.
    * @param req Authenticated request used to enforce ownership.
    * @returns The updated request.
    */
@@ -84,6 +80,7 @@ export class ReprogramacionController {
       dto.resultado,
       req.user.userId,
       req.user.rol,
+      dto.fechaReprogramada,
     );
   }
 }

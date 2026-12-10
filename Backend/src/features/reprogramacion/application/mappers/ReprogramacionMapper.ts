@@ -8,8 +8,10 @@ export function aReprogramacionOutput(r: Reprogramacion): ReprogramacionOutput {
     idCoordinador: r.idCoordinador,
     idRepartidor: r.idRepartidor,
     idPedido: r.idPedido,
+    idParada: r.idParada,
     fechaSolicitada: r.fechaSolicitada,
     fechaResultado: r.fechaResultado,
+    fechaReprogramada: r.fechaReprogramada,
     resultado: r.resultado,
   };
 }

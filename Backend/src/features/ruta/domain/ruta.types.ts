@@ -3,7 +3,13 @@ export const ESTADOS_RUTA = ['Pendiente', 'En_Curso', 'Terminada'] as const;
 export type EstadoRuta = (typeof ESTADOS_RUTA)[number];
 
 /** Stop execution states exposed by the delivery workflow. */
-export const ESTADOS_PARADA = ['Pendiente', 'Visitada', 'Fallida'] as const;
+export const ESTADOS_PARADA = [
+  'Pendiente',
+  'Visitada',
+  'Fallida',
+  'Reprogramacion_Solicitada',
+  'Reprogramada',
+] as const;
 
 export type EstadoParada = (typeof ESTADOS_PARADA)[number];
 
