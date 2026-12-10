@@ -168,7 +168,7 @@ describe('RutaController', () => {
       { fecha: '2026-11-04T10:00:00Z', aprobadoRechazado: true },
       req,
     );
-    await controller.iniciarRuta(1, { idVehiculo: 10 }, req);
+    await controller.iniciarRuta(1, req);
     await controller.terminarRuta(1, req);
 
     expect(asignar.execute).toHaveBeenCalledWith(
@@ -182,7 +182,7 @@ describe('RutaController', () => {
       9,
       RolEfectivo.SUPERVISOR,
     );
-    expect(iniciar.execute).toHaveBeenCalledWith(1, { idVehiculo: 10 }, 9);
+    expect(iniciar.execute).toHaveBeenCalledWith(1, 9);
     expect(terminar.execute).toHaveBeenCalledWith(1, 9);
   });
 

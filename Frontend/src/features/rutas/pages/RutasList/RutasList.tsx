@@ -1113,6 +1113,14 @@ export function RutasList() {
                     <dd>{ruta.cantidadTotalPedidos}</dd>
                   </div>
                   <div>
+                    <dt>Vehículo</dt>
+                    <dd>
+                      {ruta.vehiculo
+                        ? `#${ruta.vehiculo.id} · capacidad ${ruta.vehiculo.capacidad}`
+                        : 'Sin vehículo'}
+                    </dd>
+                  </div>
+                  <div>
                     <dt>Zonas</dt>
                     <dd>{ruta.zonasCubiertas.length}</dd>
                   </div>

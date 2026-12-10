@@ -122,6 +122,10 @@ model Ruta {
 
   realizada Realizar? @relation(name: "Realizar")
 
+  // Vehículo previsto al generar la ruta; se usa al iniciarla.
+  idVehiculo        Int?
+  vehiculoProgramado Vehiculo? @relation(fields: [idVehiculo], references: [id], onDelete: SetNull, name: "VehiculoProgramado")
+
 
   idReporte Int?
   reporte Reporte? @relation(fields: [idReporte], references: [id], name: "GenerarReporte")
@@ -193,6 +197,8 @@ model Vehiculo {
   flota     Flota @relation(fields: [flotaID], references: [id], name: "PertenecerVehiculo")
 
   rutasRealizadas Realizar[] @relation(name: "Realizar")
+
+  rutasProgramadas Ruta[] @relation("VehiculoProgramado")
 }
 
 model Repartidor {

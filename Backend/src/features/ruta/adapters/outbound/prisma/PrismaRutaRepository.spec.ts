@@ -40,7 +40,9 @@ describe('PrismaRutaRepository', () => {
       proporcionPedidosTipoEntrega: 100,
       cantidadTotalPedidos: 2,
       idLogistico: 1,
+      idVehiculo: 10,
       idReporte: null,
+      vehiculoProgramado: { id: 10, capacidad: 30, flotaID: 1 },
       logistico: { id: 1 },
       zonasCubiertas: [{ id: 3 }],
       pedidos: [{ id: 1 }, { id: 2 }],
@@ -52,6 +54,7 @@ describe('PrismaRutaRepository', () => {
       proporcionPedidosTipoEntrega: 100,
       cantidadTotalPedidos: 2,
       idLogistico: 1,
+      idVehiculo: 10,
       zonasIds: [3],
       pedidosIds: [1, 2],
       paradas: [
@@ -74,13 +77,47 @@ describe('PrismaRutaRepository', () => {
     expect(prisma.ruta.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
+          idVehiculo: 10,
           zonasCubiertas: { connect: [{ id: 3 }] },
           pedidos: { connect: [{ id: 1 }, { id: 2 }] },
         }),
       }),
     );
     expect(prisma.parada.create).toHaveBeenCalledTimes(2);
-    expect(resultado).toEqual(expect.objectContaining({ id: 7, idReporte: null }));
+    expect(resultado).toEqual(
+      expect.objectContaining({
+        id: 7,
+        idReporte: null,
+        vehiculo: { id: 10, capacidad: 30, flotaID: 1 },
+      }),
+    );
+  });
+
+  it('incluye el vehículo programado al listar rutas', async () => {
+    prisma.ruta.findMany.mockResolvedValue([
+      {
+        id: 3,
+        estado: 'Pendiente',
+        fechaRealizacion: new Date('2026-11-04T10:00:00Z'),
+        proporcionPedidosTipoEntrega: 100,
+        cantidadTotalPedidos: 5,
+        idLogistico: 1,
+        idReporte: null,
+        vehiculoProgramado: { id: 10, capacidad: 30, flotaID: 1 },
+        logistico: { id: 1 },
+        zonasCubiertas: [],
+        pedidos: [],
+        asignada: null,
+        validada: null,
+      },
+    ]);
+
+    await expect(repo.listar()).resolves.toEqual([
+      expect.objectContaining({
+        id: 3,
+        vehiculo: { id: 10, capacidad: 30, flotaID: 1 },
+      }),
+    ]);
   });
 
   it('mapea la información ligera de estado', async () => {
@@ -88,6 +125,7 @@ describe('PrismaRutaRepository', () => {
       id: 1,
       estado: 'En_Curso',
       idLogistico: 5,
+      idVehiculo: 10,
       asignada: { idrepartidor: 8 },
       validada: { aprobadoRechazado: true },
       realizada: { idRepartidor: 8 },
@@ -99,6 +137,7 @@ describe('PrismaRutaRepository', () => {
       id: 1,
       estado: 'En_Curso',
       idLogistico: 5,
+      idVehiculo: 10,
       asignada: { idrepartidor: 8 },
       validada: { aprobadoRechazado: true },
       realizada: { idRepartidor: 8 },

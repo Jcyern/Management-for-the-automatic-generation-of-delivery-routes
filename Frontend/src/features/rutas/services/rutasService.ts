@@ -185,14 +185,15 @@ export const rutasService = {
   /**
    * Starts a validated route assigned to the authenticated driver.
    *
+   * The vehicle is already associated with the route from its generation,
+   * so no vehicle is required here.
+   *
    * @param id Route identifier.
-   * @param idVehiculo Vehicle selected for the route.
    * @returns The route in `En_Curso` state.
    */
-  async iniciarRuta(id: number, idVehiculo: number): Promise<Ruta> {
+  async iniciarRuta(id: number): Promise<Ruta> {
     return request<Ruta>(`/ruta/${id}/iniciar`, {
       method: 'PUT',
-      body: JSON.stringify({ idVehiculo }),
     });
   },
 

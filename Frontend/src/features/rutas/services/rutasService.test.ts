@@ -154,14 +154,13 @@ describe('rutasService ejecución de ruta', () => {
     vi.clearAllMocks();
   });
 
-  it('inicia la ruta con el vehículo seleccionado', async () => {
+  it('inicia la ruta sin cuerpo (el vehículo ya viene de la generación)', async () => {
     const ruta = { id: 7, estado: 'En_Curso' };
     mockRequest.mockResolvedValue(ruta);
 
-    await expect(rutasService.iniciarRuta(7, 3)).resolves.toBe(ruta);
+    await expect(rutasService.iniciarRuta(7)).resolves.toBe(ruta);
     expect(mockRequest).toHaveBeenCalledWith('/ruta/7/iniciar', {
       method: 'PUT',
-      body: JSON.stringify({ idVehiculo: 3 }),
     });
   });
 

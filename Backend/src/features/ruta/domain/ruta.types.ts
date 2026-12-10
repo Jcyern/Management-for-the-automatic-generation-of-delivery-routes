@@ -58,6 +58,7 @@ export interface RutaResumenReadModel {
   cantidadTotalPedidos: number;
   idLogistico: number;
   idReporte: number | null;
+  vehiculo?: { id: number; capacidad: number; flotaID: number } | null;
   logistico?: unknown;
   zonasCubiertas?: unknown[];
   pedidos?: unknown[];
@@ -80,6 +81,7 @@ export interface RutaCreadaReadModel {
   cantidadTotalPedidos: number;
   idLogistico: number;
   idReporte: number | null;
+  vehiculo: { id: number; capacidad: number; flotaID: number } | null;
   logistico: unknown;
   zonasCubiertas: unknown[];
   pedidos: unknown[];
@@ -90,6 +92,7 @@ export interface RutaEstadoInfo {
   id: number;
   estado: EstadoRuta;
   idLogistico: number;
+  idVehiculo: number | null;
   asignada: { idrepartidor: number } | null;
   validada: {
     idSupervisor: number;

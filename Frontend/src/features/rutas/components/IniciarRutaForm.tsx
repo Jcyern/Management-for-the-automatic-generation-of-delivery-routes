@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react';
-import { useVehiculos } from '../../vehiculos/hooks/useVehiculos';
 import { ApiError } from '../../../lib/apiClient';
 import { rutasService } from '../services/rutasService';
 import type { Ruta } from '../types/ruta';
@@ -16,29 +15,28 @@ interface IniciarRutaFormProps {
 }
 
 /**
- * Form that starts an assigned route after the driver selects a vehicle.
+ * Confirmation shown to the driver to start an assigned route.
  *
- * The backend still validates capacity, fleet ownership and route state.
+ * The vehicle was already selected and validated when the route was
+ * generated, so the driver only has to confirm the start.
  */
 export function IniciarRutaForm({
   ruta,
   onStarted,
   onCancel,
 }: IniciarRutaFormProps) {
-  const { vehiculos, isLoading, error } = useVehiculos();
-  const [idVehiculo, setIdVehiculo] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!idVehiculo || isSubmitting) return;
+    if (isSubmitting) return;
 
     setIsSubmitting(true);
     setSubmitError(null);
 
     try {
-      await rutasService.iniciarRuta(ruta.id, Number(idVehiculo));
+      await rutasService.iniciarRuta(ruta.id);
       onStarted();
     } catch (caught) {
       setSubmitError(
@@ -54,33 +52,14 @@ export function IniciarRutaForm({
   return (
     <form className="ruta-edit-form" onSubmit={handleSubmit} noValidate>
       <p className="page-subtitle">
-        Selecciona el vehículo para iniciar la ruta #{ruta.id}.
+        ¿Listo para iniciar la ruta #{ruta.id}? Confirma para comenzar.
       </p>
 
-      {error && <div className="alert-error">{error}</div>}
-
-      <div className="form-group">
-        <label htmlFor="iniciar-vehiculo">Vehículo</label>
-        <select
-          id="iniciar-vehiculo"
-          value={idVehiculo}
-          onChange={(event) => {
-            setIdVehiculo(event.target.value);
-            setSubmitError(null);
-          }}
-          disabled={isSubmitting || isLoading}
-          required
-        >
-          <option value="">
-            {isLoading ? 'Cargando vehículos...' : 'Selecciona un vehículo'}
-          </option>
-          {vehiculos.map((vehiculo) => (
-            <option key={vehiculo.id} value={vehiculo.id}>
-              {`Vehículo #${vehiculo.id} · ${vehiculo.flota.nombre} · ${vehiculo.capacidad} pedidos`}
-            </option>
-          ))}
-        </select>
-      </div>
+      <p className="page-subtitle">
+        {ruta.vehiculo
+          ? `Vehículo #${ruta.vehiculo.id} · capacidad ${ruta.vehiculo.capacidad} pedidos`
+          : 'Esta ruta no tiene vehículo asignado.'}
+      </p>
 
       {submitError && <div className="alert-error">{submitError}</div>}
 
@@ -96,7 +75,7 @@ export function IniciarRutaForm({
         <button
           type="submit"
           className="btn-primary"
-          disabled={isSubmitting || isLoading || idVehiculo === ''}
+          disabled={isSubmitting}
         >
           {isSubmitting ? 'Iniciando...' : 'Iniciar ruta'}
         </button>

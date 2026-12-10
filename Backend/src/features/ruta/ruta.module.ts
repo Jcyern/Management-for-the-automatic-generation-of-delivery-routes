@@ -102,8 +102,11 @@ import { ValidarRutaUseCase } from './application/use-cases/ValidarRutaUseCase.j
     },
     {
       provide: AsignarRutaUseCase,
-      useFactory: (repo: RutaRepositoryPort) => new AsignarRutaUseCase(repo),
-      inject: [RUTA_REPOSITORY],
+      useFactory: (
+        repo: RutaRepositoryPort,
+        vehiculos: VehiculoRutaPort,
+      ) => new AsignarRutaUseCase(repo, vehiculos),
+      inject: [RUTA_REPOSITORY, VEHICULO_RUTA_PORT],
     },
     {
       provide: ValidarRutaUseCase,

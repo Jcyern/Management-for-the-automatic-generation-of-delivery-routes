@@ -28,7 +28,6 @@ import { ValidarRutaUseCase } from '../../../application/use-cases/ValidarRutaUs
 import {
   AsignarRutaHttpDto,
   CreateRutaHttpDto,
-  IniciarRutaHttpDto,
   RegistrarEntregaHttpDto,
   UpdateRutaHttpDto,
   ValidarRutaHttpDto,
@@ -172,14 +171,9 @@ export class RutaController {
   @Roles(RolEfectivo.REPARTIDOR)
   iniciarRuta(
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: IniciarRutaHttpDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.iniciar.execute(
-      id,
-      { idVehiculo: dto.idVehiculo },
-      req.user.userId,
-    );
+    return this.iniciar.execute(id, req.user.userId);
   }
 
   @Put(':id/terminar')

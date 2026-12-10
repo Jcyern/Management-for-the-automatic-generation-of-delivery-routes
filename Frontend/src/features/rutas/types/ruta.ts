@@ -100,6 +100,15 @@ export interface RutaRealizacion {
 }
 
 /**
+ * Vehicle programmed for a route when it was generated.
+ */
+export interface RutaVehiculo {
+  id: number;
+  capacidad: number;
+  flotaID?: number;
+}
+
+/**
  * Represents a delivery route returned by the backend.
  */
 export interface Ruta {
@@ -109,6 +118,7 @@ export interface Ruta {
   cantidadTotalPedidos: number;
   proporcionPedidosTipoEntrega: number;
   idLogistico: number;
+  vehiculo?: RutaVehiculo | null;
   logistico?: { id: number; nombre: string };
   pedidos: RutaPedidoResumen[];
   zonasCubiertas: RutaZona[];

@@ -116,13 +116,6 @@ export class ValidarRutaHttpDto {
   aprobadoRechazado: boolean;
 }
 
-export class IniciarRutaHttpDto {
-  @IsInt()
-  @IsPositive()
-  @IsNotEmpty()
-  idVehiculo: number;
-}
-
 export class RegistrarEntregaHttpDto {
   @IsIn(ESTADOS_ENTREGA)
   estado!: 'Entregado' | 'Fallido';

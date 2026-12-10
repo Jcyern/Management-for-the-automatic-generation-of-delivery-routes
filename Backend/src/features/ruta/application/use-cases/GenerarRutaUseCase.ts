@@ -126,6 +126,7 @@ export class GenerarRutaUseCase {
       proporcionPedidosTipoEntrega,
       cantidadTotalPedidos,
       idLogistico: input.idLogistico,
+      idVehiculo: input.idVehiculo,
       ...(input.idReporte !== undefined ? { idReporte: input.idReporte } : {}),
       zonasIds: zonasPedidos,
       pedidosIds,
