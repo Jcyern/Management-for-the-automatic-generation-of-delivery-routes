@@ -16,7 +16,7 @@ const prisma = vi.hoisted(() => ({
   reporte: { findUnique: vi.fn() },
   parada: { create: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
   asignar: { findFirst: vi.fn(), create: vi.fn() },
-  validar: { create: vi.fn() },
+  validar: { create: vi.fn(), upsert: vi.fn() },
   realizar: { create: vi.fn() },
   $transaction: vi.fn(),
 }));
@@ -330,6 +330,43 @@ describe('PrismaRutaRepository entregas', () => {
     expect(prisma.pedido.updateMany).toHaveBeenCalledWith({
       where: { idParada: 10 },
       data: { estado: 'Fallido', fechaEntrega: expect.any(Date) },
+    });
+  });
+
+  it('guarda la solicitud de ajuste como rechazo estructurado de la ruta', async () => {
+    const fecha = new Date('2026-12-10T10:00:00Z');
+    prisma.validar.upsert.mockResolvedValue({
+      idRuta: 1,
+      idSupervisor: 3,
+      fecha,
+      observaciones: '[SOLICITUD_AJUSTE_RUTA]{"cambiarZonas":true}',
+      aprobadoRechazado: false,
+      supervisor: { id: 3, nombre: 'Supervisora' },
+    });
+
+    await repo.guardarSolicitudCambioRuta({
+      idRuta: 1,
+      idSupervisor: 3,
+      fecha,
+      observaciones: '[SOLICITUD_AJUSTE_RUTA]{"cambiarZonas":true}',
+    });
+
+    expect(prisma.validar.upsert).toHaveBeenCalledWith({
+      where: { idRuta: 1 },
+      create: {
+        idRuta: 1,
+        idSupervisor: 3,
+        fecha,
+        observaciones: '[SOLICITUD_AJUSTE_RUTA]{"cambiarZonas":true}',
+        aprobadoRechazado: false,
+      },
+      update: {
+        idSupervisor: 3,
+        fecha,
+        observaciones: '[SOLICITUD_AJUSTE_RUTA]{"cambiarZonas":true}',
+        aprobadoRechazado: false,
+      },
+      include: { supervisor: true },
     });
   });
 });

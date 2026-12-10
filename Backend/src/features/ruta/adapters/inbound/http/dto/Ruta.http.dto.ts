@@ -9,6 +9,9 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  Max,
+  MaxLength,
+  Min,
   ValidateIf,
 } from 'class-validator';
 import {
@@ -121,6 +124,43 @@ export class IniciarRutaHttpDto {
   @IsPositive()
   @IsNotEmpty()
   idVehiculo: number;
+}
+
+/** Balance criteria a supervisor can ask the coordinator to review. */
+export class SolicitarCambioRutaHttpDto {
+  @IsOptional()
+  @IsBoolean()
+  cambiarProporcion?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  cambiarCantidad?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  cambiarZonas?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  proporcionSugerida?: number;
+
+  @IsOptional()
+  @IsInt()
+  @IsPositive()
+  cantidadSugerida?: number;
+
+  @IsOptional()
+  @IsArray()
+  @IsInt({ each: true })
+  @IsPositive({ each: true })
+  zonasSugeridasIds?: number[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  observaciones?: string;
 }
 
 export class RegistrarEntregaHttpDto {

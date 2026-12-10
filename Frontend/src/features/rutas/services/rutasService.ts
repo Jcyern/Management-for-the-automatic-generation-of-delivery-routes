@@ -11,6 +11,7 @@ import type {
   RutaValidacion,
   RutaValidacionInput,
   RegistrarEntregaInput,
+  SolicitudCambioRutaInput,
 } from '../types/ruta';
 
 /** Raised when the backend rejects a duplicated route assignment. */
@@ -111,6 +112,22 @@ export const rutasService = {
     data: RutaValidacionInput,
   ): Promise<RutaValidacion> {
     return request<RutaValidacion>(`/ruta/${id}/validar`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+
+  /**
+   * Registers a supervisor request to review the balance criteria of a route.
+   *
+   * @param id Route identifier.
+   * @param data Criteria selected and optional suggested values.
+   */
+  async solicitarCambio(
+    id: number,
+    data: SolicitudCambioRutaInput,
+  ): Promise<void> {
+    await request<void>(`/ruta/${id}/solicitud-cambio`, {
       method: 'PUT',
       body: JSON.stringify(data),
     });

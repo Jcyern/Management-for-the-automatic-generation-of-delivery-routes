@@ -57,6 +57,64 @@ describe('rutasService.generateRuta', () => {
   });
 });
 
+describe('rutasService.update', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it('envía los parámetros de equilibrio de la ruta', async () => {
+    mockRequest.mockResolvedValue({ id: 7 } as never);
+
+    await rutasService.update(7, {
+      estado: 'Pendiente',
+      proporcionPedidosTipoEntrega: 75,
+      cantidadTotalPedidos: 12,
+      zonasIds: [1, 3],
+    });
+
+    expect(mockRequest).toHaveBeenCalledWith('/ruta/7', {
+      method: 'PUT',
+      body: JSON.stringify({
+        estado: 'Pendiente',
+        proporcionPedidosTipoEntrega: 75,
+        cantidadTotalPedidos: 12,
+        zonasIds: [1, 3],
+      }),
+    });
+  });
+});
+
+describe('rutasService.solicitarCambio', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it('envía los criterios seleccionados al endpoint de ajuste', async () => {
+    mockRequest.mockResolvedValue(undefined);
+
+    await rutasService.solicitarCambio(7, {
+      cambiarProporcion: true,
+      cambiarCantidad: false,
+      cambiarZonas: true,
+      proporcionSugerida: 80,
+      zonasSugeridasIds: [2, 3],
+      observaciones: 'Equilibrar zonas',
+    });
+
+    expect(mockRequest).toHaveBeenCalledWith('/ruta/7/solicitud-cambio', {
+      method: 'PUT',
+      body: JSON.stringify({
+        cambiarProporcion: true,
+        cambiarCantidad: false,
+        cambiarZonas: true,
+        proporcionSugerida: 80,
+        zonasSugeridasIds: [2, 3],
+        observaciones: 'Equilibrar zonas',
+      }),
+    });
+  });
+});
+
 describe('rutasService.assign', () => {
   beforeEach(() => {
     vi.resetAllMocks();
