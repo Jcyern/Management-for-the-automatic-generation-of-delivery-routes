@@ -1,14 +1,20 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { GrafoModule } from '../../grafo/grafo.module.js';
 import { PrismaModule } from '../../prismaModule/prisma.module.js';
 import { RutaController } from './adapters/inbound/http/RutaController.js';
 import { GrafoCostosZonasAdapter } from './adapters/outbound/grafo/GrafoCostosZonasAdapter.js';
+import { OsrmRuteoAdapter } from './adapters/outbound/osrm/OsrmRuteoAdapter.js';
 import { PrismaRutaRepository } from './adapters/outbound/prisma/PrismaRutaRepository.js';
 import { PrismaVehiculoRutaAdapter } from './adapters/outbound/prisma/PrismaVehiculoRutaAdapter.js';
 import {
   COSTOS_ZONAS_PORT,
   type CostosZonasPort,
 } from './application/ports/CostosZonasPort.js';
+import {
+  RUTEO_PORT,
+  type RuteoPort,
+} from './application/ports/RuteoPort.js';
 import {
   RUTA_REPOSITORY,
   type RutaRepositoryPort,
@@ -25,17 +31,19 @@ import { IniciarRutaUseCase } from './application/use-cases/IniciarRutaUseCase.j
 import { ListarMisRutasUseCase } from './application/use-cases/ListarMisRutasUseCase.js';
 import { ListarRutasPorCentroUseCase } from './application/use-cases/ListarRutasPorCentroUseCase.js';
 import { ListarRutasUseCase } from './application/use-cases/ListarRutasUseCase.js';
+import { ObtenerGeometriaRutaUseCase } from './application/use-cases/ObtenerGeometriaRutaUseCase.js';
 import { ObtenerRutaUseCase } from './application/use-cases/ObtenerRutaUseCase.js';
 import { RegistrarEntregaUseCase } from './application/use-cases/RegistrarEntregaUseCase.js';
 import { TerminarRutaUseCase } from './application/use-cases/TerminarRutaUseCase.js';
 import { ValidarRutaUseCase } from './application/use-cases/ValidarRutaUseCase.js';
 
 @Module({
-  imports: [PrismaModule, GrafoModule],
+  imports: [ConfigModule, PrismaModule, GrafoModule],
   controllers: [RutaController],
   providers: [
     { provide: RUTA_REPOSITORY, useClass: PrismaRutaRepository },
     { provide: COSTOS_ZONAS_PORT, useClass: GrafoCostosZonasAdapter },
+    { provide: RUTEO_PORT, useClass: OsrmRuteoAdapter },
     {
       provide: VEHICULO_RUTA_PORT,
       useClass: PrismaVehiculoRutaAdapter,
@@ -46,8 +54,20 @@ import { ValidarRutaUseCase } from './application/use-cases/ValidarRutaUseCase.j
         repo: RutaRepositoryPort,
         costos: CostosZonasPort,
         vehiculos: VehiculoRutaPort,
-      ) => new GenerarRutaUseCase(repo, costos, vehiculos),
-      inject: [RUTA_REPOSITORY, COSTOS_ZONAS_PORT, VEHICULO_RUTA_PORT],
+        ruteo: RuteoPort,
+      ) => new GenerarRutaUseCase(repo, costos, vehiculos, ruteo),
+      inject: [
+        RUTA_REPOSITORY,
+        COSTOS_ZONAS_PORT,
+        VEHICULO_RUTA_PORT,
+        RUTEO_PORT,
+      ],
+    },
+    {
+      provide: ObtenerGeometriaRutaUseCase,
+      useFactory: (repo: RutaRepositoryPort, ruteo: RuteoPort) =>
+        new ObtenerGeometriaRutaUseCase(repo, ruteo),
+      inject: [RUTA_REPOSITORY, RUTEO_PORT],
     },
     {
       provide: ListarRutasUseCase,

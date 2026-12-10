@@ -19,10 +19,16 @@ const vehiculos = vi.hoisted(() => ({
   obtenerVehiculo: vi.fn(),
 }));
 
+const ruteo = vi.hoisted(() => ({
+  optimizarRuta: vi.fn(),
+  geometriaRuta: vi.fn(),
+}));
+
 const generar = new GenerarRutaUseCase(
   repo as any,
   costos as any,
   vehiculos as any,
+  ruteo as any,
 );
 
 const pedido = (
@@ -65,6 +71,19 @@ describe('GenerarRutaUseCase', () => {
       capacidad: 30,
       idFlota: 1,
     });
+    ruteo.optimizarRuta.mockImplementation(async (puntos: unknown[]) => {
+      const pedidos = Math.max(0, puntos.length - 1);
+      return {
+        orden: Array.from({ length: pedidos }, (_, indice) => indice),
+        tramos: Array.from({ length: pedidos }, () => ({
+          distanciaKm: 1,
+          tiempoMin: 2,
+        })),
+        geometria: [],
+        distanciaTotalKm: pedidos,
+        tiempoTotalMin: pedidos * 2,
+      };
+    });
   });
 
   it('crea una ruta automáticamente si todo es válido', async () => {
@@ -86,7 +105,12 @@ describe('GenerarRutaUseCase', () => {
       zonasCubiertas: [],
     });
 
-    expect(costos.obtenerMatriz).toHaveBeenCalledWith([1], 'distancia');
+    expect(ruteo.optimizarRuta).toHaveBeenCalledWith([
+      { latitud: 23.1, longitud: -82.3 },
+      { latitud: 23.11, longitud: -82.31 },
+      { latitud: 23.12, longitud: -82.32 },
+    ]);
+    expect(costos.obtenerMatriz).not.toHaveBeenCalled();
     expect(repo.crearRutaConParadas).toHaveBeenCalledWith(
       expect.objectContaining({
         idLogistico: 1,
@@ -99,7 +123,20 @@ describe('GenerarRutaUseCase', () => {
     );
     expect(
       repo.crearRutaConParadas.mock.calls[0]![0].paradas,
-    ).toHaveLength(2);
+    ).toEqual([
+      {
+        pedidoId: 1,
+        orden: 1,
+        distanciaDesdeAnteriorKm: 1,
+        tiempoEstimadoMin: 2,
+      },
+      {
+        pedidoId: 2,
+        orden: 2,
+        distanciaDesdeAnteriorKm: 1,
+        tiempoEstimadoMin: 2,
+      },
+    ]);
   });
 
   it('crea una ruta sin reporte y no consulta reporte', async () => {
@@ -272,12 +309,26 @@ describe('GenerarRutaUseCase', () => {
     );
   });
 
-  it('usa el criterio tiempo cuando se indica', async () => {
+  it('usa el criterio tiempo en el planificador local cuando OSRM falla', async () => {
     prepararGeneracion([pedido(1), pedido(2)]);
     repo.crearRutaConParadas.mockResolvedValue({ id: 7 });
+    ruteo.optimizarRuta.mockRejectedValue(new Error('OSRM caído'));
 
     await generar.execute({ ...dtoBase, criterio: 'tiempo' });
 
     expect(costos.obtenerMatriz).toHaveBeenCalledWith([1], 'tiempo');
+  });
+
+  it('cae al planificador local si OSRM falla', async () => {
+    prepararGeneracion([pedido(1), pedido(2)]);
+    repo.crearRutaConParadas.mockResolvedValue({ id: 7 });
+    ruteo.optimizarRuta.mockRejectedValue(new Error('OSRM caído'));
+
+    await generar.execute(dtoBase);
+
+    expect(costos.obtenerMatriz).toHaveBeenCalledWith([1], 'distancia');
+    expect(
+      repo.crearRutaConParadas.mock.calls[0]![0].paradas,
+    ).toHaveLength(2);
   });
 });

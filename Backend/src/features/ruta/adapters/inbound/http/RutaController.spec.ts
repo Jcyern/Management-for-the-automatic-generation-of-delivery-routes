@@ -16,6 +16,7 @@ const validar = { execute: vi.fn() };
 const iniciar = { execute: vi.fn() };
 const terminar = { execute: vi.fn() };
 const registrar = { execute: vi.fn() };
+const geometria = { execute: vi.fn() };
 
 const req = { user: { userId: 9, rol: RolEfectivo.SUPERVISOR } } as any;
 
@@ -45,6 +46,7 @@ describe('RutaController', () => {
       iniciar as any,
       terminar as any,
       registrar as any,
+      geometria as any,
     );
   });
 
@@ -200,5 +202,14 @@ describe('RutaController', () => {
       { estado: 'Entregado', observacion: 'Recibido' },
       9,
     );
+  });
+
+  it('getGeometria delega en su caso de uso', async () => {
+    geometria.execute.mockResolvedValue({ geometria: [] });
+
+    await expect(controller.getGeometria(1)).resolves.toEqual({
+      geometria: [],
+    });
+    expect(geometria.execute).toHaveBeenCalledWith(1);
   });
 });
