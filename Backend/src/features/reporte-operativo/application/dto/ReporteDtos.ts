@@ -132,7 +132,8 @@ export interface RutaRendimientoDatos {
 export type TipoPedidoReporte =
   | 'paqueteria'
   | 'perecederos'
-  | 'documentos';
+  | 'documentos'
+  | 'sin_clasificar';
 
 /** One bucket of a distribution grouped by a report dimension. */
 export interface DistribucionReporte {

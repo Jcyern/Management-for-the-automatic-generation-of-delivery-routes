@@ -15,6 +15,7 @@ export const TIPO_ORDEN: TipoPedidoReporte[] = [
   'paqueteria',
   'perecederos',
   'documentos',
+  'sin_clasificar',
 ];
 
 /** Human-readable labels for the delivery-type values. */
@@ -22,6 +23,7 @@ export const TIPO_ETIQUETAS: Record<TipoPedidoReporte, string> = {
   paqueteria: 'Paquetería',
   perecederos: 'Perecederos',
   documentos: 'Documentos',
+  sin_clasificar: 'Sin clasificar',
 };
 
 /**

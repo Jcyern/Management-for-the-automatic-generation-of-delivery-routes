@@ -20,7 +20,7 @@ const datos: CentroComparativaDatos[] = [
         idZona: 10,
         zona: 'Vedado',
         prioridad: 'media',
-        tipoEntrega: 'documentos',
+        tipoEntrega: 'sin_clasificar',
         idRuta: 1,
       },
       {

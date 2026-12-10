@@ -104,7 +104,13 @@ export class GenerarRutaUseCase {
     });
 
     const cantidadTotalPedidos = pedidos.length;
-    const proporcionPedidosTipoEntrega = 100;
+    const clasificados = pedidos.filter(
+      (p) => p.tipoEntrega !== 'Sin_Clasificar',
+    ).length;
+    const proporcionPedidosTipoEntrega = Math.max(
+      1,
+      Math.round((clasificados / cantidadTotalPedidos) * 100),
+    );
 
     const ruta = await this.repo.crearRutaConParadas({
       fechaRealizacion: new Date(input.fechaRealizacion),

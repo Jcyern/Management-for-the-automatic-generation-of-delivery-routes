@@ -147,7 +147,7 @@ model Parada {
 model Pedido {
   id          Int           @id @default(autoincrement())
   prioridad   Prioridad     @default(Baja)
-  tipoEntrega TipoPedido    @default(Paqueteria)
+  tipoEntrega TipoPedido   @default(Sin_Clasificar)
   fechaPrevista DateTime
   fechaEntrega DateTime?
   estado      EstadoPedido @default(Pendiente)
@@ -320,6 +320,7 @@ enum TipoPedido {
   Paqueteria
   Perecederos
   Documentos
+  Sin_Clasificar
 }
 
 enum Prioridad {

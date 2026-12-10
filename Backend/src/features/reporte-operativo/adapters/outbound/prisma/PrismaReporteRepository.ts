@@ -46,6 +46,7 @@ const TIPO_DESDE_PRISMA: Record<TipoPedido, TipoPedidoReporte> = {
   [TipoPedido.Paqueteria]: 'paqueteria',
   [TipoPedido.Perecederos]: 'perecederos',
   [TipoPedido.Documentos]: 'documentos',
+  [TipoPedido.Sin_Clasificar]: 'sin_clasificar',
 };
 
 const CENTRO_INCLUDE = {

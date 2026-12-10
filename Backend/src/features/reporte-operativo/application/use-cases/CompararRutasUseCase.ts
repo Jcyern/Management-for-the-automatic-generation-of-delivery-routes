@@ -62,7 +62,9 @@ function calcularCumplimiento(datos: CentroComparativaDatos) {
   const pedidosEnRuta = datos.pedidos.filter(
     (pedido) => pedido.idRuta !== null,
   );
-  const clasificados = pedidosEnRuta.length;
+  const clasificados = pedidosEnRuta.filter(
+    (pedido) => pedido.tipoEntrega !== 'sin_clasificar',
+  ).length;
   const actual = porcentaje(clasificados, pedidosEnRuta.length);
   const evaluado = datos.rutas.length > 0 && pedidosEnRuta.length > 0;
 

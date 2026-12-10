@@ -63,6 +63,7 @@ describe('ObtenerPedidosPorTipoUrgenciaUseCase', () => {
       { etiqueta: 'Paquetería', cantidad: 2, porcentaje: 50 },
       { etiqueta: 'Perecederos', cantidad: 1, porcentaje: 25 },
       { etiqueta: 'Documentos', cantidad: 1, porcentaje: 25 },
+      { etiqueta: 'Sin clasificar', cantidad: 0, porcentaje: 0 },
     ]);
     expect(resultado.porPrioridad).toEqual([
       { etiqueta: 'Baja', cantidad: 1, porcentaje: 25 },
@@ -81,7 +82,7 @@ describe('ObtenerPedidosPorTipoUrgenciaUseCase', () => {
 
     expect(resultado.totalPedidos).toBe(0);
     expect(resultado.tasaIncumplimiento).toBe(0);
-    expect(resultado.porTipo).toHaveLength(3);
+    expect(resultado.porTipo).toHaveLength(4);
     expect(resultado.porPrioridad).toHaveLength(3);
     expect(resultado.porTipo.every((fila) => fila.cantidad === 0)).toBe(
       true,

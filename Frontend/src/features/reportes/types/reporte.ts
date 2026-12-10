@@ -91,7 +91,8 @@ export interface RendimientoRepartidorReporte {
 export type TipoPedidoReporte =
   | 'paqueteria'
   | 'perecederos'
-  | 'documentos';
+  | 'documentos'
+  | 'sin_clasificar';
 
 /** One bucket of a comparative distribution. */
 export interface DistribucionReporte {
