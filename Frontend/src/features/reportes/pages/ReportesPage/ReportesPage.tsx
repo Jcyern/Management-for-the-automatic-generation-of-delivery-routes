@@ -606,7 +606,7 @@ export function ReportesPage() {
       return (
         <div className="reportes-distribucion">
           <div className="reportes-summary-card">
-            <span className="reportes-summary-label">Pedidos únicos</span>
+            <span className="reportes-summary-label">Pedidos Ãºnicos</span>
             <strong className="reportes-summary-value">
               {data.reporte.totalPedidos}
             </strong>
@@ -716,7 +716,7 @@ export function ReportesPage() {
       return (
         <div className="reportes-distribucion">
           <div className="reportes-summary-card">
-            <span className="reportes-summary-label">Pedidos únicos</span>
+            <span className="reportes-summary-label">Pedidos Ãºnicos</span>
             <strong className="reportes-summary-value">
               {data.reporte.totalPedidos}
             </strong>
@@ -937,11 +937,29 @@ export function ReportesPage() {
                 />
               </section>
               <section className="reportes-export-section">
-                <h2>Pedidos incluidos en mÃ¡s rutas</h2>
+                <h2>Tipos y urgencia</h2>
+                <div className="reportes-summary-card">
+                  <span className="reportes-summary-label">Pedidos Ãºnicos</span>
+                  <strong className="reportes-summary-value">
+                    {exportAllData.pedidos.totalPedidos}
+                  </strong>
+                  <span className="reportes-summary-meta">
+                    Tasa de incumplimiento:{' '}
+                    {exportAllData.pedidos.tasaIncumplimiento.toFixed(2)}%
+                  </span>
+                </div>
+                <h3>Por tipo de entrega</h3>
                 <DataTable
-                  columns={PEDIDOS_COLUMNS}
-                  data={exportAllData.pedidos}
-                  getRowId={(fila) => fila.idPedido}
+                  columns={TIPO_COLUMNS}
+                  data={exportAllData.pedidos.porTipo}
+                  getRowId={(fila) => fila.etiqueta}
+                  emptyMessage="No hay datos para este reporte."
+                />
+                <h3>Por urgencia</h3>
+                <DataTable
+                  columns={PRIORIDAD_COLUMNS}
+                  data={exportAllData.pedidos.porPrioridad}
+                  getRowId={(fila) => fila.etiqueta}
                   emptyMessage="No hay datos para este reporte."
                 />
               </section>
@@ -992,7 +1010,7 @@ export function ReportesPage() {
               </section>
               <section className="reportes-export-section">
                 <div className="reportes-summary-card">
-                  <span className="reportes-summary-label">Pedidos únicos</span>
+                  <span className="reportes-summary-label">Pedidos Ãºnicos</span>
                   <strong className="reportes-summary-value">{exportAllData.pedidos.totalPedidos}</strong>
                   <span className="reportes-summary-meta">Tasa de incumplimiento: {exportAllData.pedidos.tasaIncumplimiento.toFixed(2)}%</span>
                 </div>
