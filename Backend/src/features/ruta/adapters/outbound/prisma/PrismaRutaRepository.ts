@@ -368,6 +368,17 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
     return centros.map((centro) => centro.id);
   }
 
+  async zonasExisten(ids: number[]): Promise<boolean> {
+    const unicos = [...new Set(ids)];
+    if (unicos.length === 0) return true;
+
+    const count = await this.prisma.zona.count({
+      where: { id: { in: unicos } },
+    });
+
+    return count === unicos.length;
+  }
+
   async crearValidacion(
     input: CrearValidacionRutaInput,
   ): Promise<ValidacionRutaCreada> {

@@ -69,6 +69,7 @@ export class UpdateRutaHttpDto {
   @ValidateIf(ifDefined)
   @IsInt()
   @IsPositive()
+  @Max(100)
   proporcionPedidosTipoEntrega?: number;
 
   @ValidateIf(ifDefined)

@@ -30,9 +30,15 @@ export function SolicitarCambioRutaModal({
   const [cambiarCantidad, setCambiarCantidad] = useState(false);
   const [cambiarZonas, setCambiarZonas] = useState(false);
   const [proporcion, setProporcion] = useState(
-    String(ruta.proporcionPedidosTipoEntrega),
+    Number.isFinite(ruta.proporcionPedidosTipoEntrega)
+      ? String(ruta.proporcionPedidosTipoEntrega)
+      : '',
   );
-  const [cantidad, setCantidad] = useState(String(ruta.cantidadTotalPedidos));
+  const [cantidad, setCantidad] = useState(
+    Number.isFinite(ruta.cantidadTotalPedidos)
+      ? String(ruta.cantidadTotalPedidos)
+      : '',
+  );
   const [zonasSeleccionadas, setZonasSeleccionadas] = useState<number[]>(
     ruta.zonasCubiertas.map((zona) => zona.id),
   );

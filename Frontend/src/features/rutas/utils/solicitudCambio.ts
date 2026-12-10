@@ -82,3 +82,40 @@ export function describirCriteriosSolicitados(
   }
   return criterios;
 }
+
+/** Editable balance values used by the route edit modal. */
+export interface ValoresEquilibrioEditables {
+  proporcion: string;
+  cantidad: string;
+  zonasIds: number[];
+}
+
+/**
+ * Applies only the criteria explicitly requested by the supervisor to the
+ * current values of the edit form.
+ *
+ * A requested zones change with an empty array means "leave the route without
+ * covered zones", so it must clear the current selection.
+ *
+ * @param solicitud Decoded supervisor request.
+ * @param actuales Current values shown in the edit form.
+ * @returns The values the edit form must use.
+ */
+export function aplicarSolicitudCambioAValores(
+  solicitud: SolicitudCambioRutaPayload,
+  actuales: ValoresEquilibrioEditables,
+): ValoresEquilibrioEditables {
+  return {
+    proporcion:
+      solicitud.cambiarProporcion && solicitud.proporcionSugerida !== null
+        ? String(solicitud.proporcionSugerida)
+        : actuales.proporcion,
+    cantidad:
+      solicitud.cambiarCantidad && solicitud.cantidadSugerida !== null
+        ? String(solicitud.cantidadSugerida)
+        : actuales.cantidad,
+    zonasIds: solicitud.cambiarZonas
+      ? [...new Set(solicitud.zonasSugeridasIds)]
+      : actuales.zonasIds,
+  };
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PREFIJO_SOLICITUD_CAMBIO_RUTA,
+  aplicarSolicitudCambioAValores,
   describirCriteriosSolicitados,
   parsearSolicitudCambio,
 } from './solicitudCambio';
@@ -82,5 +83,76 @@ describe('describirCriteriosSolicitados', () => {
       'Cantidad total de pedidos',
       'Zonas cubiertas',
     ]);
+  });
+});
+
+describe('aplicarSolicitudCambioAValores', () => {
+  const actuales = {
+    proporcion: '50',
+    cantidad: '10',
+    zonasIds: [1],
+  };
+
+  it('aplica solo los criterios solicitados', () => {
+    expect(
+      aplicarSolicitudCambioAValores(
+        {
+          cambiarProporcion: true,
+          cambiarCantidad: false,
+          cambiarZonas: false,
+          proporcionSugerida: 80,
+          cantidadSugerida: null,
+          zonasSugeridasIds: [],
+          observaciones: null,
+        },
+        actuales,
+      ),
+    ).toEqual({
+      proporcion: '80',
+      cantidad: '10',
+      zonasIds: [1],
+    });
+  });
+
+  it('permite dejar la ruta sin zonas cuando se solicita cambiar zonas', () => {
+    expect(
+      aplicarSolicitudCambioAValores(
+        {
+          cambiarProporcion: false,
+          cambiarCantidad: false,
+          cambiarZonas: true,
+          proporcionSugerida: null,
+          cantidadSugerida: null,
+          zonasSugeridasIds: [],
+          observaciones: null,
+        },
+        actuales,
+      ),
+    ).toEqual({
+      proporcion: '50',
+      cantidad: '10',
+      zonasIds: [],
+    });
+  });
+
+  it('elimina ids duplicados de las zonas sugeridas', () => {
+    expect(
+      aplicarSolicitudCambioAValores(
+        {
+          cambiarProporcion: false,
+          cambiarCantidad: false,
+          cambiarZonas: true,
+          proporcionSugerida: null,
+          cantidadSugerida: null,
+          zonasSugeridasIds: [2, 2, 3],
+          observaciones: null,
+        },
+        actuales,
+      ),
+    ).toEqual({
+      proporcion: '50',
+      cantidad: '10',
+      zonasIds: [2, 3],
+    });
   });
 });

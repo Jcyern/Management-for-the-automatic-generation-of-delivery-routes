@@ -13,6 +13,7 @@ const prisma = vi.hoisted(() => ({
   logistico: { findUnique: vi.fn() },
   pedido: { findMany: vi.fn(), updateMany: vi.fn() },
   centroDeDistribucion: { findUnique: vi.fn(), findFirst: vi.fn() },
+  zona: { count: vi.fn() },
   reporte: { findUnique: vi.fn() },
   parada: { create: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
   asignar: { findFirst: vi.fn(), create: vi.fn() },
@@ -368,5 +369,22 @@ describe('PrismaRutaRepository entregas', () => {
       },
       include: { supervisor: true },
     });
+  });
+
+  it('comprueba que todas las zonas sugeridas existen', async () => {
+    prisma.zona.count.mockResolvedValue(2);
+
+    await expect(repo.zonasExisten([2, 3, 3])).resolves.toBe(true);
+    expect(prisma.zona.count).toHaveBeenCalledWith({
+      where: { id: { in: [2, 3] } },
+    });
+
+    prisma.zona.count.mockResolvedValue(1);
+    await expect(repo.zonasExisten([2, 3])).resolves.toBe(false);
+  });
+
+  it('considera válida una lista vacía de zonas', async () => {
+    await expect(repo.zonasExisten([])).resolves.toBe(true);
+    expect(prisma.zona.count).not.toHaveBeenCalled();
   });
 });

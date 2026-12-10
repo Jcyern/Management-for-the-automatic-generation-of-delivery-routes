@@ -106,6 +106,8 @@ export interface RutaRepositoryPort {
   }): Promise<unknown>;
   findRutaParaValidacion(idRuta: number): Promise<RutaParaValidacion | null>;
   findCentrosAutorizados(userId: number, rol: string): Promise<number[]>;
+  /** Checks that every zone id exists before it is suggested or applied. */
+  zonasExisten(ids: number[]): Promise<boolean>;
   crearValidacion(
     input: CrearValidacionRutaInput,
   ): Promise<ValidacionRutaCreada>;

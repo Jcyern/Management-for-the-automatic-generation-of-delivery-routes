@@ -35,6 +35,7 @@ function crearRepo(
   return {
     findRutaParaValidacion: vi.fn().mockResolvedValue(ruta),
     findCentrosAutorizados: vi.fn().mockResolvedValue([10]),
+    zonasExisten: vi.fn().mockResolvedValue(true),
     guardarSolicitudCambioRuta: vi.fn().mockResolvedValue({ idRuta: 1 }),
     ...overrides,
   } as unknown as RutaRepositoryPort;
@@ -115,6 +116,46 @@ describe('SolicitarCambioRutaUseCase', () => {
           .fn()
           .mockResolvedValue({ ...ruta, estado: 'En_Curso' }),
       }),
+    );
+
+    await expect(
+      useCase.execute(1, solicitudBase, 3, RolEfectivo.SUPERVISOR),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('no permite solicitar ajuste sobre una ruta ya aprobada', async () => {
+    const useCase = new SolicitarCambioRutaUseCase(
+      crearRepo({
+        findRutaParaValidacion: vi.fn().mockResolvedValue({
+          ...ruta,
+          validada: { idSupervisor: 3, aprobadoRechazado: true },
+        }),
+      }),
+    );
+
+    await expect(
+      useCase.execute(1, solicitudBase, 3, RolEfectivo.SUPERVISOR),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('no permite sobrescribir la validación de otro supervisor', async () => {
+    const useCase = new SolicitarCambioRutaUseCase(
+      crearRepo({
+        findRutaParaValidacion: vi.fn().mockResolvedValue({
+          ...ruta,
+          validada: { idSupervisor: 99, aprobadoRechazado: false },
+        }),
+      }),
+    );
+
+    await expect(
+      useCase.execute(1, solicitudBase, 3, RolEfectivo.SUPERVISOR),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('rechaza zonas sugeridas que no existen', async () => {
+    const useCase = new SolicitarCambioRutaUseCase(
+      crearRepo({ zonasExisten: vi.fn().mockResolvedValue(false) }),
     );
 
     await expect(

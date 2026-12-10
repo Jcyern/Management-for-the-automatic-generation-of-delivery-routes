@@ -44,6 +44,18 @@ export class SolicitarCambioRutaUseCase {
       );
     }
 
+    if (ruta.validada?.aprobadoRechazado === true) {
+      throw new BadRequestException(
+        'La ruta ya fue aprobada; no se puede solicitar un ajuste.',
+      );
+    }
+
+    if (ruta.validada && ruta.validada.idSupervisor !== idSupervisor) {
+      throw new ForbiddenException(
+        'Solo el supervisor que validó la ruta puede solicitar el ajuste.',
+      );
+    }
+
     if (
       !input.cambiarProporcion &&
       !input.cambiarCantidad &&
@@ -74,6 +86,17 @@ export class SolicitarCambioRutaUseCase {
       );
     }
 
+    const zonasSugeridas = input.cambiarZonas
+      ? [...new Set(input.zonasSugeridasIds ?? [])]
+      : [];
+
+    if (zonasSugeridas.length > 0) {
+      const existen = await this.repo.zonasExisten(zonasSugeridas);
+      if (!existen) {
+        throw new BadRequestException('Una o más zonas sugeridas no existen.');
+      }
+    }
+
     const observaciones = serializarSolicitudCambioRuta({
       cambiarProporcion: input.cambiarProporcion,
       cambiarCantidad: input.cambiarCantidad,
@@ -84,9 +107,7 @@ export class SolicitarCambioRutaUseCase {
       cantidadSugerida: input.cambiarCantidad
         ? (input.cantidadSugerida ?? null)
         : null,
-      zonasSugeridasIds: input.cambiarZonas
-        ? (input.zonasSugeridasIds ?? [])
-        : [],
+      zonasSugeridasIds: zonasSugeridas,
       observaciones: input.observaciones?.trim() || null,
     });
 

@@ -30,6 +30,7 @@ import type { Pedido } from '../../../pedidos/types/pedido';
 import type { EstadoRuta, Ruta } from '../../types/ruta';
 import { obtenerEstadoVisualRuta } from '../../utils/estadoRuta';
 import {
+  aplicarSolicitudCambioAValores,
   describirCriteriosSolicitados,
   parsearSolicitudCambio,
 } from '../../utils/solicitudCambio';
@@ -401,12 +402,27 @@ export function RutasList() {
     !ruta.asignada &&
     (!ruta.validada || ruta.validada.aprobadoRechazado);
 
+  const puedeSolicitarAjuste = (ruta: Ruta) =>
+    canValidateRuta &&
+    ruta.estado === 'Pendiente' &&
+    (!ruta.validada ||
+      (!ruta.validada.aprobadoRechazado &&
+        ruta.validada.idSupervisor === Number(user?.id)));
+
   const openEditRuta = (ruta: Ruta) => {
     setEditingRuta(ruta);
     setEditFecha(toLocalInputValue(ruta.fechaRealizacion));
     setEditEstado(ruta.estado);
-    setEditProporcion(String(ruta.proporcionPedidosTipoEntrega));
-    setEditCantidad(String(ruta.cantidadTotalPedidos));
+    setEditProporcion(
+      Number.isFinite(ruta.proporcionPedidosTipoEntrega)
+        ? String(ruta.proporcionPedidosTipoEntrega)
+        : '',
+    );
+    setEditCantidad(
+      Number.isFinite(ruta.cantidadTotalPedidos)
+        ? String(ruta.cantidadTotalPedidos)
+        : '',
+    );
     setEditZonas(ruta.zonasCubiertas.map((zona) => zona.id));
     setActionError(null);
   };
@@ -415,15 +431,20 @@ export function RutasList() {
     openEditRuta(ruta);
     const solicitud = parsearSolicitudCambio(ruta.validada?.observaciones);
     if (!solicitud) return;
-    if (solicitud.proporcionSugerida !== null) {
-      setEditProporcion(String(solicitud.proporcionSugerida));
-    }
-    if (solicitud.cantidadSugerida !== null) {
-      setEditCantidad(String(solicitud.cantidadSugerida));
-    }
-    if (solicitud.zonasSugeridasIds.length > 0) {
-      setEditZonas(solicitud.zonasSugeridasIds);
-    }
+
+    const valores = aplicarSolicitudCambioAValores(solicitud, {
+      proporcion: Number.isFinite(ruta.proporcionPedidosTipoEntrega)
+        ? String(ruta.proporcionPedidosTipoEntrega)
+        : '',
+      cantidad: Number.isFinite(ruta.cantidadTotalPedidos)
+        ? String(ruta.cantidadTotalPedidos)
+        : '',
+      zonasIds: ruta.zonasCubiertas.map((zona) => zona.id),
+    });
+
+    setEditProporcion(valores.proporcion);
+    setEditCantidad(valores.cantidad);
+    setEditZonas(valores.zonasIds);
   };
 
   const closeEditRuta = () => {
@@ -1198,7 +1219,7 @@ export function RutasList() {
                           <CheckCircle2 size={15} />
                         </button>
                       )}
-                    {canValidateRuta && ruta.estado === 'Pendiente' && (
+                    {puedeSolicitarAjuste(ruta) && (
                       <button
                         type="button"
                         className="btn-icon"
