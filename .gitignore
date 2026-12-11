@@ -79,5 +79,9 @@ AGENTS.md
 .agents
 skills-lock.json
 
+# Artefactos del arnés de diseño (capturas y perfiles de Chrome)
+Frontend/shots/
+.taste-skill/
+
 *.db
 /generated/prisma

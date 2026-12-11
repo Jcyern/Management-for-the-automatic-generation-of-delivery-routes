@@ -217,7 +217,7 @@
   font-weight: 400;
 }
 
-button[type='submit'] {
+.login-card button[type='submit'] {
   width: 40%;
   max-width: 200px;
   margin: 0 auto;
@@ -236,16 +236,16 @@ button[type='submit'] {
     box-shadow 0.2s;
 }
 
-button[type='submit']:hover:not(:disabled) {
+.login-card button[type='submit']:hover:not(:disabled) {
   box-shadow: 0 6px 20px rgba(39, 103, 99, 0.45);
 }
 
-button[type='submit']:disabled {
+.login-card button[type='submit']:disabled {
   background: #a0aec0;
   cursor: not-allowed;
 }
 
-button[type='submit'].btn-escape {
+.login-card button[type='submit'].btn-escape {
   pointer-events: none;
   cursor: default;
 }
