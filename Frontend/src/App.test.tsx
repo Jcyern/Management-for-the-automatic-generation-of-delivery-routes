@@ -1,161 +1,47 @@
 /**
- * Unit tests for the `ProtectedRoute` and `PublicRoute` guards.
+ * Routing tests for the public entry point.
  *
- * Verifies redirection behavior based on the authentication state
- * and the loading state.
+ * The root shows the landing page to anonymous visitors and sends an
+ * authenticated session straight to the dashboard.
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Routes, Route, Navigate } from 'react-router-dom';
-import type { ReactNode } from 'react';
-import { useAuth } from './features/auth/context/AuthContext';
+import App from './App';
 
-const TestDashboard = () => <div>Dashboard Privado</div>;
-const TestLogin = () => <div>Página de Login</div>;
-
-function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
-  if (isLoading) return <div>Cargando...</div>;
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
-  return <>{children}</>;
-}
-
-function PublicRoute({ children }: { children: ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
-  if (isLoading) return <div>Cargando...</div>;
-  if (isAuthenticated) return <Navigate to="/dashboard" replace />;
-  return <>{children}</>;
-}
-
-vi.mock('./features/auth/context/AuthContext', async () => {
-  const actual = await vi.importActual('./features/auth/context/AuthContext');
-  return {
-    ...actual,
-    useAuth: vi.fn(),
-  };
-});
-
-const mockedUseAuth = vi.mocked(useAuth);
-
-const mockedAuthReturn = (
-  isAuthenticated: boolean,
-  isLoading: boolean
-) => ({
-  isAuthenticated,
-  isLoading,
-  user: isAuthenticated
-    ? { id: '1', name: 'Test', email: 'test@test.com', role: 'logistico' as const }
-    : null,
-  token: isAuthenticated ? 'test-token' : null,
-  login: vi.fn(),
-  logout: vi.fn(),
-});
-
-describe('Route Guards', () => {
+describe('App routing', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    localStorage.clear();
+    window.history.pushState({}, '', '/');
   });
 
-  describe('ProtectedRoute', () => {
-    it('should show loading when isLoading is true', () => {
-      mockedUseAuth.mockReturnValue(mockedAuthReturn(false, true));
-      render(
-        <MemoryRouter initialEntries={['/dashboard']}>
-          <Routes>
-            <Route
-              path="/dashboard"
-              element={
-                <ProtectedRoute>
-                  <TestDashboard />
-                </ProtectedRoute>
-              }
-            />
-          </Routes>
-        </MemoryRouter>
-      );
-      expect(screen.getByText(/cargando/i)).toBeInTheDocument();
-      expect(screen.queryByText(/dashboard privado/i)).not.toBeInTheDocument();
-    });
+  it('shows the landing page for anonymous visitors at the root', () => {
+    render(<App />);
 
-    it('should redirect to /login when not authenticated', () => {
-      mockedUseAuth.mockReturnValue(mockedAuthReturn(false, false));
-      render(
-        <MemoryRouter initialEntries={['/dashboard']}>
-          <Routes>
-            <Route path="/login" element={<TestLogin />} />
-            <Route
-              path="/dashboard"
-              element={
-                <ProtectedRoute>
-                  <TestDashboard />
-                </ProtectedRoute>
-              }
-            />
-          </Routes>
-        </MemoryRouter>
-      );
-      expect(screen.getByText(/página de login/i)).toBeInTheDocument();
-    });
-
-    it('should render children when authenticated', () => {
-      mockedUseAuth.mockReturnValue(mockedAuthReturn(true, false));
-      render(
-        <MemoryRouter initialEntries={['/dashboard']}>
-          <Routes>
-            <Route
-              path="/dashboard"
-              element={
-                <ProtectedRoute>
-                  <TestDashboard />
-                </ProtectedRoute>
-              }
-            />
-          </Routes>
-        </MemoryRouter>
-      );
-      expect(screen.getByText(/dashboard privado/i)).toBeInTheDocument();
-    });
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: /planifica, valida y ejecuta/i,
+      }),
+    ).toBeInTheDocument();
   });
 
-  describe('PublicRoute', () => {
-    it('should render children when not authenticated', () => {
-      mockedUseAuth.mockReturnValue(mockedAuthReturn(false, false));
-      render(
-        <MemoryRouter initialEntries={['/login']}>
-          <Routes>
-            <Route
-              path="/login"
-              element={
-                <PublicRoute>
-                  <TestLogin />
-                </PublicRoute>
-              }
-            />
-          </Routes>
-        </MemoryRouter>
-      );
-      expect(screen.getByText(/página de login/i)).toBeInTheDocument();
-    });
+  it('sends an authenticated user from the root to the dashboard', () => {
+    localStorage.setItem(
+      'user',
+      JSON.stringify({
+        id: '1',
+        name: 'Ana',
+        email: 'ana@test.com',
+        role: 'admin',
+      }),
+    );
+    localStorage.setItem('token', 'jwt-token');
 
-    it('should redirect to /dashboard when authenticated', () => {
-      mockedUseAuth.mockReturnValue(mockedAuthReturn(true, false));
-      render(
-        <MemoryRouter initialEntries={['/login']}>
-          <Routes>
-            <Route
-              path="/login"
-              element={
-                <PublicRoute>
-                  <TestLogin />
-                </PublicRoute>
-              }
-            />
-            <Route path="/dashboard" element={<TestDashboard />} />
-          </Routes>
-        </MemoryRouter>
-      );
-      expect(screen.getByText(/dashboard privado/i)).toBeInTheDocument();
-    });
+    render(<App />);
+
+    expect(
+      screen.getByRole('heading', { name: /hola, ana/i }),
+    ).toBeInTheDocument();
   });
 });

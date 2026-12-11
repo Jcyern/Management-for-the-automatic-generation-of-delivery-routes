@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useAuth } from './features/auth/context/AuthContext';
 import { AuthProvider } from './features/auth/context/AuthProvider';
 import { Login } from './features/auth/pages/Login/Login';
+import { Landing } from './features/landing/pages/Landing/Landing';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { RoleRoute } from './components/RoleRoute';
 import { Home } from './features/dashboard/pages/Home/Home';
@@ -48,6 +49,15 @@ function PublicRoute({ children }: { children: ReactNode }) {
 function AppRoutes() {
   return (
     <Routes>
+      <Route
+        path="/"
+        element={
+          <PublicRoute>
+            <Landing />
+          </PublicRoute>
+        }
+      />
+
       <Route
         path="/login"
         element={
@@ -156,7 +166,7 @@ function AppRoutes() {
         />
       </Route>
 
-      <Route path="*" element={<Navigate to="/login" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

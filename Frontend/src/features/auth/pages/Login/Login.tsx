@@ -14,12 +14,12 @@
  */
 
 import { useState, useRef, useEffect, type FormEvent, type ChangeEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { GlobeBackground } from '../../components/GlobeBackground/GlobeBackground';
 import './Login.css';
 import logo from '../../../../assets/logo.png';
-import { Mail, Lock } from 'lucide-react';
+import { ArrowLeft, Mail, Lock } from 'lucide-react';
 
 export function Login() {
   const [email, setEmail] = useState('');
@@ -140,6 +140,10 @@ export function Login() {
     <div className="login-container">
       <GlobeBackground />
       <div className="blur-overlay" />
+      <Link className="login-back" to="/">
+        <ArrowLeft size={18} aria-hidden="true" />
+        Volver al inicio
+      </Link>
         <div className="login-card">
             <div className="login-logo">
                 <img src={logo} alt="Logo del sistema" />
