@@ -3,7 +3,13 @@ export const ESTADOS_RUTA = ['Pendiente', 'En_Curso', 'Terminada'] as const;
 export type EstadoRuta = (typeof ESTADOS_RUTA)[number];
 
 /** Stop execution states exposed by the delivery workflow. */
-export const ESTADOS_PARADA = ['Pendiente', 'Visitada', 'Fallida'] as const;
+export const ESTADOS_PARADA = [
+  'Pendiente',
+  'Visitada',
+  'Fallida',
+  'Reprogramacion_Solicitada',
+  'Reprogramada',
+] as const;
 
 export type EstadoParada = (typeof ESTADOS_PARADA)[number];
 
@@ -72,6 +78,7 @@ export interface RutaResumenReadModel {
   cantidadTotalPedidos: number;
   idLogistico: number;
   idReporte: number | null;
+  vehiculo?: { id: number; capacidad: number; flotaID: number } | null;
   logistico?: unknown;
   zonasCubiertas?: unknown[];
   pedidos?: unknown[];
@@ -94,6 +101,7 @@ export interface RutaCreadaReadModel {
   cantidadTotalPedidos: number;
   idLogistico: number;
   idReporte: number | null;
+  vehiculo: { id: number; capacidad: number; flotaID: number } | null;
   logistico: unknown;
   zonasCubiertas: unknown[];
   pedidos: unknown[];
@@ -104,6 +112,7 @@ export interface RutaEstadoInfo {
   id: number;
   estado: EstadoRuta;
   idLogistico: number;
+  idVehiculo: number | null;
   asignada: { idrepartidor: number } | null;
   validada: {
     idSupervisor: number;

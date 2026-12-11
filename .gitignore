@@ -81,3 +81,6 @@ skills-lock.json
 
 *.db
 /generated/prisma
+
+# OSRM: extractos y datos preprocesados (no versionar)
+/Backend/osrm/data/

@@ -44,6 +44,10 @@
   }
 }
 
+.modal--wide {
+  max-width: 960px;
+}
+
 .modal-header {
   display: flex;
   align-items: center;

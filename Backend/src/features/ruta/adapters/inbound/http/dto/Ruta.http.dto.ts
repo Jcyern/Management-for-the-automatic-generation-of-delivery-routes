@@ -120,13 +120,6 @@ export class ValidarRutaHttpDto {
   aprobadoRechazado: boolean;
 }
 
-export class IniciarRutaHttpDto {
-  @IsInt()
-  @IsPositive()
-  @IsNotEmpty()
-  idVehiculo: number;
-}
-
 /** Balance criteria a supervisor can ask the coordinator to review. */
 export class SolicitarCambioRutaHttpDto {
   @IsOptional()

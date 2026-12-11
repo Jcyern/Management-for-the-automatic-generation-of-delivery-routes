@@ -1,6 +1,13 @@
-import { useState } from 'react';
-import { CheckCircle2, Flag, MapPin, XCircle } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  Flag,
+  MapPin,
+  RefreshCw,
+  XCircle,
+} from 'lucide-react';
 import { ApiError } from '../../../lib/apiClient';
+import { reprogramacionesService } from '../../reprogramaciones/services/reprogramacionesService';
 import { rutasService } from '../services/rutasService';
 import type {
   EstadoEntrega,
@@ -25,23 +32,47 @@ const ESTADO_PARADA_LABEL: Record<EstadoParada, string> = {
   Pendiente: 'Pendiente',
   Visitada: 'Entregada',
   Fallida: 'Fallida',
+  Reprogramacion_Solicitada: 'Reprogramación solicitada',
+  Reprogramada: 'Reprogramada',
 };
 
 /**
- * Returns whether a stop already has a final delivery result.
+ * Formats an ISO date for the order summary inside a stop.
+ *
+ * @param valor ISO date string.
+ * @returns Localized date and time.
+ */
+function formatearFecha(valor: string): string {
+  return new Date(valor).toLocaleString('es-ES', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+/**
+ * Returns whether a stop already has a final result.
  *
  * @param estado Current stop state.
  * @returns True when the stop no longer accepts another result.
  */
 function paradaCerrada(estado: EstadoParada | null): boolean {
-  return estado === 'Visitada' || estado === 'Fallida';
+  return estado !== null && estado !== 'Pendiente';
 }
 
 /**
  * Modal that lets the assigned driver close every stop and finish the route.
  *
- * Deliveries are registered stop by stop. The finish action remains disabled
- * until every stop has a delivered or failed result.
+ * Deliveries are registered stop by stop. A stop can also be sent to the
+ * logistics coordinator for rescheduling; the coordinator decides later and
+ * sets the new estimated date. The finish action remains disabled until every
+ * stop has a final result, including pending reschedule requests.
+ *
+ * The route is reloaded when the modal opens so the driver sees the current
+ * stop states (for example, stops already reprogrammed by the coordinator)
+ * without reloading the whole page.
  */
 export function EjecutarRutaModal({
   ruta,
@@ -56,6 +87,35 @@ export function EjecutarRutaModal({
   const [isFinishing, setIsFinishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const onUpdatedRef = useRef(onUpdated);
+  /** True once the driver changes the route locally; skips stale reloads. */
+  const accionLocal = useRef(false);
+
+  useEffect(() => {
+    onUpdatedRef.current = onUpdated;
+  }, [onUpdated]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function recargarRuta() {
+      try {
+        const fresca = await rutasService.getById(ruta.id);
+        if (cancelled || accionLocal.current) return;
+        setRutaActual(fresca);
+        onUpdatedRef.current(fresca);
+      } catch {
+        // Si la recarga falla se mantiene la copia recibida por props.
+      }
+    }
+
+    void recargarRuta();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [ruta.id]);
+
   const paradas = rutaActual.paradas ?? [];
   const cerradas = paradas.filter((parada) =>
     paradaCerrada(parada.estadoEjecucion),
@@ -65,6 +125,11 @@ export function EjecutarRutaModal({
   );
   const fallidas = paradas.filter(
     (parada) => parada.estadoEjecucion === 'Fallida',
+  );
+  const reprogramadas = paradas.filter(
+    (parada) =>
+      parada.estadoEjecucion === 'Reprogramacion_Solicitada' ||
+      parada.estadoEjecucion === 'Reprogramada',
   );
   const todasCerradas =
     paradas.length > 0 && cerradas.length === paradas.length;
@@ -77,6 +142,7 @@ export function EjecutarRutaModal({
   ) => {
     if (processingStop !== null) return;
 
+    accionLocal.current = true;
     setProcessingStop(parada.id);
     setError(null);
     try {
@@ -104,9 +170,39 @@ export function EjecutarRutaModal({
     }
   };
 
+  const solicitarReprogramacion = async (parada: RutaParada) => {
+    if (processingStop !== null) return;
+
+    accionLocal.current = true;
+    setProcessingStop(parada.id);
+    setError(null);
+    try {
+      await reprogramacionesService.create({ idParada: parada.id });
+      const actualizada: Ruta = {
+        ...rutaActual,
+        paradas: paradas.map((actual) =>
+          actual.id === parada.id
+            ? { ...actual, estadoEjecucion: 'Reprogramacion_Solicitada' }
+            : actual,
+        ),
+      };
+      setRutaActual(actualizada);
+      onUpdated(actualizada);
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : 'No se pudo solicitar la reprogramación.',
+      );
+    } finally {
+      setProcessingStop(null);
+    }
+  };
+
   const terminar = async () => {
     if (!puedeTerminar) return;
 
+    accionLocal.current = true;
     setIsFinishing(true);
     setError(null);
     try {
@@ -148,6 +244,10 @@ export function EjecutarRutaModal({
           <span className="ejecutar-ruta-label">Fallidas</span>
           <strong>{fallidas.length}</strong>
         </div>
+        <div>
+          <span className="ejecutar-ruta-label">Reprogramadas</span>
+          <strong>{reprogramadas.length}</strong>
+        </div>
       </header>
 
       {error && <div className="alert-error">{error}</div>}
@@ -181,6 +281,9 @@ export function EjecutarRutaModal({
                       <div>
                         <strong>{pedido.destinatario}</strong>
                         <span>{pedido.direccion}</span>
+                        <span className="ejecutar-ruta-pedido-fecha">
+                          Prevista: {formatearFecha(pedido.fechaPrevista)}
+                        </span>
                       </div>
                       <span
                         className={`badge badge--pedido-${pedido.estado.toLowerCase()}`}
@@ -196,6 +299,14 @@ export function EjecutarRutaModal({
                     {parada.observacionEntrega}
                   </p>
                 )}
+
+                {parada.estadoEjecucion === 'Reprogramada' &&
+                  parada.pedidoAsociados.length === 0 && (
+                    <p className="ejecutar-ruta-observacion">
+                      Pedido reprogramado: volvió al listado de pedidos
+                      disponibles.
+                    </p>
+                  )}
 
                 {!cerrada && rutaActual.estado === 'En_Curso' && (
                   <div className="ejecutar-ruta-acciones">
@@ -229,6 +340,15 @@ export function EjecutarRutaModal({
                     >
                       <XCircle size={15} />
                       Fallido
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => void solicitarReprogramacion(parada)}
+                      disabled={processingStop !== null}
+                    >
+                      <RefreshCw size={15} />
+                      Reprogramar
                     </button>
                   </div>
                 )}

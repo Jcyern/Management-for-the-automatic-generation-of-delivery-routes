@@ -17,6 +17,7 @@ export interface CrearRutaData {
   proporcionPedidosTipoEntrega: number;
   cantidadTotalPedidos: number;
   idLogistico: number;
+  idVehiculo: number;
   idReporte?: number;
   zonasIds: number[];
   pedidosIds: number[];

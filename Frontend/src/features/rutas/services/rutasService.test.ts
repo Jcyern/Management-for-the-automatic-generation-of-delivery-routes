@@ -162,6 +162,25 @@ describe('rutasService.getById', () => {
   });
 });
 
+describe('rutasService.getGeometria', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('requests the route geometry endpoint', async () => {
+    const geometria = {
+      geometria: [
+        [23.13, -82.38],
+        [23.12, -82.36],
+      ] as [number, number][],
+    };
+    mockRequest.mockResolvedValue(geometria);
+
+    await expect(rutasService.getGeometria(7)).resolves.toBe(geometria);
+    expect(mockRequest).toHaveBeenCalledWith('/ruta/7/geometria');
+  });
+});
+
 describe('rutasService.validate', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -193,14 +212,13 @@ describe('rutasService ejecución de ruta', () => {
     vi.clearAllMocks();
   });
 
-  it('inicia la ruta con el vehículo seleccionado', async () => {
+  it('inicia la ruta sin cuerpo (el vehículo ya viene de la generación)', async () => {
     const ruta = { id: 7, estado: 'En_Curso' };
     mockRequest.mockResolvedValue(ruta);
 
-    await expect(rutasService.iniciarRuta(7, 3)).resolves.toBe(ruta);
+    await expect(rutasService.iniciarRuta(7)).resolves.toBe(ruta);
     expect(mockRequest).toHaveBeenCalledWith('/ruta/7/iniciar', {
       method: 'PUT',
-      body: JSON.stringify({ idVehiculo: 3 }),
     });
   });
 

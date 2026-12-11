@@ -12,6 +12,7 @@ import {
   DRIVER_HAS_ACTIVE_ROUTE_MESSAGE,
   ROUTE_ALREADY_ASSIGNED_MESSAGE,
   ROUTE_ASSIGNED_TO_OTHER_DRIVER_MESSAGE,
+  VEHICLE_NOT_IN_DRIVER_FLEET_MESSAGE,
 } from './AsignarRutaUseCase.js';
 import { EliminarRutaUseCase } from './EliminarRutaUseCase.js';
 import { IniciarRutaUseCase } from './IniciarRutaUseCase.js';
@@ -53,7 +54,7 @@ const actualizar = new ActualizarRutaUseCase(repo as any);
 const eliminar = new EliminarRutaUseCase(repo as any);
 const listarPorCentro = new ListarRutasPorCentroUseCase(repo as any);
 const listarMisRutasUseCase = new ListarMisRutasUseCase(repo as any);
-const asignar = new AsignarRutaUseCase(repo as any);
+const asignar = new AsignarRutaUseCase(repo as any, vehiculos as any);
 const validar = new ValidarRutaUseCase(repo as any);
 const iniciar = new IniciarRutaUseCase(repo as any, vehiculos as any);
 const terminar = new TerminarRutaUseCase(repo as any);
@@ -248,6 +249,7 @@ describe('Casos de uso de Ruta', () => {
         id: 1,
         estado: 'Pendiente',
         asignada: null,
+        idVehiculo: 10,
       });
       repo.repartidorTieneRutaActiva.mockResolvedValue(false);
       repo.crearAsignacion.mockResolvedValue({ idRuta: 1, idrepartidor: 5 });
@@ -259,6 +261,73 @@ describe('Casos de uso de Ruta', () => {
         idRepartidor: 5,
         fecha: new Date(dtoAsignar.fecha),
       });
+    });
+
+    it('asigna la ruta sin vehículo programado sin consultar flotas', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'Pendiente',
+        asignada: null,
+        idVehiculo: null,
+      });
+      repo.repartidorTieneRutaActiva.mockResolvedValue(false);
+      repo.crearAsignacion.mockResolvedValue({ idRuta: 1, idrepartidor: 5 });
+
+      await expect(asignar.execute(1, dtoAsignar, 2)).resolves.toBeDefined();
+      expect(vehiculos.obtenerVehiculo).not.toHaveBeenCalled();
+      expect(vehiculos.obtenerIdFlotaRepartidor).not.toHaveBeenCalled();
+    });
+
+    it('rechaza asignar una ruta cuyo vehículo es de otra flota', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'Pendiente',
+        asignada: null,
+        idVehiculo: 10,
+      });
+      vehiculos.obtenerVehiculo.mockResolvedValue({
+        id: 10,
+        capacidad: 30,
+        idFlota: 2,
+      });
+      vehiculos.obtenerIdFlotaRepartidor.mockResolvedValue(1);
+
+      const ejecucion = asignar.execute(1, dtoAsignar, 2);
+
+      await expect(ejecucion).rejects.toThrow(
+        VEHICLE_NOT_IN_DRIVER_FLEET_MESSAGE,
+      );
+      expect(repo.crearAsignacion).not.toHaveBeenCalled();
+    });
+
+    it('rechaza asignar si el repartidor no existe', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'Pendiente',
+        asignada: null,
+        idVehiculo: 10,
+      });
+      vehiculos.obtenerIdFlotaRepartidor.mockResolvedValue(null);
+
+      await expect(asignar.execute(1, dtoAsignar, 2)).rejects.toThrow(
+        'El repartidor 5 no existe.',
+      );
+      expect(repo.crearAsignacion).not.toHaveBeenCalled();
+    });
+
+    it('rechaza asignar si el vehículo programado no existe', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        id: 1,
+        estado: 'Pendiente',
+        asignada: null,
+        idVehiculo: 10,
+      });
+      vehiculos.obtenerVehiculo.mockResolvedValue(null);
+
+      await expect(asignar.execute(1, dtoAsignar, 2)).rejects.toThrow(
+        'El vehículo 10 no existe.',
+      );
+      expect(repo.crearAsignacion).not.toHaveBeenCalled();
     });
 
     it('lanza conflicto si la ruta ya está asignada al mismo repartidor', async () => {
@@ -369,18 +438,20 @@ describe('Casos de uso de Ruta', () => {
   });
 
   describe('IniciarRutaUseCase y TerminarRutaUseCase', () => {
-    it('inicia la ruta creando Realizar y cambiando a En_Curso', async () => {
-      repo.obtenerEstadoInfo.mockResolvedValue({
-        id: 1,
-        estado: 'Pendiente',
-        validada: { aprobadoRechazado: true },
-        asignada: { idrepartidor: 5 },
-      });
+    const rutaLista = {
+      id: 1,
+      estado: 'Pendiente' as const,
+      idVehiculo: 10,
+      validada: { idSupervisor: 3, aprobadoRechazado: true },
+      asignada: { idrepartidor: 5 },
+      pedidosCount: 30,
+    };
+
+    it('inicia la ruta con el vehículo guardado y cambia a En_Curso', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue(rutaLista);
       repo.iniciarRuta.mockResolvedValue({ id: 1, estado: 'En_Curso' });
 
-      await expect(
-        iniciar.execute(1, { idVehiculo: 10 }, 5),
-      ).resolves.toBeDefined();
+      await expect(iniciar.execute(1, 5)).resolves.toBeDefined();
 
       expect(repo.iniciarRuta).toHaveBeenCalledWith({
         idRuta: 1,
@@ -391,110 +462,82 @@ describe('Casos de uso de Ruta', () => {
 
     it('no inicia la ruta si no está Pendiente', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue({
-        id: 1,
+        ...rutaLista,
         estado: 'En_Curso',
-        validada: { aprobadoRechazado: true },
-        asignada: { idrepartidor: 5 },
       });
 
-      await expect(
-        iniciar.execute(1, { idVehiculo: 10 }, 5),
-      ).rejects.toThrow('La ruta no está en estado Pendiente.');
+      await expect(iniciar.execute(1, 5)).rejects.toThrow(
+        'La ruta no está en estado Pendiente.',
+      );
     });
 
     it('no inicia la ruta si no fue aprobada', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue({
-        id: 1,
-        estado: 'Pendiente',
-        validada: { aprobadoRechazado: false },
-        asignada: { idrepartidor: 5 },
+        ...rutaLista,
+        validada: { idSupervisor: 3, aprobadoRechazado: false },
       });
 
-      await expect(
-        iniciar.execute(1, { idVehiculo: 10 }, 5),
-      ).rejects.toThrow(
+      await expect(iniciar.execute(1, 5)).rejects.toThrow(
         'No se puede iniciar una ruta que no ha sido aprobada.',
       );
     });
 
     it('no inicia la ruta si el repartidor no es el asignado', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue({
-        id: 1,
-        estado: 'Pendiente',
-        validada: { aprobadoRechazado: true },
+        ...rutaLista,
         asignada: { idrepartidor: 4 },
       });
 
-      await expect(
-        iniciar.execute(1, { idVehiculo: 10 }, 5),
-      ).rejects.toThrow('Esta ruta no está asignada a ti.');
+      await expect(iniciar.execute(1, 5)).rejects.toThrow(
+        'Esta ruta no está asignada a ti.',
+      );
     });
 
-    const rutaListaParaIniciar = {
-      id: 1,
-      estado: 'Pendiente' as const,
-      validada: { aprobadoRechazado: true },
-      asignada: { idrepartidor: 5 },
-      pedidosCount: 30,
-    };
-
-    it('no inicia la ruta si el vehículo no existe', async () => {
-      repo.obtenerEstadoInfo.mockResolvedValue(rutaListaParaIniciar);
-      vehiculos.obtenerVehiculo.mockResolvedValue(null);
-
-      await expect(
-        iniciar.execute(1, { idVehiculo: 10 }, 5),
-      ).rejects.toThrow('El vehículo 10 no existe.');
-      expect(repo.iniciarRuta).not.toHaveBeenCalled();
-    });
-
-    it('no inicia la ruta si supera la capacidad del vehículo', async () => {
+    it('no inicia la ruta si no tiene vehículo programado', async () => {
       repo.obtenerEstadoInfo.mockResolvedValue({
-        ...rutaListaParaIniciar,
-        pedidosCount: 31,
+        ...rutaLista,
+        idVehiculo: null,
       });
 
-      await expect(
-        iniciar.execute(1, { idVehiculo: 10 }, 5),
-      ).rejects.toThrow(
-        'La ruta supera la capacidad del vehículo: 31 pedidos > 30.',
+      await expect(iniciar.execute(1, 5)).rejects.toThrow(
+        'La ruta no tiene vehículo asignado. Vuelve a generarla para asignar uno.',
       );
       expect(repo.iniciarRuta).not.toHaveBeenCalled();
     });
 
-    it('inicia la ruta con exactamente la capacidad del vehículo', async () => {
-      repo.obtenerEstadoInfo.mockResolvedValue(rutaListaParaIniciar);
-      repo.iniciarRuta.mockResolvedValue({ id: 1, estado: 'En_Curso' });
+    it('no inicia la ruta si el vehículo no existe', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue(rutaLista);
+      vehiculos.obtenerVehiculo.mockResolvedValue(null);
 
-      await expect(
-        iniciar.execute(1, { idVehiculo: 10 }, 5),
-      ).resolves.toBeDefined();
-      expect(repo.iniciarRuta).toHaveBeenCalledOnce();
+      await expect(iniciar.execute(1, 5)).rejects.toThrow(
+        'El vehículo 10 no existe.',
+      );
+      expect(repo.iniciarRuta).not.toHaveBeenCalled();
     });
 
     it('no inicia la ruta con un vehículo de otra flota', async () => {
-      repo.obtenerEstadoInfo.mockResolvedValue(rutaListaParaIniciar);
+      repo.obtenerEstadoInfo.mockResolvedValue(rutaLista);
       vehiculos.obtenerVehiculo.mockResolvedValue({
         id: 10,
         capacidad: 30,
         idFlota: 2,
       });
 
-      await expect(
-        iniciar.execute(1, { idVehiculo: 10 }, 5),
-      ).rejects.toThrow(
-        'El vehículo no pertenece a la flota del repartidor asignado.',
+      await expect(iniciar.execute(1, 5)).rejects.toThrow(
+        'El vehículo asignado a la ruta no pertenece a la flota del repartidor.',
       );
       expect(repo.iniciarRuta).not.toHaveBeenCalled();
     });
 
-    it('no inicia la ruta si el repartidor no existe', async () => {
-      repo.obtenerEstadoInfo.mockResolvedValue(rutaListaParaIniciar);
-      vehiculos.obtenerIdFlotaRepartidor.mockResolvedValue(null);
+    it('no inicia la ruta si supera la capacidad del vehículo', async () => {
+      repo.obtenerEstadoInfo.mockResolvedValue({
+        ...rutaLista,
+        pedidosCount: 31,
+      });
 
-      await expect(
-        iniciar.execute(1, { idVehiculo: 10 }, 5),
-      ).rejects.toThrow('El repartidor 5 no existe.');
+      await expect(iniciar.execute(1, 5)).rejects.toThrow(
+        'La ruta supera la capacidad del vehículo: 31 pedidos > 30.',
+      );
       expect(repo.iniciarRuta).not.toHaveBeenCalled();
     });
 

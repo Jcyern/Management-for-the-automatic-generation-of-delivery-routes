@@ -1,25 +1,26 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Check, RefreshCw, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, X } from 'lucide-react';
 import {
   DataTable,
   type DataTableColumn,
 } from '../../../../components/common/DataTable';
 import { ApiError } from '../../../../lib/apiClient';
 import { useAuth } from '../../../auth/context/AuthContext';
-import { rutasService } from '../../../rutas/services/rutasService';
-import type { Ruta, RutaPedidoDetalle } from '../../../rutas/types/ruta';
 import { reprogramacionesService } from '../../services/reprogramacionesService';
 import type { Reprogramacion } from '../../types/reprogramacion';
 import './ReprogramacionesPage.css';
 
-interface PedidoReprogramable {
-  ruta: Ruta;
-  pedido: RutaPedidoDetalle;
-}
+type EstadoGrupo = 'Pendiente' | 'Aprobada' | 'Rechazada';
 
-function esPedidoReprogramable(pedido: RutaPedidoDetalle): boolean {
-  const estado = pedido.estado.toLocaleLowerCase('es');
-  return estado !== 'entregado' && estado !== 'fallido';
+interface GrupoReprogramacion {
+  clave: string;
+  idParada: number | null;
+  idSolicitud: number;
+  solicitudes: Reprogramacion[];
+  estado: EstadoGrupo;
+  fechaSolicitada: string;
+  fechaResultado: string | null;
+  fechaReprogramada: string | null;
 }
 
 function formatearFecha(valor: string): string {
@@ -32,23 +33,94 @@ function formatearFecha(valor: string): string {
   });
 }
 
-function estadoSolicitud(
-  reprogramacion: Reprogramacion,
-): 'Pendiente' | 'Aprobada' | 'Rechazada' {
-  if (reprogramacion.resultado === null) return 'Pendiente';
-  return reprogramacion.resultado ? 'Aprobada' : 'Rechazada';
-}
-
-function claseEstado(
-  estado: 'Pendiente' | 'Aprobada' | 'Rechazada',
-): string {
+function claseEstado(estado: EstadoGrupo): string {
   return `reprogramacion-badge reprogramacion-badge--${estado.toLocaleLowerCase(
     'es',
   )}`;
 }
 
 /**
- * Page that lets drivers request reschedules and coordinators resolve them.
+ * Formats a date for a `datetime-local` input using the local timezone.
+ *
+ * @param fecha Date to format.
+ * @returns `YYYY-MM-DDTHH:mm` string.
+ */
+function aDateTimeLocal(fecha: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${fecha.getFullYear()}-${pad(fecha.getMonth() + 1)}-${pad(
+    fecha.getDate(),
+  )}T${pad(fecha.getHours())}:${pad(fecha.getMinutes())}`;
+}
+
+function esFechaFutura(valor: string): boolean {
+  return valor !== '' && new Date(valor).getTime() > Date.now();
+}
+
+/**
+ * Groups requests that share a stop so the coordinator resolves the whole stop
+ * with a single decision.
+ *
+ * @param solicitudes Requests visible to the current user.
+ * @returns One entry per stop (or per request for legacy rows).
+ */
+function agruparSolicitudes(
+  solicitudes: Reprogramacion[],
+): GrupoReprogramacion[] {
+  const grupos = new Map<string, Reprogramacion[]>();
+
+  for (const solicitud of solicitudes) {
+    const clave =
+      solicitud.idParada !== null
+        ? `parada-${solicitud.idParada}`
+        : `solicitud-${solicitud.id}`;
+    const actuales = grupos.get(clave) ?? [];
+    actuales.push(solicitud);
+    grupos.set(clave, actuales);
+  }
+
+  return [...grupos.entries()]
+    .map(([clave, items]) => {
+      const pendiente = items.find((item) => item.resultado === null);
+      const referencia = pendiente ?? items[0]!;
+      const estado: EstadoGrupo = items.some(
+        (item) => item.resultado === null,
+      )
+        ? 'Pendiente'
+        : items.every((item) => item.resultado === true)
+          ? 'Aprobada'
+          : 'Rechazada';
+
+      return {
+        clave,
+        idParada: referencia.idParada,
+        idSolicitud: referencia.id,
+        solicitudes: items,
+        estado,
+        fechaSolicitada: items.reduce(
+          (min, item) =>
+            item.fechaSolicitada < min ? item.fechaSolicitada : min,
+          items[0]!.fechaSolicitada,
+        ),
+        fechaResultado: items.reduce<string | null>((max, item) => {
+          if (!item.fechaResultado) return max;
+          return !max || item.fechaResultado > max
+            ? item.fechaResultado
+            : max;
+        }, null),
+        fechaReprogramada:
+          items.find((item) => item.fechaReprogramada)?.fechaReprogramada ??
+          null,
+      };
+    })
+    .sort((a, b) => (a.fechaSolicitada < b.fechaSolicitada ? 1 : -1));
+}
+
+/**
+ * Inbox of delivery reschedule requests.
+ *
+ * Drivers only track the stops they requested from the route execution modal.
+ * The coordinator that created the route resolves them and, on approval, sets
+ * the new estimated date; the stop orders then return to the available pool.
  */
 export function ReprogramacionesPage() {
   const { user } = useAuth();
@@ -57,14 +129,9 @@ export function ReprogramacionesPage() {
   const puedeResolver = role === 'logistico';
 
   const [solicitudes, setSolicitudes] = useState<Reprogramacion[]>([]);
-  const [pedidosReprogramables, setPedidosReprogramables] = useState<
-    PedidoReprogramable[]
-  >([]);
-  const [selectedPedidoId, setSelectedPedidoId] = useState('');
   const [isLoading, setIsLoading] = useState(true);
-  const [isLoadingPedidos, setIsLoadingPedidos] = useState(esRepartidor);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [resolvingId, setResolvingId] = useState<number | null>(null);
+  const [resolvingClave, setResolvingClave] = useState<string | null>(null);
+  const [fechas, setFechas] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -100,94 +167,42 @@ export function ReprogramacionesPage() {
     };
   }, [reloadKey]);
 
-  useEffect(() => {
-    if (!esRepartidor) return;
-
-    let cancelled = false;
-
-    async function cargarPedidos() {
-      setIsLoadingPedidos(true);
-      setActionError(null);
-
-      try {
-        const rutas = await rutasService.getMisRutas();
-        const pedidos = rutas.flatMap((ruta) =>
-          (ruta.paradas ?? []).flatMap((parada) =>
-            parada.pedidoAsociados
-              .filter(esPedidoReprogramable)
-              .map((pedido) => ({ ruta, pedido })),
-          ),
-        );
-        if (!cancelled) setPedidosReprogramables(pedidos);
-      } catch (err) {
-        if (!cancelled) {
-          setActionError(
-            err instanceof ApiError
-              ? err.message
-              : 'No se pudieron cargar tus pedidos asignados.',
-          );
-        }
-      } finally {
-        if (!cancelled) setIsLoadingPedidos(false);
-      }
-    }
-
-    void cargarPedidos();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [esRepartidor]);
-
-  const handleCreate = async (event: FormEvent) => {
-    event.preventDefault();
-    if (isSubmitting) return;
+  const handleResolve = async (
+    grupo: GrupoReprogramacion,
+    resultado: boolean,
+  ) => {
+    if (resolvingClave !== null) return;
 
     setActionError(null);
     setSuccessMessage(null);
 
-    const seleccionado = pedidosReprogramables.find(
-      ({ pedido }) => String(pedido.id) === selectedPedidoId,
-    );
+    const valorFecha = fechas[grupo.clave] ?? '';
 
-    if (!seleccionado) {
-      setActionError('Seleccione un pedido para solicitar la reprogramación.');
+    if (resultado && !esFechaFutura(valorFecha)) {
+      setActionError(
+        'Seleccione una fecha futura para aprobar la reprogramación.',
+      );
       return;
     }
 
-    setIsSubmitting(true);
+    setResolvingClave(grupo.clave);
 
     try {
-      await reprogramacionesService.create({
-        idCoordinador: seleccionado.pedido.idCoordinador,
-        idPedido: seleccionado.pedido.id,
-      });
-      setSelectedPedidoId('');
-      setSuccessMessage('Solicitud de reprogramación enviada.');
-      setReloadKey((key) => key + 1);
-    } catch (err) {
-      setActionError(
-        err instanceof ApiError
-          ? err.message
-          : 'No se pudo enviar la solicitud.',
+      const fecha = resultado
+        ? new Date(valorFecha).toISOString()
+        : undefined;
+
+      await reprogramacionesService.resolve(
+        grupo.idSolicitud,
+        resultado,
+        fecha,
       );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleResolve = async (id: number, resultado: boolean) => {
-    setActionError(null);
-    setSuccessMessage(null);
-    setResolvingId(id);
-
-    try {
-      await reprogramacionesService.resolve(id, resultado);
       setSuccessMessage(
         resultado
-          ? 'Solicitud aprobada correctamente.'
-          : 'Solicitud rechazada correctamente.',
+          ? 'Parada reprogramada: los pedidos vuelven a estar disponibles.'
+          : 'Solicitud rechazada: la parada queda como fallida.',
       );
+      setFechas((prev) => ({ ...prev, [grupo.clave]: '' }));
       setReloadKey((key) => key + 1);
     } catch (err) {
       setActionError(
@@ -196,83 +211,138 @@ export function ReprogramacionesPage() {
           : 'No se pudo resolver la solicitud.',
       );
     } finally {
-      setResolvingId(null);
+      setResolvingClave(null);
     }
   };
 
-  const columns: DataTableColumn<Reprogramacion>[] = [
+  const grupos = agruparSolicitudes(solicitudes);
+
+  const columns: DataTableColumn<GrupoReprogramacion>[] = [
     {
-      id: 'id',
-      header: 'Solicitud',
-      accessor: (fila) => fila.id,
-      render: (fila) => <span className="cell-id">#{fila.id}</span>,
+      id: 'parada',
+      header: 'Parada',
+      accessor: (grupo) =>
+        grupo.idParada !== null ? grupo.idParada : grupo.idSolicitud,
+      render: (grupo) =>
+        grupo.idParada !== null ? (
+          <span className="cell-id">Parada #{grupo.idParada}</span>
+        ) : (
+          <span className="cell-id">Solicitud #{grupo.idSolicitud}</span>
+        ),
     },
     {
-      id: 'pedido',
-      header: 'Pedido',
-      accessor: (fila) => fila.pedido.destinatario,
-      render: (fila) => (
+      id: 'pedidos',
+      header: 'Pedidos',
+      accessor: (grupo) =>
+        grupo.solicitudes
+          .map((solicitud) => solicitud.pedido.destinatario)
+          .join(', '),
+      render: (grupo) => (
         <span className="reprogramacion-pedido">
-          <strong>{fila.pedido.destinatario}</strong>
-          <span>{fila.pedido.direccion}</span>
+          {grupo.solicitudes.map((solicitud) => (
+            <span key={solicitud.id} className="reprogramacion-pedido-item">
+              <strong>
+                {solicitud.pedido.destinatario}
+                {grupo.solicitudes.length > 1 ? ' · #' + solicitud.pedido.id : ''}
+              </strong>
+              <span>{solicitud.pedido.direccion}</span>
+            </span>
+          ))}
         </span>
       ),
     },
     {
       id: 'centro',
       header: 'Centro',
-      accessor: (fila) => fila.pedido.centro.nombre,
+      accessor: (grupo) => grupo.solicitudes[0]!.pedido.centro.nombre,
     },
     {
       id: 'repartidor',
       header: 'Repartidor',
-      accessor: (fila) => fila.repartidor.nombre,
+      accessor: (grupo) => grupo.solicitudes[0]!.repartidor.nombre,
     },
     {
       id: 'coordinador',
       header: 'Coordinador',
-      accessor: (fila) => fila.coordinador.nombre,
+      accessor: (grupo) => grupo.solicitudes[0]!.coordinador.nombre,
     },
     {
       id: 'fechaSolicitada',
       header: 'Solicitada',
-      accessor: (fila) => new Date(fila.fechaSolicitada),
+      accessor: (grupo) => new Date(grupo.fechaSolicitada),
       sortType: 'date',
-      render: (fila) => formatearFecha(fila.fechaSolicitada),
+      render: (grupo) => formatearFecha(grupo.fechaSolicitada),
     },
     {
       id: 'estado',
       header: 'Estado',
-      accessor: (fila) => estadoSolicitud(fila),
-      render: (fila) => (
-        <span className={claseEstado(estadoSolicitud(fila))}>
-          {estadoSolicitud(fila)}
-        </span>
+      accessor: (grupo) => grupo.estado,
+      render: (grupo) => (
+        <span className={claseEstado(grupo.estado)}>{grupo.estado}</span>
       ),
+    },
+    {
+      id: 'fechaReprogramada',
+      header: 'Nueva fecha',
+      accessor: (grupo) =>
+        grupo.fechaReprogramada
+          ? new Date(grupo.fechaReprogramada)
+          : null,
+      sortType: 'date',
+      render: (grupo) =>
+        grupo.fechaReprogramada
+          ? formatearFecha(grupo.fechaReprogramada)
+          : '—',
     },
     {
       id: 'fechaResultado',
       header: 'Resuelta',
-      accessor: (fila) =>
-        fila.fechaResultado ? new Date(fila.fechaResultado) : null,
+      accessor: (grupo) =>
+        grupo.fechaResultado ? new Date(grupo.fechaResultado) : null,
       sortType: 'date',
-      render: (fila) =>
-        fila.fechaResultado ? formatearFecha(fila.fechaResultado) : '—',
+      render: (grupo) =>
+        grupo.fechaResultado ? formatearFecha(grupo.fechaResultado) : '—',
     },
     {
       id: 'acciones',
       header: 'Acciones',
-      accessor: (fila) => fila.id,
+      accessor: (grupo) => grupo.idSolicitud,
       sortable: false,
-      render: (fila) =>
-        puedeResolver && fila.resultado === null ? (
+      render: (grupo) => {
+        if (!puedeResolver || grupo.estado !== 'Pendiente') {
+          return <span className="reprogramacion-muted">Sin acciones</span>;
+        }
+
+        const fecha = fechas[grupo.clave] ?? '';
+        const deshabilitado = resolvingClave === grupo.clave;
+        const etiqueta =
+          grupo.idParada !== null
+            ? `la parada ${grupo.idParada}`
+            : `la solicitud ${grupo.idSolicitud}`;
+
+        return (
           <div className="reprogramacion-actions">
+            <input
+              type="datetime-local"
+              className="reprogramacion-fecha-input"
+              aria-label={`Fecha reprogramada para ${etiqueta}`}
+              min={aDateTimeLocal(new Date())}
+              value={fecha}
+              onChange={(event) => {
+                setFechas((prev) => ({
+                  ...prev,
+                  [grupo.clave]: event.target.value,
+                }));
+                setActionError(null);
+              }}
+              disabled={deshabilitado}
+            />
             <button
               type="button"
               className="reprogramacion-action reprogramacion-action--approve"
-              aria-label={`Aprobar reprogramación ${fila.id}`}
-              onClick={() => handleResolve(fila.id, true)}
-              disabled={resolvingId === fila.id}
+              aria-label={`Aprobar reprogramación ${grupo.idSolicitud}`}
+              onClick={() => void handleResolve(grupo, true)}
+              disabled={deshabilitado || !esFechaFutura(fecha)}
             >
               <Check size={14} />
               Aprobar
@@ -280,17 +350,16 @@ export function ReprogramacionesPage() {
             <button
               type="button"
               className="reprogramacion-action reprogramacion-action--reject"
-              aria-label={`Rechazar reprogramación ${fila.id}`}
-              onClick={() => handleResolve(fila.id, false)}
-              disabled={resolvingId === fila.id}
+              aria-label={`Rechazar reprogramación ${grupo.idSolicitud}`}
+              onClick={() => void handleResolve(grupo, false)}
+              disabled={deshabilitado}
             >
               <X size={14} />
               Rechazar
             </button>
           </div>
-        ) : (
-          <span className="reprogramacion-muted">Sin acciones</span>
-        ),
+        );
+      },
     },
   ];
 
@@ -301,76 +370,18 @@ export function ReprogramacionesPage() {
           <h1 className="page-title">Reprogramaciones</h1>
           <p className="page-subtitle">
             {esRepartidor
-              ? 'Solicita un nuevo intento de entrega para un pedido asignado.'
+              ? 'Consulta el estado de las reprogramaciones que solicitaste desde la ejecución de tus rutas.'
               : 'Atiende las solicitudes de reprogramación de tus repartidores.'}
           </p>
         </div>
         <span className="reprogramaciones-count">
-          {solicitudes.length}{' '}
-          {solicitudes.length === 1 ? 'solicitud' : 'solicitudes'}
+          {grupos.length} {grupos.length === 1 ? 'solicitud' : 'solicitudes'}
         </span>
       </header>
 
       {actionError && <div className="alert-error">{actionError}</div>}
       {successMessage && (
         <div className="reprogramaciones-success">{successMessage}</div>
-      )}
-
-      {esRepartidor && (
-        <section className="reprogramaciones-form-card">
-          <div className="reprogramaciones-form-head">
-            <RefreshCw size={18} />
-            <h2>Nueva solicitud</h2>
-          </div>
-          <p className="page-subtitle">
-            Elige un pedido de tus rutas asignadas que aún no haya sido
-            entregado ni marcado como fallido.
-          </p>
-
-          <form onSubmit={handleCreate} noValidate>
-            <div className="form-group">
-              <label htmlFor="pedido-reprogramacion">Pedido</label>
-              <select
-                id="pedido-reprogramacion"
-                value={selectedPedidoId}
-                onChange={(event) => {
-                  setSelectedPedidoId(event.target.value);
-                  setActionError(null);
-                  setSuccessMessage(null);
-                }}
-                disabled={isSubmitting || isLoadingPedidos}
-                required
-              >
-                <option value="">
-                  {isLoadingPedidos
-                    ? 'Cargando pedidos asignados...'
-                    : pedidosReprogramables.length === 0
-                      ? 'No hay pedidos disponibles'
-                      : 'Seleccione un pedido'}
-                </option>
-                {pedidosReprogramables.map(({ ruta, pedido }) => (
-                  <option key={`${ruta.id}-${pedido.id}`} value={pedido.id}>
-                    Ruta #{ruta.id} · {pedido.destinatario} · {pedido.direccion}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <button
-              className="btn-primary"
-              type="submit"
-              disabled={
-                isSubmitting ||
-                isLoadingPedidos ||
-                selectedPedidoId === '' ||
-                pedidosReprogramables.length === 0
-              }
-            >
-              <RefreshCw size={16} />
-              {isSubmitting ? 'Enviando...' : 'Enviar solicitud'}
-            </button>
-          </form>
-        </section>
       )}
 
       <section className="reprogramaciones-list">
@@ -385,9 +396,13 @@ export function ReprogramacionesPage() {
         ) : (
           <DataTable
             columns={columns}
-            data={solicitudes}
-            getRowId={(fila) => fila.id}
-            emptyMessage="No hay solicitudes de reprogramación."
+            data={grupos}
+            getRowId={(grupo) => grupo.clave}
+            emptyMessage={
+              esRepartidor
+                ? 'No has solicitado reprogramaciones.'
+                : 'No hay solicitudes de reprogramación.'
+            }
             ariaLabel="Solicitudes de reprogramación"
           />
         )}

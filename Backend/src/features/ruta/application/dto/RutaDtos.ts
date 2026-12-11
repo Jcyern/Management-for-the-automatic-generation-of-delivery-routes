@@ -35,10 +35,6 @@ export interface ValidarRutaInput {
   aprobadoRechazado: boolean;
 }
 
-export interface IniciarRutaInput {
-  idVehiculo: number;
-}
-
 export interface RegistrarEntregaInput {
   estado: EstadoEntrega;
   fechaEntrega?: string;

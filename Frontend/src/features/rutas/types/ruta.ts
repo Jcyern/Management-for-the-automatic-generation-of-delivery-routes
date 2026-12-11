@@ -4,7 +4,12 @@
 export type EstadoRuta = 'Pendiente' | 'En_Curso' | 'Terminada';
 
 /** Execution state of a route stop. */
-export type EstadoParada = 'Pendiente' | 'Visitada' | 'Fallida';
+export type EstadoParada =
+  | 'Pendiente'
+  | 'Visitada'
+  | 'Fallida'
+  | 'Reprogramacion_Solicitada'
+  | 'Reprogramada';
 
 /** Result a driver can register for a stop. */
 export type EstadoEntrega = 'Entregado' | 'Fallido';
@@ -23,6 +28,8 @@ export interface RutaPedidoResumen {
 export interface RutaCentroResumen {
   id: number;
   nombre?: string;
+  latitud?: number | null;
+  longitud?: number | null;
 }
 
 /**
@@ -81,6 +88,8 @@ export interface RutaPedidoDetalle {
   idZona: number;
   idCentro: number;
   idCoordinador: number;
+  latitud?: number | null;
+  longitud?: number | null;
 }
 
 /** Stop in a route, including its associated order data. */
@@ -94,11 +103,25 @@ export interface RutaParada {
   pedidoAsociados: RutaPedidoDetalle[];
 }
 
+/** Geometry of a route as `[latitud, longitud]` pairs ready for Leaflet. */
+export interface RutaGeometria {
+  geometria: [number, number][];
+}
+
 /**
  * Driver execution record attached to a route.
  */
 export interface RutaRealizacion {
   idRepartidor: number;
+}
+
+/**
+ * Vehicle programmed for a route when it was generated.
+ */
+export interface RutaVehiculo {
+  id: number;
+  capacidad: number;
+  flotaID?: number;
 }
 
 /**
@@ -111,6 +134,7 @@ export interface Ruta {
   cantidadTotalPedidos: number;
   proporcionPedidosTipoEntrega: number;
   idLogistico: number;
+  vehiculo?: RutaVehiculo | null;
   logistico?: { id: number; nombre: string };
   pedidos: RutaPedidoResumen[];
   zonasCubiertas: RutaZona[];

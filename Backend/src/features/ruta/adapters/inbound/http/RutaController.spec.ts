@@ -17,6 +17,7 @@ const iniciar = { execute: vi.fn() };
 const terminar = { execute: vi.fn() };
 const registrar = { execute: vi.fn() };
 const solicitarCambio = { execute: vi.fn() };
+const geometria = { execute: vi.fn() };
 
 const req = { user: { userId: 9, rol: RolEfectivo.SUPERVISOR } } as any;
 
@@ -47,6 +48,7 @@ describe('RutaController', () => {
       terminar as any,
       registrar as any,
       solicitarCambio as any,
+      geometria as any,
     );
   });
 
@@ -168,7 +170,7 @@ describe('RutaController', () => {
       { fecha: '2026-11-04T10:00:00Z', aprobadoRechazado: true },
       req,
     );
-    await controller.iniciarRuta(1, { idVehiculo: 10 }, req);
+    await controller.iniciarRuta(1, req);
     await controller.terminarRuta(1, req);
 
     expect(asignar.execute).toHaveBeenCalledWith(
@@ -182,7 +184,7 @@ describe('RutaController', () => {
       9,
       RolEfectivo.SUPERVISOR,
     );
-    expect(iniciar.execute).toHaveBeenCalledWith(1, { idVehiculo: 10 }, 9);
+    expect(iniciar.execute).toHaveBeenCalledWith(1, 9);
     expect(terminar.execute).toHaveBeenCalledWith(1, 9);
   });
 
@@ -202,6 +204,15 @@ describe('RutaController', () => {
       { estado: 'Entregado', observacion: 'Recibido' },
       9,
     );
+  });
+
+  it('getGeometria delega en su caso de uso', async () => {
+    geometria.execute.mockResolvedValue({ geometria: [] });
+
+    await expect(controller.getGeometria(1)).resolves.toEqual({
+      geometria: [],
+    });
+    expect(geometria.execute).toHaveBeenCalledWith(1);
   });
 
   it('restringe la solicitud de cambio al supervisor', () => {

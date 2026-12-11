@@ -30,6 +30,7 @@ import type {
 
 const RUTA_RESUMEN_INCLUDE = {
   logistico: true,
+  vehiculoProgramado: { select: { id: true, capacidad: true, flotaID: true } },
   zonasCubiertas: {
     include: { centros: { select: { id: true, nombre: true } } },
   },
@@ -40,8 +41,13 @@ const RUTA_RESUMEN_INCLUDE = {
 
 const RUTA_DETALLE_INCLUDE = {
   logistico: true,
+  vehiculoProgramado: { select: { id: true, capacidad: true, flotaID: true } },
   zonasCubiertas: {
-    include: { centros: { select: { id: true, nombre: true } } },
+    include: {
+      centros: {
+        select: { id: true, nombre: true, latitud: true, longitud: true },
+      },
+    },
   },
   pedidos: true,
   paradas: { orderBy: { orden: 'asc' }, include: { pedidoAsociados: true } },
@@ -59,8 +65,20 @@ type RutaDetalleRow = Prisma.RutaGetPayload<{
 type RutaMisRutasRow = Prisma.RutaGetPayload<{
   include: {
     logistico: true;
+    vehiculoProgramado: {
+      select: { id: true; capacidad: true; flotaID: true };
+    };
     zonasCubiertas: {
-      include: { centros: { select: { id: true; nombre: true } } };
+      include: {
+        centros: {
+          select: {
+            id: true;
+            nombre: true;
+            latitud: true;
+            longitud: true;
+          };
+        };
+      };
     };
     paradas: {
       orderBy: { orden: 'asc' };
@@ -150,6 +168,7 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
           proporcionPedidosTipoEntrega: data.proporcionPedidosTipoEntrega,
           cantidadTotalPedidos: data.cantidadTotalPedidos,
           idLogistico: data.idLogistico,
+          idVehiculo: data.idVehiculo,
           ...(data.idReporte !== undefined ? { idReporte: data.idReporte } : {}),
           zonasCubiertas: {
             connect: data.zonasIds.map((id: number) => ({ id })),
@@ -204,6 +223,7 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
         id: true,
         estado: true,
         idLogistico: true,
+        idVehiculo: true,
         asignada: { select: { idrepartidor: true } },
         validada: {
           select: { idSupervisor: true, aprobadoRechazado: true },
@@ -226,6 +246,7 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
       id: row.id,
       estado: row.estado as EstadoRuta,
       idLogistico: row.idLogistico,
+      idVehiculo: row.idVehiculo,
       asignada: row.asignada
         ? { idrepartidor: row.asignada.idrepartidor }
         : null,
@@ -566,8 +587,20 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
       },
       include: {
         logistico: true,
+        vehiculoProgramado: {
+          select: { id: true, capacidad: true, flotaID: true },
+        },
         zonasCubiertas: {
-          include: { centros: { select: { id: true, nombre: true } } },
+          include: {
+            centros: {
+              select: {
+                id: true,
+                nombre: true,
+                latitud: true,
+                longitud: true,
+              },
+            },
+          },
         },
         paradas: {
           orderBy: { orden: 'asc' },
@@ -593,6 +626,9 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
       cantidadTotalPedidos: row.cantidadTotalPedidos,
       idLogistico: row.idLogistico,
       idReporte: row.idReporte ?? null,
+      ...('vehiculoProgramado' in row && row.vehiculoProgramado !== undefined
+        ? { vehiculo: row.vehiculoProgramado }
+        : {}),
       ...('logistico' in row && row.logistico !== undefined
         ? { logistico: row.logistico }
         : {}),
@@ -638,6 +674,7 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
       cantidadTotalPedidos: row.cantidadTotalPedidos,
       idLogistico: row.idLogistico,
       idReporte: row.idReporte ?? null,
+      vehiculo: row.vehiculoProgramado,
       logistico: row.logistico,
       zonasCubiertas: row.zonasCubiertas,
       pedidos: row.pedidos,

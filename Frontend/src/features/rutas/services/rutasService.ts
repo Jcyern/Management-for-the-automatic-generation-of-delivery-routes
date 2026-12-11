@@ -7,6 +7,7 @@ import type {
   Ruta,
   RutaAsignacion,
   RutaCreateInput,
+  RutaGeometria,
   RutaUpdateInput,
   RutaValidacion,
   RutaValidacionInput,
@@ -55,6 +56,16 @@ export const rutasService = {
    */
   async getById(id: number): Promise<Ruta> {
     return request<Ruta>(`/ruta/${id}`);
+  },
+
+  /**
+   * Retrieves the road-following geometry of a route in execution order.
+   *
+   * @param id Route identifier.
+   * @returns Coordinate pairs as `[latitud, longitud]`.
+   */
+  async getGeometria(id: number): Promise<RutaGeometria> {
+    return request<RutaGeometria>(`/ruta/${id}/geometria`);
   },
 
   /**
@@ -191,14 +202,15 @@ export const rutasService = {
   /**
    * Starts a validated route assigned to the authenticated driver.
    *
+   * The vehicle is already associated with the route from its generation,
+   * so no vehicle is required here.
+   *
    * @param id Route identifier.
-   * @param idVehiculo Vehicle selected for the route.
    * @returns The route in `En_Curso` state.
    */
-  async iniciarRuta(id: number, idVehiculo: number): Promise<Ruta> {
+  async iniciarRuta(id: number): Promise<Ruta> {
     return request<Ruta>(`/ruta/${id}/iniciar`, {
       method: 'PUT',
-      body: JSON.stringify({ idVehiculo }),
     });
   },
 
