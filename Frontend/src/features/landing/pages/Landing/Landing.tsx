@@ -2,12 +2,14 @@
  * Public landing page of the delivery route management system.
  *
  * It explains what the panel does, shows a faithful preview of the route
- * screen and offers the login form as the main action. The full-screen
- * animated login stays available at /login.
+ * screen and opens the access with a single call to action. The sign-in
+ * itself happens on the animated login at /login.
  */
 
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  ArrowRight,
   ArrowUpRight,
   BarChart3,
   Check,
@@ -24,8 +26,76 @@ import {
   Users,
 } from 'lucide-react';
 import logo from '../../../../assets/logo.png';
-import { LoginPanel } from '../../components/LoginPanel/LoginPanel';
 import './Landing.css';
+
+/** Tells whether the visitor asked the system to reduce motion. */
+function usePrefersReducedMotion() {
+  const [reduced, setReduced] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = () => setReduced(query.matches);
+    query.addEventListener?.('change', onChange);
+    return () => query.removeEventListener?.('change', onChange);
+  }, []);
+
+  return reduced;
+}
+
+/** Counts up to `value` the first time it shows, and rests when motion is reduced. */
+function CountUp({ value }: { value: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [shown, setShown] = useState(value);
+  const reduced = usePrefersReducedMotion();
+
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node || reduced || typeof IntersectionObserver === 'undefined') {
+      setShown(value);
+      return;
+    }
+
+    setShown(0);
+    let frame = 0;
+    let started = false;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (started || !entries.some((entry) => entry.isIntersecting)) return;
+        started = true;
+        observer.disconnect();
+
+        const duration = 700;
+        const start = performance.now();
+        const tick = (now: number) => {
+          const progress = Math.min(1, (now - start) / duration);
+          const eased = 1 - Math.pow(1 - progress, 3);
+          setShown(Math.round(eased * value));
+          if (progress < 1) frame = requestAnimationFrame(tick);
+        };
+        frame = requestAnimationFrame(tick);
+      },
+      { threshold: 0.6 },
+    );
+
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [reduced, value]);
+
+  return <span ref={ref}>{shown}</span>;
+}
+
 
 interface FlowStep {
   number: string;
@@ -234,6 +304,8 @@ const PERMISSIONS: PermissionRow[] = [
  * and four numbered stops.
  */
 function FlowMap() {
+  const reduced = usePrefersReducedMotion();
+
   return (
     <div className="flow-map" data-diagram>
       <div className="flow-map-head">
@@ -280,6 +352,16 @@ function FlowMap() {
           strokeLinecap="round"
           strokeDasharray="7 8"
         />
+
+        {!reduced && (
+          <circle r="5" fill="#0B7C73" stroke="#FFFFFF" strokeWidth="2">
+            <animateMotion
+              dur="3.2s"
+              repeatCount="indefinite"
+              path="M76 250 C 118 250 128 204 174 204 S 230 242 268 196 S 304 132 346 112 S 382 68 382 44"
+            />
+          </circle>
+        )}
 
         <g>
           <rect x="46" y="228" width="44" height="44" rx="12" fill="#282F37" />
@@ -402,6 +484,8 @@ function PermissionCard() {
 }
 
 export function Landing() {
+  const reduced = usePrefersReducedMotion();
+
   return (
     <div className="landing">
       <header className="nav">
@@ -426,14 +510,14 @@ export function Landing() {
             </a>
           </nav>
 
-          <a className="btn nav-cta" href="#acceso">
-            Acceder
-          </a>
+          <Link className="btn nav-cta" to="/login">
+            Iniciar sesión
+          </Link>
         </div>
       </header>
 
       <main id="contenido">
-        <section className="hero">
+        <section className="hero" data-enter>
           <div className="wrap">
             <div className="hero-text">
               <div className="hero-copy">
@@ -456,20 +540,26 @@ export function Landing() {
                 <dl className="hero-stats">
                   <div>
                     <dt>roles conectados</dt>
-                    <dd>4</dd>
+                    <dd>
+                      <CountUp value={4} />
+                    </dd>
                   </div>
                   <div>
                     <dt>estados de parada</dt>
-                    <dd>3</dd>
+                    <dd>
+                      <CountUp value={3} />
+                    </dd>
                   </div>
                   <div>
                     <dt>validación por ruta</dt>
-                    <dd>1</dd>
+                    <dd>
+                      <CountUp value={1} />
+                    </dd>
                   </div>
                 </dl>
               </div>
   
-              <div className="access" id="acceso">
+              <div className="access">
                 <div className="access-card">
                   <div className="access-top">
                     <span className="access-top-label">Acceso al panel</span>
@@ -503,17 +593,30 @@ export function Landing() {
                     <p className="access-sub">
                       Usa las credenciales que te asignó el administrador.
                     </p>
-  
-                    <LoginPanel />
-  
+
+                    <ul className="access-steps">
+                      <li>
+                        <Package size={16} aria-hidden="true" />
+                        Pedidos y zonas
+                      </li>
+                      <li>
+                        <Route size={16} aria-hidden="true" />
+                        Ruta y vehículo
+                      </li>
+                      <li>
+                        <Truck size={16} aria-hidden="true" />
+                        Entrega y cierre
+                      </li>
+                    </ul>
+
+                    <Link className="btn access-submit" to="/login">
+                      Iniciar sesión
+                      <ArrowRight size={18} aria-hidden="true" />
+                    </Link>
+
                     <p className="access-roles">
                       Administrador · Supervisor · Logístico · Repartidor
                     </p>
-  
-                    <Link className="access-alt" to="/login">
-                      Abrir la pantalla de acceso completa
-                      <ArrowUpRight size={15} aria-hidden="true" />
-                    </Link>
                   </div>
                 </div>
               </div>
@@ -654,6 +757,15 @@ export function Landing() {
                             strokeDasharray="5 5"
                             strokeLinecap="round"
                           />
+                          {!reduced && (
+                            <circle r="3.4" fill="#0B7C73" stroke="#FFFFFF" strokeWidth="1.6">
+                              <animateMotion
+                                dur="3.2s"
+                                repeatCount="indefinite"
+                                path="M28 78 C 58 78 62 52 94 52 S 128 72 154 48 S 186 26 226 18"
+                              />
+                            </circle>
+                          )}
                           {[
                             { x: 94, y: 52, n: 1 },
                             { x: 154, y: 48, n: 2 },
@@ -804,10 +916,10 @@ export function Landing() {
             <PermissionCard />
 
             <div className="roles-cta">
-              <a className="btn" href="#acceso">
+              <Link className="btn" to="/login">
                 Iniciar sesión
                 <ArrowUpRight size={17} aria-hidden="true" />
-              </a>
+              </Link>
             </div>
           </div>
         </section>
@@ -822,10 +934,10 @@ export function Landing() {
                 Entra con tu cuenta y sigue la ruta desde el primer pedido
                 hasta la última parada.
               </p>
-              <a className="btn" href="#acceso">
+              <Link className="btn" to="/login">
                 Iniciar sesión
                 <ArrowUpRight size={17} aria-hidden="true" />
-              </a>
+              </Link>
               <nav className="closing-links" aria-label="Enlaces del proyecto">
                 <a href="#producto">Pantalla de rutas</a>
                 <a href="#como-funciona">Ciclo de una ruta</a>

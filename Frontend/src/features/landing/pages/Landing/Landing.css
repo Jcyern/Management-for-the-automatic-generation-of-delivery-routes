@@ -110,7 +110,7 @@ body:has(.landing) {
 }
 
 .btn:active {
-  transform: translateY(0);
+  transform: translateY(1px);
 }
 
 .btn:disabled {
@@ -380,6 +380,7 @@ footer.closing > .wrap {
   font-size: 1.55rem;
   font-weight: 800;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .hero-stats dt {
@@ -401,6 +402,9 @@ footer.closing > .wrap {
 }
 
 .access-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 520px;
   overflow: hidden;
   border: 1px solid var(--l-border);
   border-radius: 20px;
@@ -435,6 +439,9 @@ footer.closing > .wrap {
 }
 
 .access-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   padding: 22px 24px 20px;
 }
 
@@ -470,142 +477,44 @@ footer.closing > .wrap {
   line-height: 1.5;
 }
 
-.access-form {
-  margin-top: 4px;
-}
-
-.access-field {
+.access-steps {
   display: flex;
   flex-direction: column;
-  margin-top: 14px;
+  gap: 2px;
+  margin: 20px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--l-border);
+  list-style: none;
 }
 
-.access-field label {
-  color: var(--l-ink);
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
-.access-input {
-  position: relative;
+.access-steps li {
   display: flex;
   align-items: center;
-  margin-top: 6px;
-}
-
-.access-input > svg {
-  position: absolute;
-  left: 13px;
-  color: #6b7c78;
-  pointer-events: none;
-}
-
-.access-input input {
-  width: 100%;
-  height: 46px;
-  padding: 0 48px 0 40px;
-  border: 1px solid #c3d3cf;
-  border-radius: 10px;
-  background: #fbfdfc;
+  gap: 9px;
+  min-height: 34px;
   color: var(--l-text);
-  font-family: inherit;
-  font-size: 0.95rem;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-
-.access-input input::placeholder {
-  color: #6f807c;
-}
-
-.access-input input:hover {
-  border-color: #a9bcb7;
-}
-
-.access-input input:focus {
-  border-color: var(--l-primary);
-  background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(11, 124, 115, 0.14);
-}
-
-.access-input input[aria-invalid='true'] {
-  border-color: var(--l-coral);
-  background: #fff8f7;
-}
-
-.access-reveal {
-  position: absolute;
-  right: 1px;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: #61736f;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.access-reveal:hover {
-  background: #edf6f3;
-  color: var(--l-ink);
-}
-
-.access-status {
-  display: flex;
-  flex-direction: column;
-}
-
-.access-hint,
-.access-error {
-  margin: 10px 0 0;
-  padding: 8px 11px;
-  border-radius: 8px;
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   font-weight: 600;
-  line-height: 1.45;
 }
 
-.access-hint {
-  background: var(--l-amber-soft);
-  color: var(--l-amber-ink);
-}
-
-.access-error {
-  background: var(--l-coral-soft);
-  color: #96281c;
+.access-steps svg {
+  flex-shrink: 0;
+  color: var(--l-primary);
 }
 
 .access-submit {
   width: 100%;
-  margin-top: 14px;
+  margin-top: 20px;
 }
 
 .access-roles {
-  margin: 14px 0 0;
+  margin: auto 0 0;
+  padding-top: 18px;
   color: var(--l-label);
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-
-.access-alt {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  margin-top: 2px;
-  color: var(--l-primary-dark);
-  font-size: 0.82rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.access-alt:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1180,12 +1089,14 @@ footer.closing > .wrap {
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 13px;
   background: rgba(255, 255, 255, 0.055);
-  transition: background 0.16s ease, border-color 0.16s ease;
+  transition: background 0.16s ease, border-color 0.16s ease,
+    transform 0.16s ease;
 }
 
 .role-card:hover {
   border-color: rgba(132, 247, 238, 0.34);
   background: rgba(255, 255, 255, 0.085);
+  transform: translateY(-2px);
 }
 
 .role-icon {
@@ -1411,6 +1322,12 @@ footer.closing > .wrap {
   border-radius: 16px;
   background: var(--l-surface);
   box-shadow: 0 28px 54px -42px rgba(20, 74, 69, 0.5);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.closing-route:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 34px 60px -40px rgba(20, 74, 69, 0.55);
 }
 
 .closing-route-head {
@@ -1601,6 +1518,7 @@ footer.closing > .wrap {
   }
 
   .access-card {
+    min-height: 0;
     overflow: visible;
     border: 0;
     border-radius: 0;
@@ -1673,47 +1591,95 @@ footer.closing > .wrap {
 /* Phone                                                               */
 /* ------------------------------------------------------------------ */
 
-/* A tall tablet keeps the hero on the first screen. With the room it has,
-   the full access card and the hero's figures come back, so the corner is
-   not half a screen of empty ground. */
-@media (min-width: 641px) and (max-width: 1023px) and (min-height: 1100px) {
+/* A tablet keeps the hero on the first screen. The access block goes flat,
+   on the container's own lines, and shows its label, mark and figures so the
+   first screen holds real content instead of half a screen of empty ground. */
+@media (min-width: 641px) and (max-width: 1023px) {
   .hero-text {
     height: 100%;
     align-content: center;
   }
 
+  .hero-copy {
+    max-width: none;
+  }
+
   .hero-stats {
-    display: grid;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .access,
+  .flow-map,
+  .closing-route {
+    max-width: none;
+  }
+
+  .closing-route {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .closing-stops {
+    gap: 0;
+  }
+
+  .closing-stops li {
+    position: relative;
+    min-height: 44px;
+    padding: 8px 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .closing-stops li + li::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 1px;
+    background: #e6efec;
   }
 
   .access-card {
-    overflow: hidden;
+    min-height: 0;
+    overflow: visible;
     padding: 0;
-    border: 1px solid var(--l-border);
-    border-radius: 20px;
-    background: var(--l-surface);
-    box-shadow: 0 30px 60px -34px rgba(20, 74, 69, 0.4),
-      0 2px 8px rgba(40, 47, 55, 0.04);
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
   }
 
   .access-top {
     display: flex;
+    height: auto;
+    padding: 0 0 10px;
+    border-bottom: 1px solid var(--l-mint-line);
+    background: none;
   }
 
   .access-mark {
     display: grid;
+    margin-top: 16px;
   }
 
   .access-body {
-    padding: 22px 24px 20px;
+    padding: 12px 0 0;
   }
 
   .access-title {
-    margin-top: 14px;
+    margin-top: 12px;
   }
 
   .access-roles {
     display: block;
+    margin-top: 18px;
   }
 }
 
@@ -1784,8 +1750,9 @@ footer.closing > .wrap {
     font-size: 0.82rem;
   }
 
-  .access-alt {
-    font-size: 0.78rem;
+  .access-steps li {
+    min-height: 32px;
+    font-size: 0.82rem;
   }
 
   .app-frame {
@@ -2031,6 +1998,51 @@ footer.closing > .wrap {
     align-items: flex-start;
     gap: 6px;
     padding-top: 14px;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Hero entrance                                                       */
+/* ------------------------------------------------------------------ */
+
+/* One short rise when the page loads. Nothing on this page waits for the
+   scroll: the copy and the access card enter once, then stay at rest. */
+@media (prefers-reduced-motion: no-preference) {
+  html.m-enter .hero[data-enter] .hero-copy > *,
+  html.m-enter .hero[data-enter] .access {
+    animation: hero-rise 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  }
+
+  html.m-enter .hero[data-enter] .hero-copy > :nth-child(1) {
+    animation-delay: 0ms;
+  }
+
+  html.m-enter .hero[data-enter] .hero-copy > :nth-child(2) {
+    animation-delay: 80ms;
+  }
+
+  html.m-enter .hero[data-enter] .hero-copy > :nth-child(3) {
+    animation-delay: 160ms;
+  }
+
+  html.m-enter .hero[data-enter] .hero-copy > :nth-child(4) {
+    animation-delay: 240ms;
+  }
+
+  html.m-enter .hero[data-enter] .access {
+    animation-delay: 300ms;
+  }
+}
+
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
