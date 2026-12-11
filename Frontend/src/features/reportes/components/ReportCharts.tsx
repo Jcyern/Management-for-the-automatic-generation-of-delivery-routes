@@ -15,14 +15,16 @@ import {
 import { ChartContainer } from '../../../components/common/ChartContainer';
 import {
   CHART_AXIS_PROPS,
-  CHART_COLORS,
   CHART_TOOLTIP_STYLE,
 } from '../constants/chartColors';
 import type {
-  PedidoMasGestionadoReporte,
+  ComparacionReprogramadorReporte,
+  DistribucionReporte,
+  PedidosPorTipoUrgenciaReporte,
   RendimientoRepartidorReporte,
   RutaPorCentroReporte,
   RutaValidadaReporte,
+  TopIncumplimientoReporte,
 } from '../types/reporte';
 
 interface ReportChartProps<T> {
@@ -39,9 +41,15 @@ interface RoutesByCenterRow {
   pedidos: number;
 }
 
-interface ManagedOrdersRow {
-  zona: string;
+interface DistribucionRow {
+  etiqueta: string;
   cantidad: number;
+  porcentaje: number;
+}
+
+interface NonComplianceRow {
+  pedido: string;
+  tasaIncumplimiento: number;
 }
 
 interface ValidatedRoutesRow {
@@ -111,55 +119,187 @@ export function RutasPorCentroChart({
   );
 }
 
+function aFilas(distribucion: DistribucionReporte[]): DistribucionRow[] {
+  return distribucion.map((fila) => ({
+    etiqueta: fila.etiqueta,
+    cantidad: fila.cantidad,
+    porcentaje: fila.porcentaje,
+  }));
+}
+
 /**
- * Pie chart showing the share of managed orders per zone.
+ * Bar charts showing unique orders grouped by delivery type and urgency.
  */
-export function PedidosMasGestionadosChart({
+export function PedidosPorTipoUrgenciaCharts({
   data,
   isLoading,
-}: ReportChartProps<PedidoMasGestionadoReporte>) {
-  const porZona = new Map<string, ManagedOrdersRow>();
+}: {
+  data: PedidosPorTipoUrgenciaReporte | null;
+  isLoading: boolean;
+}) {
+  const porTipo = aFilas(data?.porTipo ?? []);
+  const porPrioridad = aFilas(data?.porPrioridad ?? []);
+  const vacio = !data || data.totalPedidos === 0;
 
-  for (const fila of data) {
-    const actual = porZona.get(fila.zona) ?? {
-      zona: fila.zona,
-      cantidad: 0,
-    };
-    actual.cantidad += fila.cantidad;
-    porZona.set(fila.zona, actual);
-  }
+  return (
+    <div className="reportes-charts-grid">
+      <ChartContainer
+        title="Pedidos por tipo de entrega"
+        subtitle="Pedidos únicos del periodo agrupados por tipo."
+        isLoading={isLoading}
+        isEmpty={vacio}
+      >
+        <BarChart data={porTipo}>
+          <CartesianGrid
+            strokeDasharray="3 3"
+            vertical={false}
+            stroke="var(--color-border)"
+          />
+          <XAxis dataKey="etiqueta" {...CHART_AXIS_PROPS} />
+          <YAxis allowDecimals={false} {...CHART_AXIS_PROPS} />
+          <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+          <Bar
+            isAnimationActive={false}
+            dataKey="cantidad"
+            name="Pedidos"
+            fill="var(--color-chart-1)"
+            radius={[4, 4, 0, 0]}
+          />
+        </BarChart>
+      </ChartContainer>
+      <ChartContainer
+        title="Pedidos por urgencia"
+        subtitle="Pedidos únicos del periodo agrupados por prioridad."
+        isLoading={isLoading}
+        isEmpty={vacio}
+      >
+        <BarChart data={porPrioridad}>
+          <CartesianGrid
+            strokeDasharray="3 3"
+            vertical={false}
+            stroke="var(--color-border)"
+          />
+          <XAxis dataKey="etiqueta" {...CHART_AXIS_PROPS} />
+          <YAxis allowDecimals={false} {...CHART_AXIS_PROPS} />
+          <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+          <Bar
+            isAnimationActive={false}
+            dataKey="cantidad"
+            name="Pedidos"
+            fill="var(--color-chart-4)"
+            radius={[4, 4, 0, 0]}
+          />
+        </BarChart>
+      </ChartContainer>
+    </div>
+  );
+}
 
-  const filas = [...porZona.values()];
+/**
+ * Bar chart ranking the orders with the highest non-compliance rate.
+ */
+export function TopIncumplimientoChart({
+  data,
+  isLoading,
+}: ReportChartProps<TopIncumplimientoReporte>) {
+  const filas: NonComplianceRow[] = data.map((fila) => ({
+    pedido: fila.destinatario,
+    tasaIncumplimiento: fila.tasaIncumplimiento,
+  }));
 
   return (
     <ChartContainer
-      title="Pedidos gestionados por zona"
-      subtitle="Participación de cada zona sobre el total filtrado."
+      title="Top incumplimiento"
+      subtitle="Porcentaje de fallos y reprogramaciones sobre los intentos de entrega."
       isLoading={isLoading}
       isEmpty={filas.length === 0}
     >
-      <PieChart>
-        <Pie
+      <BarChart data={filas} layout="vertical">
+        <CartesianGrid
+          strokeDasharray="3 3"
+          horizontal={false}
+          stroke="var(--color-border)"
+        />
+        <XAxis
+          type="number"
+          domain={[0, 100]}
+          unit="%"
+          {...CHART_AXIS_PROPS}
+        />
+        <YAxis
+          dataKey="pedido"
+          type="category"
+          width={150}
+          {...CHART_AXIS_PROPS}
+        />
+        <Tooltip
+          contentStyle={CHART_TOOLTIP_STYLE}
+          formatter={(value) => [`${value}%`, 'Tasa de incumplimiento']}
+        />
+        <Bar
           isAnimationActive={false}
-          data={filas}
-          dataKey="cantidad"
-          nameKey="zona"
-          cx="50%"
-          cy="50%"
-          innerRadius={55}
-          outerRadius={95}
-          paddingAngle={2}
-        >
-          {filas.map((fila, index) => (
-            <Cell
-              key={fila.zona}
-              fill={CHART_COLORS[index % CHART_COLORS.length]}
-            />
-          ))}
-        </Pie>
-        <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+          dataKey="tasaIncumplimiento"
+          name="Tasa de incumplimiento"
+          fill="var(--color-chart-2)"
+          radius={[0, 4, 4, 0]}
+        />
+      </BarChart>
+    </ChartContainer>
+  );
+}
+
+/**
+ * Bar chart comparing reprogramming requesters with their fleet average.
+ */
+export function ComparacionReprogramadoresChart({
+  data,
+  isLoading,
+}: ReportChartProps<ComparacionReprogramadorReporte>) {
+  const filas = data.map((fila) => ({
+    repartidor: fila.repartidor,
+    tasaATiempo: fila.tasaATiempo,
+    promedioFlota: fila.promedioFlota,
+  }));
+
+  return (
+    <ChartContainer
+      title="Reprogramadores frente a su flota"
+      subtitle="Tasa a tiempo del repartidor comparada con el promedio de su flota."
+      isLoading={isLoading}
+      isEmpty={filas.length === 0}
+    >
+      <BarChart data={filas}>
+        <CartesianGrid
+          strokeDasharray="3 3"
+          vertical={false}
+          stroke="var(--color-border)"
+        />
+        <XAxis dataKey="repartidor" {...CHART_AXIS_PROPS} />
+        <YAxis
+          domain={[0, 100]}
+          unit="%"
+          {...CHART_AXIS_PROPS}
+        />
+        <Tooltip
+          contentStyle={CHART_TOOLTIP_STYLE}
+          formatter={(value) => [`${value}%`]}
+        />
         <Legend wrapperStyle={{ fontSize: '0.78rem' }} />
-      </PieChart>
+        <Bar
+          isAnimationActive={false}
+          dataKey="tasaATiempo"
+          name="Repartidor"
+          fill="var(--color-chart-1)"
+          radius={[4, 4, 0, 0]}
+        />
+        <Bar
+          isAnimationActive={false}
+          dataKey="promedioFlota"
+          name="Promedio de flota"
+          fill="var(--color-chart-4)"
+          radius={[4, 4, 0, 0]}
+        />
+      </BarChart>
     </ChartContainer>
   );
 }

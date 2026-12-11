@@ -232,6 +232,27 @@
   font-size: 0.8rem;
 }
 
+.ruta-edit-zonas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.4rem 0.75rem;
+  margin-top: 0.35rem;
+}
+
+.ruta-edit-zonas label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--color-text-main);
+}
+
+.ruta-edit-zonas-status {
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
 .badge--ruta-validada {
   background: var(--color-primary);
   color: var(--color-nav);
@@ -452,4 +473,35 @@
   margin-top: 0.75rem;
   width: 100%;
   justify-content: center;
+}
+
+.ruta-solicitud {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.ruta-solicitud-intro {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.ruta-solicitud-opcion {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  color: var(--color-text-main);
+}
+
+.ruta-solicitud-campo {
+  margin: 0 0 0 1.6rem;
+}
+
+.ruta-solicitud-criterios {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
 }

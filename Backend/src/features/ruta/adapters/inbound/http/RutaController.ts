@@ -23,12 +23,14 @@ import { ListarRutasUseCase } from '../../../application/use-cases/ListarRutasUs
 import { ObtenerGeometriaRutaUseCase } from '../../../application/use-cases/ObtenerGeometriaRutaUseCase.js';
 import { ObtenerRutaUseCase } from '../../../application/use-cases/ObtenerRutaUseCase.js';
 import { RegistrarEntregaUseCase } from '../../../application/use-cases/RegistrarEntregaUseCase.js';
+import { SolicitarCambioRutaUseCase } from '../../../application/use-cases/SolicitarCambioRutaUseCase.js';
 import { TerminarRutaUseCase } from '../../../application/use-cases/TerminarRutaUseCase.js';
 import { ValidarRutaUseCase } from '../../../application/use-cases/ValidarRutaUseCase.js';
 import {
   AsignarRutaHttpDto,
   CreateRutaHttpDto,
   RegistrarEntregaHttpDto,
+  SolicitarCambioRutaHttpDto,
   UpdateRutaHttpDto,
   ValidarRutaHttpDto,
 } from './dto/Ruta.http.dto.js';
@@ -52,6 +54,7 @@ export class RutaController {
     private readonly iniciar: IniciarRutaUseCase,
     private readonly terminar: TerminarRutaUseCase,
     private readonly registrar: RegistrarEntregaUseCase,
+    private readonly solicitarCambio: SolicitarCambioRutaUseCase,
     private readonly geometria: ObtenerGeometriaRutaUseCase,
   ) {}
 
@@ -130,6 +133,37 @@ export class RutaController {
   @Roles(RolEfectivo.LOGISTICO, RolEfectivo.SUPERVISOR, RolEfectivo.ADMINISTRADOR)
   remove(@Param('id', ParseIntPipe) id: number, @Req() req: AuthenticatedRequest) {
     return this.eliminar.execute(id, req.user.userId, req.user.rol);
+  }
+
+  @Put(':id/solicitud-cambio')
+  @Roles(RolEfectivo.SUPERVISOR)
+  solicitarCambioRuta(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: SolicitarCambioRutaHttpDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.solicitarCambio.execute(
+      id,
+      {
+        cambiarProporcion: dto.cambiarProporcion ?? false,
+        cambiarCantidad: dto.cambiarCantidad ?? false,
+        cambiarZonas: dto.cambiarZonas ?? false,
+        ...(dto.proporcionSugerida !== undefined
+          ? { proporcionSugerida: dto.proporcionSugerida }
+          : {}),
+        ...(dto.cantidadSugerida !== undefined
+          ? { cantidadSugerida: dto.cantidadSugerida }
+          : {}),
+        ...(dto.zonasSugeridasIds !== undefined
+          ? { zonasSugeridasIds: dto.zonasSugeridasIds }
+          : {}),
+        ...(dto.observaciones !== undefined
+          ? { observaciones: dto.observaciones }
+          : {}),
+      },
+      req.user.userId,
+      req.user.rol,
+    );
   }
 
   @Put(':id/asignar')

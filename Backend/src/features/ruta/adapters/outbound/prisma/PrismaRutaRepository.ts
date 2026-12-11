@@ -11,6 +11,7 @@ import type {
   ActualizarRutaData,
   CrearRutaData,
   CrearValidacionRutaInput,
+  GuardarSolicitudCambioRutaInput,
   RutaParaValidacion,
   RutaRepositoryPort,
   ValidacionRutaCreada,
@@ -178,6 +179,7 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
         },
       });
 
+
       for (const parada of data.paradas) {
         await tx.parada.create({
           data: {
@@ -307,6 +309,7 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
           await tx.validar.deleteMany({ where: { idRuta: id } });
         }
 
+
         return actualizada;
       },
     );
@@ -388,6 +391,17 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
     return centros.map((centro) => centro.id);
   }
 
+  async zonasExisten(ids: number[]): Promise<boolean> {
+    const unicos = [...new Set(ids)];
+    if (unicos.length === 0) return true;
+
+    const count = await this.prisma.zona.count({
+      where: { id: { in: unicos } },
+    });
+
+    return count === unicos.length;
+  }
+
   async crearValidacion(
     input: CrearValidacionRutaInput,
   ): Promise<ValidacionRutaCreada> {
@@ -398,6 +412,28 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
         fecha: input.fecha,
         observaciones: input.observaciones,
         aprobadoRechazado: input.aprobadoRechazado,
+      },
+      include: { supervisor: true },
+    });
+  }
+
+  async guardarSolicitudCambioRuta(
+    input: GuardarSolicitudCambioRutaInput,
+  ): Promise<ValidacionRutaCreada> {
+    return this.prisma.validar.upsert({
+      where: { idRuta: input.idRuta },
+      create: {
+        idRuta: input.idRuta,
+        idSupervisor: input.idSupervisor,
+        fecha: input.fecha,
+        observaciones: input.observaciones,
+        aprobadoRechazado: false,
+      },
+      update: {
+        idSupervisor: input.idSupervisor,
+        fecha: input.fecha,
+        observaciones: input.observaciones,
+        aprobadoRechazado: false,
       },
       include: { supervisor: true },
     });

@@ -22,6 +22,20 @@ export const CRITERIOS_PLANIFICACION = ['distancia', 'tiempo'] as const;
 
 export type CriterioPlanificacion = (typeof CRITERIOS_PLANIFICACION)[number];
 
+/** Marker used to distinguish a balance-review request from free-text observations. */
+export const PREFIJO_SOLICITUD_CAMBIO_RUTA = '[SOLICITUD_AJUSTE_RUTA]';
+
+/** Supervisor request to review the balance criteria of an existing route. */
+export interface SolicitudCambioRutaPayload {
+  cambiarProporcion: boolean;
+  cambiarCantidad: boolean;
+  cambiarZonas: boolean;
+  proporcionSugerida: number | null;
+  cantidadSugerida: number | null;
+  zonasSugeridasIds: number[];
+  observaciones: string | null;
+}
+
 export interface CoordenadasRuta {
   latitud: number;
   longitud: number;

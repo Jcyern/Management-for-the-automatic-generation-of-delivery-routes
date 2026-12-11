@@ -90,6 +90,21 @@
   background: var(--color-surface-low);
 }
 
+.reporte-diff--good,
+.reporte-diff--bad {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.reporte-diff--good {
+  color: var(--color-primary-dark);
+}
+
+.reporte-diff--bad {
+  color: var(--color-alert);
+}
+
 .reportes-toolbar-actions {
   display: flex;
   align-items: center;
@@ -139,4 +154,43 @@
   margin-bottom: 0.65rem;
   font-size: 1rem;
   color: var(--color-primary-dark);
+}
+
+.reportes-distribucion {
+  display: grid;
+  gap: 1rem;
+}
+
+.reportes-summary-card {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  width: fit-content;
+  padding: 1rem 1.2rem;
+  background: var(--color-surface-low);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.reportes-summary-label {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.reportes-summary-value {
+  font-size: 1.8rem;
+  line-height: 1;
+  color: var(--color-primary-dark);
+}
+
+.reportes-summary-meta {
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+}
+
+.reportes-charts-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
 }

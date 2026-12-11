@@ -12,6 +12,7 @@ import { RUTA_REPOSITORY } from './application/ports/RutaRepositoryPort.js';
 import { VEHICULO_RUTA_PORT } from './application/ports/VehiculoRutaPort.js';
 import { GenerarRutaUseCase } from './application/use-cases/GenerarRutaUseCase.js';
 import { ObtenerGeometriaRutaUseCase } from './application/use-cases/ObtenerGeometriaRutaUseCase.js';
+import { SolicitarCambioRutaUseCase } from './application/use-cases/SolicitarCambioRutaUseCase.js';
 import { TerminarRutaUseCase } from './application/use-cases/TerminarRutaUseCase.js';
 import { RutaHexModule } from './ruta.module.js';
 
@@ -41,6 +42,9 @@ describe('RutaHexModule', () => {
     );
     expect(moduleRef.get(ObtenerGeometriaRutaUseCase)).toBeInstanceOf(
       ObtenerGeometriaRutaUseCase,
+    );
+    expect(moduleRef.get(SolicitarCambioRutaUseCase)).toBeInstanceOf(
+      SolicitarCambioRutaUseCase,
     );
     expect(moduleRef.get(TerminarRutaUseCase)).toBeInstanceOf(
       TerminarRutaUseCase,
