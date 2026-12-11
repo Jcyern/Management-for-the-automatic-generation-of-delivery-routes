@@ -160,6 +160,7 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
         },
       });
 
+
       for (const parada of data.paradas) {
         await tx.parada.create({
           data: {
@@ -286,6 +287,7 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
         if (reiniciarValidacion) {
           await tx.validar.deleteMany({ where: { idRuta: id } });
         }
+
 
         return actualizada;
       },

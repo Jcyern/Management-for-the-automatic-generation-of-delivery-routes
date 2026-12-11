@@ -1,4 +1,4 @@
-import { Package, Route, RefreshCw, BarChart3 } from 'lucide-react';
+import { Package, Route, RefreshCw } from 'lucide-react';
 import { StatCard } from '../../../components/StatCard';
 import { QuickAction } from '../../../components/QuickAction';
 import { SectionHeader } from '../../../components/SectionHeader';
@@ -61,12 +61,6 @@ export function CoordinadorHome() {
           description="Atender solicitudes pendientes"
           to="/dashboard/reprogramaciones"
           icon={<RefreshCw size={20} />}
-        />
-        <QuickAction
-          label="Ver reportes"
-          description="Consultar métricas y desempeño"
-          to="/dashboard/reportes"
-          icon={<BarChart3 size={20} />}
         />
       </div>
     </>
