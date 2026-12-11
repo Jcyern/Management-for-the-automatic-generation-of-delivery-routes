@@ -19,7 +19,8 @@ import {
 } from '../constants/chartColors';
 import type {
   ComparacionReprogramadorReporte,
-  PedidoMasGestionadoReporte,
+  DistribucionReporte,
+  PedidosPorTipoUrgenciaReporte,
   RendimientoRepartidorReporte,
   RutaPorCentroReporte,
   RutaValidadaReporte,
@@ -40,9 +41,10 @@ interface RoutesByCenterRow {
   pedidos: number;
 }
 
-interface ManagedOrdersRow {
-  pedido: string;
-  inclusiones: number;
+interface DistribucionRow {
+  etiqueta: string;
+  cantidad: number;
+  porcentaje: number;
 }
 
 interface NonComplianceRow {
@@ -117,55 +119,79 @@ export function RutasPorCentroChart({
   );
 }
 
+function aFilas(distribucion: DistribucionReporte[]): DistribucionRow[] {
+  return distribucion.map((fila) => ({
+    etiqueta: fila.etiqueta,
+    cantidad: fila.cantidad,
+    porcentaje: fila.porcentaje,
+  }));
+}
+
 /**
- * Bar chart ranking orders by how many routes included them.
+ * Bar charts showing unique orders grouped by delivery type and urgency.
  */
-export function PedidosMasGestionadosChart({
+export function PedidosPorTipoUrgenciaCharts({
   data,
   isLoading,
-}: ReportChartProps<PedidoMasGestionadoReporte>) {
-  const filas: ManagedOrdersRow[] = [...data]
-    .sort(
-      (a, b) =>
-        b.totalInclusiones - a.totalInclusiones ||
-        a.destinatario.localeCompare(b.destinatario),
-    )
-    .slice(0, 10)
-    .map((fila) => ({
-      pedido: fila.destinatario,
-      inclusiones: fila.totalInclusiones,
-    }));
+}: {
+  data: PedidosPorTipoUrgenciaReporte | null;
+  isLoading: boolean;
+}) {
+  const porTipo = aFilas(data?.porTipo ?? []);
+  const porPrioridad = aFilas(data?.porPrioridad ?? []);
+  const vacio = !data || data.totalPedidos === 0;
 
   return (
-    <ChartContainer
-      title="Pedidos incluidos en más rutas"
-      subtitle="Cantidad de rutas que incluyeron cada pedido en el periodo."
-      isLoading={isLoading}
-      isEmpty={filas.length === 0}
-    >
-      <BarChart data={filas} layout="vertical">
-        <CartesianGrid
-          strokeDasharray="3 3"
-          horizontal={false}
-          stroke="var(--color-border)"
-        />
-        <XAxis type="number" allowDecimals={false} {...CHART_AXIS_PROPS} />
-        <YAxis
-          dataKey="pedido"
-          type="category"
-          width={150}
-          {...CHART_AXIS_PROPS}
-        />
-        <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
-        <Bar
-          isAnimationActive={false}
-          dataKey="inclusiones"
-          name="Inclusiones en rutas"
-          fill="var(--color-chart-1)"
-          radius={[0, 4, 4, 0]}
-        />
-      </BarChart>
-    </ChartContainer>
+    <div className="reportes-charts-grid">
+      <ChartContainer
+        title="Pedidos por tipo de entrega"
+        subtitle="Pedidos únicos del periodo agrupados por tipo."
+        isLoading={isLoading}
+        isEmpty={vacio}
+      >
+        <BarChart data={porTipo}>
+          <CartesianGrid
+            strokeDasharray="3 3"
+            vertical={false}
+            stroke="var(--color-border)"
+          />
+          <XAxis dataKey="etiqueta" {...CHART_AXIS_PROPS} />
+          <YAxis allowDecimals={false} {...CHART_AXIS_PROPS} />
+          <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+          <Bar
+            isAnimationActive={false}
+            dataKey="cantidad"
+            name="Pedidos"
+            fill="var(--color-chart-1)"
+            radius={[4, 4, 0, 0]}
+          />
+        </BarChart>
+      </ChartContainer>
+      <ChartContainer
+        title="Pedidos por urgencia"
+        subtitle="Pedidos únicos del periodo agrupados por prioridad."
+        isLoading={isLoading}
+        isEmpty={vacio}
+      >
+        <BarChart data={porPrioridad}>
+          <CartesianGrid
+            strokeDasharray="3 3"
+            vertical={false}
+            stroke="var(--color-border)"
+          />
+          <XAxis dataKey="etiqueta" {...CHART_AXIS_PROPS} />
+          <YAxis allowDecimals={false} {...CHART_AXIS_PROPS} />
+          <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+          <Bar
+            isAnimationActive={false}
+            dataKey="cantidad"
+            name="Pedidos"
+            fill="var(--color-chart-4)"
+            radius={[4, 4, 0, 0]}
+          />
+        </BarChart>
+      </ChartContainer>
+    </div>
   );
 }
 
@@ -184,7 +210,7 @@ export function TopIncumplimientoChart({
   return (
     <ChartContainer
       title="Top incumplimiento"
-      subtitle="Porcentaje de fallos y reprogramaciones sobre las inclusiones."
+      subtitle="Porcentaje de fallos y reprogramaciones sobre los intentos de entrega."
       isLoading={isLoading}
       isEmpty={filas.length === 0}
     >

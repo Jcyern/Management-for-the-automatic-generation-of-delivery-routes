@@ -8,7 +8,7 @@ import { reportesService } from '../../services/reportesService';
 vi.mock('../../services/reportesService', () => ({
   reportesService: {
     getRutasPorCentro: vi.fn(),
-    getPedidosMasGestionados: vi.fn(),
+    getPedidosPorTipoUrgencia: vi.fn(),
     getTopIncumplimiento: vi.fn(),
     getComparacionReprogramadores: vi.fn(),
     getRutasValidadas: vi.fn(),
@@ -21,7 +21,7 @@ const mockGetRutasPorCentro = vi.mocked(
   reportesService.getRutasPorCentro,
 );
 const mockGetPedidos = vi.mocked(
-  reportesService.getPedidosMasGestionados,
+  reportesService.getPedidosPorTipoUrgencia,
 );
 const mockGetTop = vi.mocked(reportesService.getTopIncumplimiento);
 const mockGetReprogramadores = vi.mocked(
@@ -36,16 +36,21 @@ describe('ReportesPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetRutasPorCentro.mockResolvedValue([]);
-    mockGetPedidos.mockResolvedValue([
-      {
-        idPedido: 1,
-        destinatario: 'Ana Pérez',
-        zona: 'Vedado',
-        prioridad: 'urgente',
-        centro: 'Centro Habana',
-        totalInclusiones: 3,
-      },
-    ]);
+    mockGetPedidos.mockResolvedValue({
+      totalPedidos: 4,
+      tasaIncumplimiento: 25,
+      porTipo: [
+        { etiqueta: 'Paquetería', cantidad: 2, porcentaje: 50 },
+        { etiqueta: 'Perecederos', cantidad: 1, porcentaje: 25 },
+        { etiqueta: 'Documentos', cantidad: 1, porcentaje: 25 },
+        { etiqueta: 'Sin clasificar', cantidad: 0, porcentaje: 0 },
+      ],
+      porPrioridad: [
+        { etiqueta: 'Baja', cantidad: 1, porcentaje: 25 },
+        { etiqueta: 'Media', cantidad: 1, porcentaje: 25 },
+        { etiqueta: 'Urgente', cantidad: 2, porcentaje: 50 },
+      ],
+    });
     mockGetTop.mockResolvedValue([
       {
         idPedido: 5,
@@ -56,7 +61,6 @@ describe('ReportesPage', () => {
         coordinador: 'Marta Díaz',
         zona: 'Centro',
         prioridad: 'media',
-        totalInclusiones: 2,
         entregasFallidas: 1,
         reprogramaciones: 1,
         incumplimientos: 2,
@@ -82,7 +86,7 @@ describe('ReportesPage', () => {
     mockGetRendimiento.mockResolvedValue([]);
   });
 
-  it('muestra las inclusiones reales de los pedidos', async () => {
+  it('muestra la distribución por tipo y urgencia', async () => {
     render(
       <MemoryRouter>
         <ReportesPage />
@@ -90,11 +94,14 @@ describe('ReportesPage', () => {
     );
 
     await userEvent.click(
-      screen.getByRole('tab', { name: 'Pedidos más incluidos' }),
+      screen.getByRole('tab', { name: 'Tipos y urgencia' }),
     );
 
-    expect(await screen.findByText('Ana Pérez')).toBeInTheDocument();
-    expect(screen.getByText('3')).toBeInTheDocument();
+    expect(await screen.findByText('Pedidos únicos')).toBeInTheDocument();
+    expect(screen.getAllByText('4').length).toBeGreaterThan(0);
+    expect(screen.getByText('Paquetería')).toBeInTheDocument();
+    expect(screen.getByText('Urgente')).toBeInTheDocument();
+    expect(mockGetPedidos).toHaveBeenCalled();
   });
 
   it('muestra el top de incumplimiento con su tasa', async () => {

@@ -3,7 +3,6 @@ import {
   Controller,
   Delete,
   Get,
-  Inject,
   Param,
   ParseIntPipe,
   Post,
@@ -11,14 +10,12 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
+import type { AuthenticatedRequest } from '../../../../../shared/adapters/inbound/http/AuthenticatedRequest.js';
 import { Roles } from '../../../../auth/adapters/inbound/http/RolesDecorator.js';
 import { RolEfectivo } from '../../../../auth/domain/RolEfectivo.js';
 import type { ContextoPedido } from '../../../application/dto/PedidoDtos.js';
-import {
-  CENTRO_PEDIDO_PORT,
-  type CentroPedidoPort,
-} from '../../../application/ports/CentroPedidoPort.js';
 import { CrearPedidoUseCase } from '../../../application/use-cases/CrearPedidoUseCase.js';
+import { ListarCentrosPedidoUseCase } from '../../../application/use-cases/ListarCentrosPedidoUseCase.js';
 import { ListarPedidosUseCase } from '../../../application/use-cases/ListarPedidosUseCase.js';
 import { ObtenerPedidoUseCase } from '../../../application/use-cases/ObtenerPedidoUseCase.js';
 import { ActualizarPedidoUseCase } from '../../../application/use-cases/ActualizarPedidoUseCase.js';
@@ -28,10 +25,6 @@ import {
   FilterPedidoHttpDto,
   UpdatePedidoHttpDto,
 } from './dto/Pedido.http.dto.js';
-
-interface PeticionAutenticada {
-  user: { userId: number; rol: RolEfectivo };
-}
 
 /**
  * HTTP adapter for the Pedido context.
@@ -46,15 +39,14 @@ export class PedidoController {
     private readonly obtener: ObtenerPedidoUseCase,
     private readonly actualizar: ActualizarPedidoUseCase,
     private readonly eliminar: EliminarPedidoUseCase,
-    @Inject(CENTRO_PEDIDO_PORT)
-    private readonly centros: CentroPedidoPort,
+    private readonly listarCentros: ListarCentrosPedidoUseCase,
   ) {}
 
   @Post()
   @Roles(RolEfectivo.LOGISTICO)
   create(
     @Body() dto: CreatePedidoHttpDto,
-    @Req() req: PeticionAutenticada,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.crear.execute(
       {
@@ -84,7 +76,7 @@ export class PedidoController {
   )
   findAll(
     @Query() filtro: FilterPedidoHttpDto,
-    @Req() req: PeticionAutenticada,
+    @Req() req: AuthenticatedRequest,
   ) {
     const idZona = filtro.idZona ?? filtro.zona;
 
@@ -105,8 +97,8 @@ export class PedidoController {
 
   @Get('centros')
   @Roles(RolEfectivo.LOGISTICO, RolEfectivo.ADMINISTRADOR)
-  findCentros(@Req() req: PeticionAutenticada) {
-    return this.centros.listarCentrosParaPedidos(
+  findCentros(@Req() req: AuthenticatedRequest) {
+    return this.listarCentros.execute(
       req.user.userId,
       req.user.rol === RolEfectivo.ADMINISTRADOR,
     );
@@ -120,7 +112,7 @@ export class PedidoController {
   )
   findOne(
     @Param('id', ParseIntPipe) id: number,
-    @Req() req: PeticionAutenticada,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.obtener.execute(id, this.contexto(req));
   }
@@ -130,7 +122,7 @@ export class PedidoController {
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdatePedidoHttpDto,
-    @Req() req: PeticionAutenticada,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.actualizar.execute(
       id,
@@ -162,12 +154,12 @@ export class PedidoController {
   @Roles(RolEfectivo.LOGISTICO, RolEfectivo.ADMINISTRADOR)
   remove(
     @Param('id', ParseIntPipe) id: number,
-    @Req() req: PeticionAutenticada,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.eliminar.execute(id, this.contexto(req));
   }
 
-  private contexto(req: PeticionAutenticada): ContextoPedido {
+  private contexto(req: AuthenticatedRequest): ContextoPedido {
     const rol =
       req.user.rol === RolEfectivo.ADMINISTRADOR
         ? 'administrador'

@@ -115,13 +115,16 @@ model Ruta {
 
   paradas Parada[] @relation(name: "ContieneParada")
   pedidos Pedido[] @relation(name: "Contener")
-  inclusionesPedidos InclusionPedidoRuta[] @relation("InclusionRuta")
 
 
   asignada Asignar? @relation(name: "Asignar")
   validada Validar? @relation(name: "Validar")
 
   realizada Realizar? @relation(name: "Realizar")
+
+  // Vehículo previsto al generar la ruta; se usa al iniciarla.
+  idVehiculo        Int?
+  vehiculoProgramado Vehiculo? @relation(fields: [idVehiculo], references: [id], onDelete: SetNull, name: "VehiculoProgramado")
 
 
   idReporte Int?
@@ -130,8 +133,9 @@ model Ruta {
 }
 
 model Parada {
-  id              Int     @id @default(autoincrement())
-  estadoEjecucion EstadoParada?
+  id                 Int           @id @default(autoincrement())
+  estadoEjecucion    EstadoParada?
+  observacionEntrega String?
 
   // posicion de la parada dentro del recorrido de la ruta
   orden Int @default(0)
@@ -142,6 +146,8 @@ model Parada {
 
   pedidoAsociados Pedido[] @relation(name: "Asociado")
   rutas           Ruta[] @relation("ContieneParada")
+
+  reprogramaciones Reprogramar[] @relation(name: "ReprogramarParada")
 }
 
 model Pedido {
@@ -176,22 +182,7 @@ model Pedido {
   zona Zona @relation(fields: [idZona], references: [id], name: "PertenecerZona")
 
   reprogramaciones Reprogramar[] @relation(name: "Reprogramar")
-  inclusionesRuta InclusionPedidoRuta[] @relation("InclusionPedido")
 
-}
-
-model InclusionPedidoRuta {
-  id             Int      @id @default(autoincrement())
-  idPedido       Int
-  idRuta         Int?
-  fechaInclusion DateTime @default(now())
-
-  pedido Pedido @relation(fields: [idPedido], references: [id], onDelete: Cascade, name: "InclusionPedido")
-  ruta   Ruta?  @relation(fields: [idRuta], references: [id], onDelete: SetNull, name: "InclusionRuta")
-
-  @@unique([idPedido, idRuta])
-  @@index([idPedido, fechaInclusion])
-  @@index([idRuta, fechaInclusion])
 }
 
 model Flota {
@@ -208,6 +199,8 @@ model Vehiculo {
   flota     Flota @relation(fields: [flotaID], references: [id], name: "PertenecerVehiculo")
 
   rutasRealizadas Realizar[] @relation(name: "Realizar")
+
+  rutasProgramadas Ruta[] @relation("VehiculoProgramado")
 }
 
 model Repartidor {
@@ -283,16 +276,23 @@ model Reprogramar {
   idCoordinador   Int
   idRepartidor    Int      
   idPedido         Int
+  /// Parada que originó la solicitud; agrupa la reprogramación de toda la parada.
+  idParada        Int?
 
   coordinador  CoordinadorLogistico @relation(fields: [idCoordinador], references: [idUser], name: "Reprogramar")
   repartidor Repartidor @relation(fields: [idRepartidor], references: [idUser],name: "Reprogramar")
   pedido Pedido @relation(fields: [idPedido],references: [id], name: "Reprogramar")
-
+  parada Parada? @relation(fields: [idParada], references: [id], onDelete: SetNull, onUpdate: Cascade, name: "ReprogramarParada")
 
   fechaSolicitada DateTime
   fechaResultado  DateTime?
+  /// Fecha estimada nueva que define el coordinador al aprobar.
+  fechaReprogramada DateTime?
 
   resultado Boolean? //True reprogramado , False no reprogramado
+
+  @@index([idPedido])
+  @@index([idParada])
 }
 
 
@@ -348,4 +348,6 @@ enum EstadoParada{
   Pendiente
   Visitada
   Fallida
+  Reprogramacion_Solicitada
+  Reprogramada
 }

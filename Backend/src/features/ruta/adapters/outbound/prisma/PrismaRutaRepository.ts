@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
+  EstadoParada as PrismaEstadoParada,
+  EstadoPedido as PrismaEstadoPedido,
   EstadoRuta as PrismaEstadoRuta,
   type Prisma,
 } from '../../../../../generated/prisma/client.js';
@@ -9,13 +11,17 @@ import type {
   ActualizarRutaData,
   CrearRutaData,
   CrearValidacionRutaInput,
+  GuardarSolicitudCambioRutaInput,
   RutaParaValidacion,
   RutaRepositoryPort,
   ValidacionRutaCreada,
 } from '../../../application/ports/RutaRepositoryPort.js';
 import type {
+  EstadoParada,
   EstadoRuta,
+  ParadaParaEntrega,
   PedidoGeneracion,
+  RegistrarEntregaData,
   RutaCreadaReadModel,
   RutaDetalleReadModel,
   RutaEstadoInfo,
@@ -24,6 +30,7 @@ import type {
 
 const RUTA_RESUMEN_INCLUDE = {
   logistico: true,
+  vehiculoProgramado: { select: { id: true, capacidad: true, flotaID: true } },
   zonasCubiertas: {
     include: { centros: { select: { id: true, nombre: true } } },
   },
@@ -34,8 +41,13 @@ const RUTA_RESUMEN_INCLUDE = {
 
 const RUTA_DETALLE_INCLUDE = {
   logistico: true,
+  vehiculoProgramado: { select: { id: true, capacidad: true, flotaID: true } },
   zonasCubiertas: {
-    include: { centros: { select: { id: true, nombre: true } } },
+    include: {
+      centros: {
+        select: { id: true, nombre: true, latitud: true, longitud: true },
+      },
+    },
   },
   pedidos: true,
   paradas: { orderBy: { orden: 'asc' }, include: { pedidoAsociados: true } },
@@ -53,8 +65,20 @@ type RutaDetalleRow = Prisma.RutaGetPayload<{
 type RutaMisRutasRow = Prisma.RutaGetPayload<{
   include: {
     logistico: true;
+    vehiculoProgramado: {
+      select: { id: true; capacidad: true; flotaID: true };
+    };
     zonasCubiertas: {
-      include: { centros: { select: { id: true; nombre: true } } };
+      include: {
+        centros: {
+          select: {
+            id: true;
+            nombre: true;
+            latitud: true;
+            longitud: true;
+          };
+        };
+      };
     };
     paradas: {
       orderBy: { orden: 'asc' };
@@ -144,6 +168,7 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
           proporcionPedidosTipoEntrega: data.proporcionPedidosTipoEntrega,
           cantidadTotalPedidos: data.cantidadTotalPedidos,
           idLogistico: data.idLogistico,
+          idVehiculo: data.idVehiculo,
           ...(data.idReporte !== undefined ? { idReporte: data.idReporte } : {}),
           zonasCubiertas: {
             connect: data.zonasIds.map((id: number) => ({ id })),
@@ -154,14 +179,6 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
         },
       });
 
-      await tx.inclusionPedidoRuta.createMany({
-        data: data.pedidosIds.map((idPedido) => ({
-          idPedido,
-          idRuta: ruta.id,
-          fechaInclusion: data.fechaRealizacion,
-        })),
-        skipDuplicates: true,
-      });
 
       for (const parada of data.paradas) {
         await tx.parada.create({
@@ -206,11 +223,21 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
         id: true,
         estado: true,
         idLogistico: true,
+        idVehiculo: true,
         asignada: { select: { idrepartidor: true } },
         validada: {
           select: { idSupervisor: true, aprobadoRechazado: true },
         },
         realizada: { select: { idRepartidor: true } },
+        paradas: {
+          where: {
+            OR: [
+              { estadoEjecucion: null },
+              { estadoEjecucion: PrismaEstadoParada.Pendiente },
+            ],
+          },
+          select: { id: true },
+        },
         _count: { select: { pedidos: true, paradas: true } },
       },
     });
@@ -219,6 +246,7 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
       id: row.id,
       estado: row.estado as EstadoRuta,
       idLogistico: row.idLogistico,
+      idVehiculo: row.idVehiculo,
       asignada: row.asignada
         ? { idrepartidor: row.asignada.idrepartidor }
         : null,
@@ -233,6 +261,7 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
         : null,
       pedidosCount: row._count.pedidos,
       paradasCount: row._count.paradas,
+      paradasPendientes: row.paradas.length,
     };
   }
 
@@ -280,16 +309,6 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
           await tx.validar.deleteMany({ where: { idRuta: id } });
         }
 
-        if (rutaData.pedidosIds !== undefined) {
-          await tx.inclusionPedidoRuta.createMany({
-            data: rutaData.pedidosIds.map((idPedido: number) => ({
-              idPedido,
-              idRuta: id,
-              fechaInclusion: actualizada.fechaRealizacion,
-            })),
-            skipDuplicates: true,
-          });
-        }
 
         return actualizada;
       },
@@ -372,6 +391,17 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
     return centros.map((centro) => centro.id);
   }
 
+  async zonasExisten(ids: number[]): Promise<boolean> {
+    const unicos = [...new Set(ids)];
+    if (unicos.length === 0) return true;
+
+    const count = await this.prisma.zona.count({
+      where: { id: { in: unicos } },
+    });
+
+    return count === unicos.length;
+  }
+
   async crearValidacion(
     input: CrearValidacionRutaInput,
   ): Promise<ValidacionRutaCreada> {
@@ -382,6 +412,28 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
         fecha: input.fecha,
         observaciones: input.observaciones,
         aprobadoRechazado: input.aprobadoRechazado,
+      },
+      include: { supervisor: true },
+    });
+  }
+
+  async guardarSolicitudCambioRuta(
+    input: GuardarSolicitudCambioRutaInput,
+  ): Promise<ValidacionRutaCreada> {
+    return this.prisma.validar.upsert({
+      where: { idRuta: input.idRuta },
+      create: {
+        idRuta: input.idRuta,
+        idSupervisor: input.idSupervisor,
+        fecha: input.fecha,
+        observaciones: input.observaciones,
+        aprobadoRechazado: false,
+      },
+      update: {
+        idSupervisor: input.idSupervisor,
+        fecha: input.fecha,
+        observaciones: input.observaciones,
+        aprobadoRechazado: false,
       },
       include: { supervisor: true },
     });
@@ -400,6 +452,14 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
           idVehiculo: input.idVehiculo,
         },
       });
+      await tx.pedido.updateMany({
+        where: { idRuta: input.idRuta },
+        data: { estado: PrismaEstadoPedido.En_Ruta },
+      });
+      await tx.parada.updateMany({
+        where: { rutas: { some: { id: input.idRuta } } },
+        data: { estadoEjecucion: PrismaEstadoParada.Pendiente },
+      });
       const row = await tx.ruta.update({
         where: { id: input.idRuta },
         data: { estado: 'En_Curso' },
@@ -416,6 +476,76 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
       include: RUTA_RESUMEN_INCLUDE,
     });
     return this.aRutaResumen(row);
+  }
+
+  async obtenerParadaParaEntrega(
+    idRuta: number,
+    idParada: number,
+  ): Promise<ParadaParaEntrega | null> {
+    const row = await this.prisma.ruta.findUnique({
+      where: { id: idRuta },
+      select: {
+        id: true,
+        estado: true,
+        asignada: { select: { idrepartidor: true } },
+        paradas: {
+          where: { id: idParada },
+          select: {
+            id: true,
+            estadoEjecucion: true,
+            pedidoAsociados: { select: { id: true } },
+          },
+        },
+      },
+    });
+    const parada = row?.paradas[0];
+    if (!row || !parada) return null;
+
+    return {
+      idRuta: row.id,
+      estadoRuta: row.estado as EstadoRuta,
+      idRepartidorAsignado: row.asignada?.idrepartidor ?? null,
+      parada: {
+        id: parada.id,
+        estadoEjecucion: parada.estadoEjecucion as EstadoParada | null,
+        pedidos: parada.pedidoAsociados.map((pedido) => pedido.id),
+      },
+    };
+  }
+
+  async registrarEntrega(
+    data: RegistrarEntregaData,
+  ): Promise<RutaDetalleReadModel> {
+    const estadoParada =
+      data.estado === 'Entregado'
+        ? PrismaEstadoParada.Visitada
+        : PrismaEstadoParada.Fallida;
+    const estadoPedido =
+      data.estado === 'Entregado'
+        ? PrismaEstadoPedido.Entregado
+        : PrismaEstadoPedido.Fallido;
+
+    const row = await this.prisma.$transaction(
+      async (tx: Prisma.TransactionClient) => {
+        await tx.parada.update({
+          where: { id: data.idParada },
+          data: {
+            estadoEjecucion: estadoParada,
+            observacionEntrega: data.observacion,
+          },
+        });
+        await tx.pedido.updateMany({
+          where: { idParada: data.idParada },
+          data: { estado: estadoPedido, fechaEntrega: data.fechaEntrega },
+        });
+        return tx.ruta.findUnique({
+          where: { id: data.idRuta },
+          include: RUTA_DETALLE_INCLUDE,
+        });
+      },
+    );
+    if (!row) throw new Error('Ruta no encontrada tras registrar la entrega');
+    return this.aRutaDetalle(row);
   }
 
   async usuarioAutorizadoEnCentro(
@@ -457,8 +587,20 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
       },
       include: {
         logistico: true,
+        vehiculoProgramado: {
+          select: { id: true, capacidad: true, flotaID: true },
+        },
         zonasCubiertas: {
-          include: { centros: { select: { id: true, nombre: true } } },
+          include: {
+            centros: {
+              select: {
+                id: true,
+                nombre: true,
+                latitud: true,
+                longitud: true,
+              },
+            },
+          },
         },
         paradas: {
           orderBy: { orden: 'asc' },
@@ -484,6 +626,9 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
       cantidadTotalPedidos: row.cantidadTotalPedidos,
       idLogistico: row.idLogistico,
       idReporte: row.idReporte ?? null,
+      ...('vehiculoProgramado' in row && row.vehiculoProgramado !== undefined
+        ? { vehiculo: row.vehiculoProgramado }
+        : {}),
       ...('logistico' in row && row.logistico !== undefined
         ? { logistico: row.logistico }
         : {}),
@@ -529,6 +674,7 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
       cantidadTotalPedidos: row.cantidadTotalPedidos,
       idLogistico: row.idLogistico,
       idReporte: row.idReporte ?? null,
+      vehiculo: row.vehiculoProgramado,
       logistico: row.logistico,
       zonasCubiertas: row.zonasCubiertas,
       pedidos: row.pedidos,

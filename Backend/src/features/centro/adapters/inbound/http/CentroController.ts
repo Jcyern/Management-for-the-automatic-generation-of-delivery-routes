@@ -9,6 +9,7 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
+import type { AuthenticatedRequest } from '../../../../../shared/adapters/inbound/http/AuthenticatedRequest.js';
 import { Roles } from '../../../../auth/adapters/inbound/http/RolesDecorator.js';
 import { RolEfectivo } from '../../../../auth/domain/RolEfectivo.js';
 import { CrearCentroUseCase } from '../../../application/use-cases/CrearCentroUseCase.js';
@@ -24,10 +25,6 @@ import {
 } from './dto/Centro.http.dto.js';
 import { AsignarPorCorreoHttpDto } from './dto/AsignarPorCorreo.http.dto.js';
 
-interface PeticionAutenticada {
-  user: { userId: number; rol: RolEfectivo };
-}
-
 @Controller('centro')
 export class CentroController {
   constructor(
@@ -42,7 +39,7 @@ export class CentroController {
 
   @Post()
   @Roles(RolEfectivo.ADMINISTRADOR)
-  create(@Body() dto: CreateCentroHttpDto, @Req() req: PeticionAutenticada) {
+  create(@Body() dto: CreateCentroHttpDto, @Req() req: AuthenticatedRequest) {
     return this.crear.execute(
       {
         nombre: dto.nombre,
@@ -63,7 +60,7 @@ export class CentroController {
     RolEfectivo.LOGISTICO,
     RolEfectivo.REPARTIDOR,
   )
-  findAll(@Req() req: PeticionAutenticada) {
+  findAll(@Req() req: AuthenticatedRequest) {
     return this.listar.execute(
       req.user.userId,
       req.user.rol === RolEfectivo.ADMINISTRADOR,
@@ -79,7 +76,7 @@ export class CentroController {
   )
   findOne(
     @Param('id', ParseIntPipe) id: number,
-    @Req() req: PeticionAutenticada,
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.obtener.execute(
       id,
@@ -95,16 +92,15 @@ export class CentroController {
     RolEfectivo.LOGISTICO,
     RolEfectivo.REPARTIDOR,
   )
-  async getZonas(
+  getZonas(
     @Param('id', ParseIntPipe) id: number,
-    @Req() req: PeticionAutenticada,
+    @Req() req: AuthenticatedRequest,
   ) {
-    const centro = await this.obtener.execute(
+    return this.obtener.executeZonas(
       id,
       req.user.userId,
       req.user.rol === RolEfectivo.ADMINISTRADOR,
     );
-    return centro.zonas;
   }
 
   @Put(':id')
@@ -127,9 +123,8 @@ export class CentroController {
 
   @Get(':id/asignaciones')
   @Roles(RolEfectivo.ADMINISTRADOR)
-  async obtenerAsignaciones(@Param('id', ParseIntPipe) id: number) {
-    await this.obtener.execute(id, 0, true);
-    return this.obtener.obtenerAsignaciones(id);
+  obtenerAsignaciones(@Param('id', ParseIntPipe) id: number) {
+    return this.obtener.executeAsignaciones(id);
   }
 
   @Post('asignar')

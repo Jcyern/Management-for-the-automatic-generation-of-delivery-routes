@@ -50,15 +50,18 @@ export class RegisterDto {
   @IsOptional()
   @IsArray()
   @IsInt({ each: true })
+  @IsPositive({ each: true })
   centrosIds?: number[];
 
   @IsOptional()
   @IsArray()
   @IsInt({ each: true })
+  @IsPositive({ each: true })
   centrosCrearIds?: number[];
 
   @IsOptional()
   @IsArray()
   @IsInt({ each: true })
+  @IsPositive({ each: true })
   centrosValidarIds?: number[];
 }

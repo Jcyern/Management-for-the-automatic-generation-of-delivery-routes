@@ -2,7 +2,7 @@ import { request } from '../../../lib/apiClient';
 import type {
   ComparacionReprogramadorReporte,
   ComparativaCentroReporte,
-  PedidoMasGestionadoReporte,
+  PedidosPorTipoUrgenciaReporte,
   RendimientoRepartidorReporte,
   ReporteFilters,
   RutaPorCentroReporte,
@@ -48,16 +48,16 @@ export const reportesService = {
   },
 
   /**
-   * Retrieves the orders included in the largest number of routes.
+   * Retrieves the distribution of unique orders by delivery type and urgency.
    *
-   * @param filters Optional center, date range and priority filters.
-   * @returns The order inclusion rows.
+   * @param filters Optional center and date range filters.
+   * @returns The distribution and non-compliance rate.
    */
-  getPedidosMasGestionados(
+  getPedidosPorTipoUrgencia(
     filters: ReporteFilters = {},
-  ): Promise<PedidoMasGestionadoReporte[]> {
-    return request<PedidoMasGestionadoReporte[]>(
-      `/reportes/pedidos-mas-gestionados${buildQuery(filters)}`,
+  ): Promise<PedidosPorTipoUrgenciaReporte> {
+    return request<PedidosPorTipoUrgenciaReporte>(
+      `/reportes/pedidos-por-tipo-urgencia${buildQuery(filters)}`,
     );
   },
 

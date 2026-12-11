@@ -1,7 +1,9 @@
 import type {
   EstadoRuta,
+  ParadaParaEntrega,
   ParadaPlan,
   PedidoGeneracion,
+  RegistrarEntregaData,
   RutaCreadaReadModel,
   RutaDetalleReadModel,
   RutaEstadoInfo,
@@ -15,6 +17,7 @@ export interface CrearRutaData {
   proporcionPedidosTipoEntrega: number;
   cantidadTotalPedidos: number;
   idLogistico: number;
+  idVehiculo: number;
   idReporte?: number;
   zonasIds: number[];
   pedidosIds: number[];
@@ -61,6 +64,14 @@ export interface ValidacionRutaCreada {
   supervisor: unknown;
 }
 
+/** Data required to persist a supervisor request to adjust a route. */
+export interface GuardarSolicitudCambioRutaInput {
+  idRuta: number;
+  idSupervisor: number;
+  fecha: Date;
+  observaciones: string;
+}
+
 export interface RutaRepositoryPort {
   // --- generación ---
   existeLogistico(id: number): Promise<boolean>;
@@ -96,6 +107,8 @@ export interface RutaRepositoryPort {
   }): Promise<unknown>;
   findRutaParaValidacion(idRuta: number): Promise<RutaParaValidacion | null>;
   findCentrosAutorizados(userId: number, rol: string): Promise<number[]>;
+  /** Checks that every zone id exists before it is suggested or applied. */
+  zonasExisten(ids: number[]): Promise<boolean>;
   crearValidacion(
     input: CrearValidacionRutaInput,
   ): Promise<ValidacionRutaCreada>;
@@ -106,6 +119,16 @@ export interface RutaRepositoryPort {
     idVehiculo: number;
   }): Promise<RutaResumenReadModel>;
   terminarRuta(idRuta: number): Promise<RutaResumenReadModel>;
+  obtenerParadaParaEntrega(
+    idRuta: number,
+    idParada: number,
+  ): Promise<ParadaParaEntrega | null>;
+  registrarEntrega(data: RegistrarEntregaData): Promise<RutaDetalleReadModel>;
+
+  // --- solicitudes de cambio de supervisión ---
+  guardarSolicitudCambioRuta(
+    input: GuardarSolicitudCambioRutaInput,
+  ): Promise<ValidacionRutaCreada>;
 
   // --- consultas por contexto ---
   usuarioAutorizadoEnCentro(idCentro: number, userId: number): Promise<boolean>;

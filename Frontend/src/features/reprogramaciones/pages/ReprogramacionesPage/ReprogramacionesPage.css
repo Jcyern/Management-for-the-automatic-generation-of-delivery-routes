@@ -1,0 +1,172 @@
+.reprogramaciones-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 1180px;
+}
+
+.reprogramaciones-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.reprogramaciones-count {
+  display: inline-flex;
+  align-items: center;
+  height: 1.9rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  background: var(--color-surface-low);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.reprogramaciones-success {
+  padding: 0.9rem 1rem;
+  background: var(--color-surface-low);
+  border-left: 3px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  color: var(--color-text-main);
+  font-size: 0.9rem;
+}
+
+.reprogramaciones-form-head h2,
+.reprogramaciones-list-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--color-text-main);
+}
+
+.reprogramaciones-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.reprogramaciones-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.reprogramacion-pedido {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.reprogramacion-pedido strong {
+  color: var(--color-text-main);
+  font-weight: 600;
+}
+
+.reprogramacion-pedido span {
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+}
+
+.reprogramacion-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.reprogramacion-badge--pendiente {
+  background: var(--color-surface-low);
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border);
+}
+
+.reprogramacion-badge--aprobada {
+  background: var(--color-surface-low);
+  color: var(--color-primary-dark);
+  border: 1px solid var(--color-primary);
+}
+
+.reprogramacion-badge--rechazada {
+  background: var(--color-surface-low);
+  color: var(--color-alert);
+  border: 1px solid var(--color-alert);
+}
+
+.reprogramacion-actions {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.reprogramacion-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-focus);
+  background: var(--color-surface);
+  color: var(--color-text-main);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.reprogramacion-action:hover:not(:disabled) {
+  background: var(--color-surface-low);
+}
+
+.reprogramacion-action:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.reprogramacion-action--approve {
+  border-color: var(--color-primary);
+  color: var(--color-primary-dark);
+}
+
+.reprogramacion-action--reject {
+  border-color: var(--color-alert);
+  color: var(--color-alert);
+}
+
+.reprogramacion-muted {
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 720px) {
+  .reprogramaciones-form-card form {
+    align-items: stretch;
+  }
+
+  .reprogramaciones-form-card .btn-primary {
+    width: 100%;
+  }
+}
+
+.reprogramacion-pedido-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+}
+
+.reprogramacion-fecha-input {
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-main);
+  font: inherit;
+  font-size: 0.75rem;
+}

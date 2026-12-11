@@ -9,10 +9,14 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  Max,
+  MaxLength,
+  Min,
   ValidateIf,
 } from 'class-validator';
 import {
   CRITERIOS_PLANIFICACION,
+  ESTADOS_ENTREGA,
   ESTADOS_RUTA,
 } from '../../../../domain/ruta.types.js';
 
@@ -65,6 +69,7 @@ export class UpdateRutaHttpDto {
   @ValidateIf(ifDefined)
   @IsInt()
   @IsPositive()
+  @Max(100)
   proporcionPedidosTipoEntrega?: number;
 
   @ValidateIf(ifDefined)
@@ -80,11 +85,13 @@ export class UpdateRutaHttpDto {
   @ValidateIf(ifDefined)
   @IsArray()
   @IsInt({ each: true })
+  @IsPositive({ each: true })
   zonasIds?: number[];
 
   @ValidateIf(ifDefined)
   @IsArray()
   @IsInt({ each: true })
+  @IsPositive({ each: true })
   pedidosIds?: number[];
 }
 
@@ -113,9 +120,52 @@ export class ValidarRutaHttpDto {
   aprobadoRechazado: boolean;
 }
 
-export class IniciarRutaHttpDto {
+/** Balance criteria a supervisor can ask the coordinator to review. */
+export class SolicitarCambioRutaHttpDto {
+  @IsOptional()
+  @IsBoolean()
+  cambiarProporcion?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  cambiarCantidad?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  cambiarZonas?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  proporcionSugerida?: number;
+
+  @IsOptional()
   @IsInt()
   @IsPositive()
-  @IsNotEmpty()
-  idVehiculo: number;
+  cantidadSugerida?: number;
+
+  @IsOptional()
+  @IsArray()
+  @IsInt({ each: true })
+  @IsPositive({ each: true })
+  zonasSugeridasIds?: number[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  observaciones?: string;
+}
+
+export class RegistrarEntregaHttpDto {
+  @IsIn(ESTADOS_ENTREGA)
+  estado!: 'Entregado' | 'Fallido';
+
+  @IsOptional()
+  @IsDateString()
+  fechaEntrega?: string;
+
+  @IsOptional()
+  @IsString()
+  observacion?: string;
 }

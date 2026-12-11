@@ -9,7 +9,6 @@ import { ObtenerTopIncumplimientoUseCase } from './ObtenerTopIncumplimientoUseCa
 
 function crearPedido(
   idPedido: number,
-  totalInclusiones: number,
   entregasFallidas: number,
   reprogramaciones: number,
 ): PedidoIncumplimientoDatos {
@@ -22,7 +21,6 @@ function crearPedido(
     coordinador: 'Marta',
     zona: 'Vedado',
     prioridad: 'media',
-    totalInclusiones,
     entregasFallidas,
     reprogramaciones,
   };
@@ -35,7 +33,7 @@ function crearRepo(
   return {
     findCentrosAutorizados: vi.fn().mockResolvedValue(centros),
     listarRutasPorCentro: vi.fn(),
-    listarPedidosMasGestionados: vi.fn(),
+    listarPedidosParaDistribucion: vi.fn(),
     listarIncumplimientos: vi.fn().mockResolvedValue(pedidos),
     listarReprogramadores: vi.fn(),
     listarRutasValidadas: vi.fn(),
@@ -49,9 +47,9 @@ function crearRepo(
 describe('ObtenerTopIncumplimientoUseCase', () => {
   it('calcula la tasa y ordena de mayor a menor', async () => {
     const repo = crearRepo([
-      crearPedido(1, 4, 1, 0),
-      crearPedido(2, 2, 1, 1),
-      crearPedido(3, 5, 0, 1),
+      crearPedido(1, 1, 0),
+      crearPedido(2, 1, 1),
+      crearPedido(3, 0, 1),
     ]);
     const useCase = new ObtenerTopIncumplimientoUseCase(repo);
 
@@ -73,7 +71,7 @@ describe('ObtenerTopIncumplimientoUseCase', () => {
 
   it('limita el resultado a diez pedidos', async () => {
     const pedidos = Array.from({ length: 12 }, (_, indice) =>
-      crearPedido(indice + 1, 10, 0, indice + 1),
+      crearPedido(indice + 1, 0, indice + 1),
     );
     const useCase = new ObtenerTopIncumplimientoUseCase(
       crearRepo(pedidos),

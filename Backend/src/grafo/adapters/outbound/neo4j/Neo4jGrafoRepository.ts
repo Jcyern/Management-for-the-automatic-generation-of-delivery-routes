@@ -1,10 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { Neo4jService } from '../neo4j/neo4j.service.js';
-import {
-  CRITERIOS,
-  type CaminoResult,
-  type Criterio,
-} from './dto/camino.dto.js';
+import { Injectable } from '@nestjs/common';
+import { Neo4jService } from '../../../../neo4j/neo4j.service.js';
+import type {
+  CaminoResult,
+  Criterio,
+} from '../../../dto/camino.dto.js';
+import type {
+  CostoZonas,
+  GrafoRepositoryPort,
+} from '../../../application/ports/GrafoRepositoryPort.js';
 
 const PESO_POR_CRITERIO: Record<Criterio, string> = {
   distancia: 'distanciaKm',
@@ -14,27 +17,16 @@ const PESO_POR_CRITERIO: Record<Criterio, string> = {
 const MAX_SALTOS = 6;
 const MAX_LIMITE = 10;
 
-export interface CostoZonas {
-  origen: number;
-  destino: number;
-  costo: number;
-  distanciaKm: number;
-  tiempoMin: number;
-}
-
+/** Neo4j adapter for the graph queries exposed by the grafo context. */
 @Injectable()
-export class GrafoService {
+export class Neo4jGrafoRepository implements GrafoRepositoryPort {
   constructor(private readonly neo4j: Neo4jService) {}
-
-  static esCriterioValido(valor: string): valor is Criterio {
-    return (CRITERIOS as readonly string[]).includes(valor);
-  }
 
   async caminoMasCorto(
     origenId: number,
     destinoId: number,
     criterio: Criterio,
-  ): Promise<CaminoResult> {
+  ): Promise<CaminoResult | null> {
     const peso = PESO_POR_CRITERIO[criterio];
     const filas = await this.neo4j.read<CaminoResult>(
       `MATCH (a:Zona {id: $origen}), (b:Zona {id: $destino})
@@ -51,13 +43,7 @@ export class GrafoService {
       { origen: origenId, destino: destinoId },
     );
 
-    const resultado = filas[0];
-    if (!resultado) {
-      throw new NotFoundException(
-        `No hay camino entre las zonas ${origenId} y ${destinoId}`,
-      );
-    }
-    return resultado;
+    return filas[0] ?? null;
   }
 
   async rutasAlternativas(
@@ -69,7 +55,7 @@ export class GrafoService {
     const peso = PESO_POR_CRITERIO[criterio];
     const tope = Math.min(Math.max(limite, 1), MAX_LIMITE);
 
-    const filas = await this.neo4j.read<CaminoResult>(
+    return this.neo4j.read<CaminoResult>(
       `MATCH (a:Zona {id: $origen}), (b:Zona {id: $destino})
        CALL apoc.algo.allSimplePaths(a, b, 'CONECTA', ${MAX_SALTOS})
        YIELD path
@@ -87,21 +73,16 @@ export class GrafoService {
        LIMIT ${tope}`,
       { origen: origenId, destino: destinoId },
     );
-
-    if (filas.length === 0) {
-      throw new NotFoundException(
-        `No existen rutas alternativas entre las zonas ${origenId} y ${destinoId}`,
-      );
-    }
-    return filas;
   }
 
   /**
-   * Calcula el costo entre pares de zonas usando el camino más corto según el
-   * criterio indicado. Devuelve la distancia y el tiempo del camino elegido.
-   * Los pares sin camino entre ellos no aparecen en el resultado.
+   * Calculates the cost between pairs of zones using the shortest path for the
+   * requested criterion. Pairs without a path are omitted from the result.
    */
-  async matrizCostos(zonaIds: number[], criterio: Criterio): Promise<CostoZonas[]> {
+  async matrizCostos(
+    zonaIds: number[],
+    criterio: Criterio,
+  ): Promise<CostoZonas[]> {
     const ids = [...new Set(zonaIds)];
     const pares: Array<{ origen: number; destino: number }> = [];
     for (let i = 0; i < ids.length; i++) {

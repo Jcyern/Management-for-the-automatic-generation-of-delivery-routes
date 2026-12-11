@@ -11,6 +11,9 @@ interface ReportesFiltersBarProps {
 
   /** Callback fired whenever any filter changes. */
   onChange: (filters: ReporteFilters) => void;
+
+  /** Whether to show the priority filter. */
+  mostrarPrioridad?: boolean;
 }
 
 /**
@@ -19,6 +22,7 @@ interface ReportesFiltersBarProps {
 export function ReportesFiltersBar({
   filters,
   onChange,
+  mostrarPrioridad = true,
 }: ReportesFiltersBarProps) {
   const { centros } = useCentrosPedido('visible');
 
@@ -78,20 +82,22 @@ export function ReportesFiltersBar({
         />
       </label>
 
-      <label className="reportes-filter-field">
-        <span>Prioridad</span>
-        <select
-          value={filters.prioridad ?? ''}
-          onChange={handlePrioridad}
-        >
-          <option value="">Todas las prioridades</option>
-          {(Object.keys(PRIORIDAD_LABELS) as Prioridad[]).map((key) => (
-            <option key={key} value={key}>
-              {PRIORIDAD_LABELS[key]}
-            </option>
-          ))}
-        </select>
-      </label>
+      {mostrarPrioridad && (
+        <label className="reportes-filter-field">
+          <span>Prioridad</span>
+          <select
+            value={filters.prioridad ?? ''}
+            onChange={handlePrioridad}
+          >
+            <option value="">Todas las prioridades</option>
+            {(Object.keys(PRIORIDAD_LABELS) as Prioridad[]).map((key) => (
+              <option key={key} value={key}>
+                {PRIORIDAD_LABELS[key]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       <button
         type="button"

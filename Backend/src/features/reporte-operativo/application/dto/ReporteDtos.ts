@@ -37,16 +37,6 @@ export interface RutaPorCentroReporte {
   zonas: string[];
 }
 
-/** Order row for the most-managed-orders report. */
-export interface PedidoMasGestionadoReporte {
-  idPedido: number;
-  destinatario: string;
-  zona: string;
-  prioridad: PrioridadPedido;
-  centro: string;
-  totalInclusiones: number;
-}
-
 /** Raw order data used to calculate the non-compliance ranking. */
 export interface PedidoIncumplimientoDatos {
   idPedido: number;
@@ -57,7 +47,6 @@ export interface PedidoIncumplimientoDatos {
   coordinador: string;
   zona: string;
   prioridad: PrioridadPedido;
-  totalInclusiones: number;
   entregasFallidas: number;
   reprogramaciones: number;
 }
@@ -151,6 +140,22 @@ export interface DistribucionReporte {
   etiqueta: string;
   cantidad: number;
   porcentaje: number;
+}
+
+/** Raw order data required to build the type and urgency distribution. */
+export interface PedidoDistribucionDatos {
+  tipoEntrega: TipoPedidoReporte;
+  prioridad: PrioridadPedido;
+  estado: EstadoPedidoDominio;
+  tieneReprogramacion: boolean;
+}
+
+/** Distribution of unique orders by delivery type and priority. */
+export interface PedidosPorTipoUrgenciaReporte {
+  totalPedidos: number;
+  porTipo: DistribucionReporte[];
+  porPrioridad: DistribucionReporte[];
+  tasaIncumplimiento: number;
 }
 
 /** Balance-criterion result for a center. */

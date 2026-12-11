@@ -20,14 +20,19 @@ export interface RutaPorCentroReporte {
   zonas: string[];
 }
 
-/** Order row for the most-managed-orders report. */
-export interface PedidoMasGestionadoReporte {
-  idPedido: number;
-  destinatario: string;
-  zona: string;
-  prioridad: Prioridad;
-  centro: string;
-  totalInclusiones: number;
+/** One bucket of a report distribution. */
+export interface DistribucionReporte {
+  etiqueta: string;
+  cantidad: number;
+  porcentaje: number;
+}
+
+/** Distribution of unique orders by delivery type and priority. */
+export interface PedidosPorTipoUrgenciaReporte {
+  totalPedidos: number;
+  porTipo: DistribucionReporte[];
+  porPrioridad: DistribucionReporte[];
+  tasaIncumplimiento: number;
 }
 
 /** Order row for the top non-compliance report. */
@@ -40,7 +45,6 @@ export interface TopIncumplimientoReporte {
   coordinador: string;
   zona: string;
   prioridad: Prioridad;
-  totalInclusiones: number;
   entregasFallidas: number;
   reprogramaciones: number;
   incumplimientos: number;

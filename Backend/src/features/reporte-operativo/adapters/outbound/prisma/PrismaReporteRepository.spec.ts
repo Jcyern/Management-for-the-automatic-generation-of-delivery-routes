@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaReporteRepository } from './PrismaReporteRepository.js';
 
 const prisma = vi.hoisted(() => ({
-  inclusionPedidoRuta: { groupBy: vi.fn() },
   pedido: { findMany: vi.fn() },
   reprogramar: { groupBy: vi.fn() },
   repartidor: { findMany: vi.fn() },
@@ -16,67 +15,53 @@ describe('PrismaReporteRepository', () => {
     repo = new PrismaReporteRepository(prisma as never);
   });
 
-  it('cuenta las inclusiones reales de cada pedido en rutas', async () => {
-    prisma.inclusionPedidoRuta.groupBy.mockResolvedValue([
-      { idPedido: 1, _count: { _all: 3 } },
-      { idPedido: 2, _count: { _all: 1 } },
-    ]);
+  it('cuenta pedidos únicos por tipo y urgencia', async () => {
+    const fechaDesde = new Date('2026-01-01T00:00:00Z');
     prisma.pedido.findMany.mockResolvedValue([
       {
-        id: 2,
-        destinatario: 'Luis',
-        prioridad: 'Media',
-        zona: { nombre: 'Centro' },
-        centro: { nombre: 'Centro Habana' },
+        tipoEntrega: 'Paqueteria',
+        prioridad: 'Urgente',
+        estado: 'Entregado',
+        reprogramaciones: [],
       },
       {
-        id: 1,
-        destinatario: 'Ana',
-        prioridad: 'Urgente',
-        zona: { nombre: 'Vedado' },
-        centro: { nombre: 'Centro Habana' },
+        tipoEntrega: 'Perecederos',
+        prioridad: 'Baja',
+        estado: 'Fallido',
+        reprogramaciones: [{ id: 1 }],
       },
     ]);
 
-    const resultado = await repo.listarPedidosMasGestionados({
+    const resultado = await repo.listarPedidosParaDistribucion({
       idCentros: [10],
-      fechaDesde: new Date('2026-01-01T00:00:00Z'),
+      fechaDesde,
     });
 
-    expect(prisma.inclusionPedidoRuta.groupBy).toHaveBeenCalledWith({
-      by: ['idPedido'],
-      where: {
-        pedido: { idCentro: { in: [10] } },
-        fechaInclusion: {
-          gte: new Date('2026-01-01T00:00:00Z'),
+    expect(prisma.pedido.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          idCentro: { in: [10] },
+          fechaPrevista: { gte: fechaDesde },
         },
-      },
-      _count: { _all: true },
-    });
+      }),
+    );
     expect(resultado).toEqual([
       {
-        idPedido: 1,
-        destinatario: 'Ana',
-        zona: 'Vedado',
+        tipoEntrega: 'paqueteria',
         prioridad: 'urgente',
-        centro: 'Centro Habana',
-        totalInclusiones: 3,
+        estado: 'entregado',
+        tieneReprogramacion: false,
       },
       {
-        idPedido: 2,
-        destinatario: 'Luis',
-        zona: 'Centro',
-        prioridad: 'media',
-        centro: 'Centro Habana',
-        totalInclusiones: 1,
+        tipoEntrega: 'perecederos',
+        prioridad: 'baja',
+        estado: 'fallido',
+        tieneReprogramacion: true,
       },
     ]);
   });
 
-  it('cuenta fallos y reprogramaciones para la tasa de incumplimiento', async () => {
-    prisma.inclusionPedidoRuta.groupBy.mockResolvedValue([
-      { idPedido: 5, _count: { _all: 2 } },
-    ]);
+  it('cuenta fallos y reprogramaciones sin historial de inclusiones', async () => {
     prisma.pedido.findMany.mockResolvedValue([
       {
         id: 5,
@@ -92,14 +77,20 @@ describe('PrismaReporteRepository', () => {
 
     const resultado = await repo.listarIncumplimientos({});
 
-    expect(resultado[0]).toMatchObject({
-      idPedido: 5,
-      centro: 'Centro Habana',
-      coordinador: 'Marta',
-      totalInclusiones: 2,
-      entregasFallidas: 1,
-      reprogramaciones: 2,
-    });
+    expect(resultado).toEqual([
+      {
+        idPedido: 5,
+        destinatario: 'Eva',
+        idCentro: 10,
+        centro: 'Centro Habana',
+        idCoordinador: 8,
+        coordinador: 'Marta',
+        zona: 'Vedado',
+        prioridad: 'baja',
+        entregasFallidas: 1,
+        reprogramaciones: 2,
+      },
+    ]);
   });
 
   it('agrupa reprogramaciones por repartidor y su flota', async () => {

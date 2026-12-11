@@ -1,10 +1,14 @@
 import { useState, useEffect, type FormEvent } from 'react';
 import {
   CheckCircle2,
+  ClipboardCheck,
   EyeOff,
+  Map as MapaIcon,
   Pencil,
+  Play,
   Route,
   Settings2,
+  SlidersHorizontal,
   Trash2,
   Truck,
   UserPlus,
@@ -16,12 +20,22 @@ import { usePermissions } from '../../../../hooks/usePermissions';
 import { useCentrosPedido } from '../../../pedidos/hooks/useCentrosPedido';
 import { rutasService } from '../../services/rutasService';
 import { AsignarRutaForm } from '../../components/AsignarRutaForm';
+import { EjecutarRutaModal } from '../../components/EjecutarRutaModal';
+import { MapaRuta } from '../../components/MapaRuta';
+import { IniciarRutaForm } from '../../components/IniciarRutaForm';
 import { ValidarRutaModal } from '../../components/ValidarRutaModal';
 import { NotificacionRutaRechazada } from '../../components/NotificacionRutaRechazada';
+import { SolicitarCambioRutaModal } from '../../components/SolicitarCambioRutaModal';
 import { useVehiculos } from '../../../vehiculos/hooks/useVehiculos';
+import { useZonas } from '../../../zonas/hooks/useZonas';
 import type { Pedido } from '../../../pedidos/types/pedido';
-import type { EstadoRuta, Ruta } from '../../types/ruta';
+import type { EstadoRuta, Ruta, RutaCentroResumen } from '../../types/ruta';
 import { obtenerEstadoVisualRuta } from '../../utils/estadoRuta';
+import {
+  aplicarSolicitudCambioAValores,
+  describirCriteriosSolicitados,
+  parsearSolicitudCambio,
+} from '../../utils/solicitudCambio';
 import {
   coincideFiltroDisponibilidad,
   obtenerDisponibilidadPedido,
@@ -84,6 +98,21 @@ function rutaPerteneceAlCentro(ruta: Ruta, centroId: number): boolean {
 }
 
 /**
+ * Finds the distribution center that acts as the route origin.
+ *
+ * The first stop's order carries the center id; if the route has no stops yet,
+ * the order summaries are used as fallback.
+ */
+function obtenerCentroRuta(ruta: Ruta): RutaCentroResumen | null {
+  const centros = ruta.zonasCubiertas.flatMap((zona) => zona.centros ?? []);
+  const idCentro =
+    ruta.paradas?.[0]?.pedidoAsociados[0]?.idCentro ??
+    ruta.pedidos[0]?.idCentro;
+
+  return centros.find((centro) => centro.id === idCentro) ?? centros[0] ?? null;
+}
+
+/**
  * Page for generating and managing delivery routes.
  *
  * Coordinators can select available orders and generate a route. Every role
@@ -100,6 +129,7 @@ export function RutasList() {
     isLoading: isLoadingVehiculos,
     error: vehiculosError,
   } = useVehiculos(canGenerateRuta);
+  const { zonas, isLoading: isLoadingZonas, error: zonasError } = useZonas();
   const role = user?.role;
 
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
@@ -116,9 +146,22 @@ export function RutasList() {
   const [pedidosReloadKey, setPedidosReloadKey] = useState(0);
   const [editingRuta, setEditingRuta] = useState<Ruta | null>(null);
   const [assigningRuta, setAssigningRuta] = useState<Ruta | null>(null);
+  const [startingRuta, setStartingRuta] = useState<Ruta | null>(null);
+  const [executingRuta, setExecutingRuta] = useState<Ruta | null>(null);
   const [validatingRuta, setValidatingRuta] = useState<Ruta | null>(null);
+  const [mapaAbierto, setMapaAbierto] = useState<Ruta | null>(null);
+  const [mapaDetalle, setMapaDetalle] = useState<Ruta | null>(null);
+  const [mapaGeometria, setMapaGeometria] = useState<[number, number][] | null>(
+    null,
+  );
+  const [isLoadingMapa, setIsLoadingMapa] = useState(false);
+  const [mapaError, setMapaError] = useState<string | null>(null);
+  const [requestingRuta, setRequestingRuta] = useState<Ruta | null>(null);
   const [editFecha, setEditFecha] = useState('');
   const [editEstado, setEditEstado] = useState<EstadoRuta>('Pendiente');
+  const [editProporcion, setEditProporcion] = useState('');
+  const [editCantidad, setEditCantidad] = useState('');
+  const [editZonas, setEditZonas] = useState<number[]>([]);
   const [rutaAEliminar, setRutaAEliminar] = useState<Ruta | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showPendingOnly, setShowPendingOnly] = useState(false);
@@ -362,22 +405,100 @@ export function RutasList() {
 
   const canDeleteRuta = (ruta: Ruta) => canModifyRuta(ruta);
 
+  const esRepartidorAsignado = (ruta: Ruta) =>
+    role === 'repartidor' &&
+    userId !== null &&
+    (ruta.asignada?.idrepartidor === userId ||
+      ruta.realizada?.idRepartidor === userId);
+
+  const puedeIniciarRuta = (ruta: Ruta) =>
+    esRepartidorAsignado(ruta) &&
+    ruta.estado === 'Pendiente' &&
+    ruta.validada?.aprobadoRechazado === true;
+
+  const puedeEjecutarRuta = (ruta: Ruta) =>
+    esRepartidorAsignado(ruta) &&
+    (ruta.estado === 'En_Curso' || ruta.estado === 'Terminada');
+
   const puedeAsignarRuta = (ruta: Ruta) =>
     canAssignRuta &&
     ruta.estado === 'Pendiente' &&
     !ruta.asignada &&
     (!ruta.validada || ruta.validada.aprobadoRechazado);
 
+  const puedeSolicitarAjuste = (ruta: Ruta) =>
+    canValidateRuta &&
+    ruta.estado === 'Pendiente' &&
+    (!ruta.validada ||
+      (!ruta.validada.aprobadoRechazado &&
+        ruta.validada.idSupervisor === Number(user?.id)));
+
   const openEditRuta = (ruta: Ruta) => {
     setEditingRuta(ruta);
     setEditFecha(toLocalInputValue(ruta.fechaRealizacion));
     setEditEstado(ruta.estado);
+    setEditProporcion(
+      Number.isFinite(ruta.proporcionPedidosTipoEntrega)
+        ? String(ruta.proporcionPedidosTipoEntrega)
+        : '',
+    );
+    setEditCantidad(
+      Number.isFinite(ruta.cantidadTotalPedidos)
+        ? String(ruta.cantidadTotalPedidos)
+        : '',
+    );
+    setEditZonas(ruta.zonasCubiertas.map((zona) => zona.id));
     setActionError(null);
+  };
+
+  const openEditRutaConSolicitud = (ruta: Ruta) => {
+    openEditRuta(ruta);
+    const solicitud = parsearSolicitudCambio(ruta.validada?.observaciones);
+    if (!solicitud) return;
+
+    const valores = aplicarSolicitudCambioAValores(solicitud, {
+      proporcion: Number.isFinite(ruta.proporcionPedidosTipoEntrega)
+        ? String(ruta.proporcionPedidosTipoEntrega)
+        : '',
+      cantidad: Number.isFinite(ruta.cantidadTotalPedidos)
+        ? String(ruta.cantidadTotalPedidos)
+        : '',
+      zonasIds: ruta.zonasCubiertas.map((zona) => zona.id),
+    });
+
+    setEditProporcion(valores.proporcion);
+    setEditCantidad(valores.cantidad);
+    setEditZonas(valores.zonasIds);
   };
 
   const closeEditRuta = () => {
     setEditingRuta(null);
     setEditFecha('');
+    setEditProporcion('');
+    setEditCantidad('');
+    setEditZonas([]);
+  };
+
+  const toggleEditZona = (idZona: number) => {
+    setEditZonas((actuales) =>
+      actuales.includes(idZona)
+        ? actuales.filter((id) => id !== idZona)
+        : [...actuales, idZona],
+    );
+  };
+
+  const openRequestCambio = (ruta: Ruta) => {
+    setRequestingRuta(ruta);
+    setActionError(null);
+  };
+
+  const closeRequestCambio = () => {
+    setRequestingRuta(null);
+  };
+
+  const handleRequestedCambio = () => {
+    setRequestingRuta(null);
+    setReloadKey((key) => key + 1);
   };
 
   const openAssignRuta = (ruta: Ruta) => {
@@ -393,6 +514,18 @@ export function RutasList() {
     setReloadKey((key) => key + 1);
   };
 
+  const handleStartedRuta = () => {
+    setStartingRuta(null);
+    setReloadKey((key) => key + 1);
+  };
+
+  const handleRouteUpdated = (actualizada: Ruta) => {
+    setExecutingRuta(actualizada);
+    setRutas((prev) =>
+      prev.map((ruta) => (ruta.id === actualizada.id ? actualizada : ruta)),
+    );
+  };
+
   const openValidarRuta = (ruta: Ruta) => {
     setValidatingRuta(ruta);
     setActionError(null);
@@ -400,6 +533,40 @@ export function RutasList() {
 
   const closeValidarRuta = () => {
     setValidatingRuta(null);
+  };
+
+  /**
+   * Loads the route detail (the list endpoint does not include stops) and
+   * opens the map modal.
+   */
+  const openMapaRuta = async (ruta: Ruta) => {
+    setMapaAbierto(ruta);
+    setMapaDetalle(null);
+    setMapaGeometria(null);
+    setMapaError(null);
+    setIsLoadingMapa(true);
+    try {
+      const [detalle, geometria] = await Promise.all([
+        rutasService.getById(ruta.id),
+        rutasService.getGeometria(ruta.id).catch(() => null),
+      ]);
+      setMapaDetalle(detalle);
+      setMapaGeometria(geometria?.geometria ?? null);
+    } catch (error) {
+      setMapaError(
+        error instanceof ApiError
+          ? error.message
+          : 'No se pudo cargar el recorrido de la ruta',
+      );
+    } finally {
+      setIsLoadingMapa(false);
+    }
+  };
+
+  const closeMapaRuta = () => {
+    setMapaAbierto(null);
+    setMapaDetalle(null);
+    setMapaGeometria(null);
   };
 
   const handleValidatedRuta = (aprobado: boolean) => {
@@ -434,12 +601,30 @@ export function RutasList() {
     event.preventDefault();
     if (!editingRuta) return;
 
+    const proporcion = Number(editProporcion);
+    const cantidad = Number(editCantidad);
+    if (
+      !Number.isFinite(proporcion) ||
+      proporcion < 1 ||
+      proporcion > 100 ||
+      !Number.isFinite(cantidad) ||
+      cantidad < 1
+    ) {
+      setActionError(
+        'La proporción debe estar entre 1 y 100 y la cantidad de pedidos debe ser mayor que cero.',
+      );
+      return;
+    }
+
     setIsSaving(true);
     setActionError(null);
     try {
       await rutasService.update(editingRuta.id, {
         fechaRealizacion: new Date(editFecha).toISOString(),
         estado: editEstado,
+        proporcionPedidosTipoEntrega: proporcion,
+        cantidadTotalPedidos: cantidad,
+        zonasIds: editZonas,
       });
       closeEditRuta();
       setReloadKey((key) => key + 1);
@@ -558,7 +743,7 @@ export function RutasList() {
         <section className="ruta-notificaciones">
           <header className="rutas-section-header">
             <h2 className="rutas-section-title">
-              Rutas rechazadas por supervisión
+              Rechazos y ajustes solicitados por supervisión
             </h2>
             <span className="rutas-count">
               {notificacionesRechazo.length}
@@ -569,6 +754,8 @@ export function RutasList() {
               <NotificacionRutaRechazada
                 key={ruta.id}
                 ruta={ruta}
+                zonas={zonas}
+                onEdit={() => openEditRutaConSolicitud(ruta)}
                 onDelete={() => handleDeleteRuta(ruta)}
                 onDismiss={() => handleDismissRejection(ruta)}
               />
@@ -1022,6 +1209,18 @@ export function RutasList() {
                     <dd>{ruta.cantidadTotalPedidos}</dd>
                   </div>
                   <div>
+                    <dt>Vehículo</dt>
+                    <dd>
+                      {ruta.vehiculo
+                        ? `#${ruta.vehiculo.id} · capacidad ${ruta.vehiculo.capacidad}`
+                        : 'Sin vehículo'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Clasificados</dt>
+                    <dd>{ruta.proporcionPedidosTipoEntrega}%</dd>
+                  </div>
+                  <div>
                     <dt>Zonas</dt>
                     <dd>{ruta.zonasCubiertas.length}</dd>
                   </div>
@@ -1029,14 +1228,59 @@ export function RutasList() {
 
                 {ruta.validada?.observaciones && (
                   <p className="ruta-item-observaciones">
-                    {ruta.validada.observaciones}
+                    {(() => {
+                      const solicitud = parsearSolicitudCambio(
+                        ruta.validada?.observaciones,
+                      );
+                      if (!solicitud) return ruta.validada?.observaciones;
+                      return `Ajuste solicitado: ${describirCriteriosSolicitados(
+                        solicitud,
+                        zonas,
+                      ).join(' · ')}`;
+                    })()}
                   </p>
                 )}
 
+                <button
+                  type="button"
+                  className="btn-secondary ruta-mapa-button"
+                  onClick={() => void openMapaRuta(ruta)}
+                >
+                  <MapaIcon size={15} />
+                  Ver recorrido en el mapa
+                </button>
+
                 {(canAssignRuta ||
                   canModifyRuta(ruta) ||
-                  canValidateRuta) && (
+                  canValidateRuta ||
+                  esRepartidorAsignado(ruta)) && (
                   <div className="ruta-item-actions">
+                    {puedeIniciarRuta(ruta) && (
+                      <button
+                        type="button"
+                        className="btn-icon"
+                        title="Iniciar ruta"
+                        aria-label={`Iniciar ruta ${ruta.id}`}
+                        onClick={() => setStartingRuta(ruta)}
+                      >
+                        <Play size={15} />
+                      </button>
+                    )}
+                    {puedeEjecutarRuta(ruta) && (
+                      <button
+                        type="button"
+                        className="btn-icon"
+                        title={
+                          ruta.estado === 'Terminada'
+                            ? 'Ver entregas'
+                            : 'Ejecutar ruta'
+                        }
+                        aria-label={`Ejecutar ruta ${ruta.id}`}
+                        onClick={() => setExecutingRuta(ruta)}
+                      >
+                        <ClipboardCheck size={15} />
+                      </button>
+                    )}
                     {canValidateRuta &&
                       ruta.estado === 'Pendiente' &&
                       !ruta.validada && (
@@ -1050,6 +1294,17 @@ export function RutasList() {
                           <CheckCircle2 size={15} />
                         </button>
                       )}
+                    {puedeSolicitarAjuste(ruta) && (
+                      <button
+                        type="button"
+                        className="btn-icon"
+                        title="Solicitar ajuste de equilibrio"
+                        aria-label={`Solicitar ajuste de equilibrio para la ruta ${ruta.id}`}
+                        onClick={() => openRequestCambio(ruta)}
+                      >
+                        <SlidersHorizontal size={15} />
+                      </button>
+                    )}
                     {canValidateRuta && !ignoredRouteIds.has(ruta.id) && (
                       <button
                         type="button"
@@ -1118,6 +1373,35 @@ export function RutasList() {
       </Modal>
 
       <Modal
+        isOpen={startingRuta !== null}
+        title={`Iniciar ruta #${startingRuta?.id ?? ''}`}
+        onClose={() => setStartingRuta(null)}
+      >
+        {startingRuta && (
+          <IniciarRutaForm
+            ruta={startingRuta}
+            onStarted={handleStartedRuta}
+            onCancel={() => setStartingRuta(null)}
+          />
+        )}
+      </Modal>
+
+      <Modal
+        isOpen={executingRuta !== null}
+        title={`Ruta #${executingRuta?.id ?? ''}`}
+        onClose={() => setExecutingRuta(null)}
+      >
+        {executingRuta && (
+          <EjecutarRutaModal
+            key={executingRuta.id}
+            ruta={executingRuta}
+            onUpdated={handleRouteUpdated}
+            onClose={() => setExecutingRuta(null)}
+          />
+        )}
+      </Modal>
+
+      <Modal
         isOpen={validatingRuta !== null}
         title={`Validar ruta #${validatingRuta?.id ?? ''}`}
         onClose={closeValidarRuta}
@@ -1128,6 +1412,21 @@ export function RutasList() {
           onValidated={handleValidatedRuta}
           onCancel={closeValidarRuta}
         />
+      </Modal>
+
+      <Modal
+        isOpen={requestingRuta !== null}
+        title={`Solicitar ajuste de equilibrio · Ruta #${requestingRuta?.id ?? ''}`}
+        onClose={closeRequestCambio}
+      >
+        {requestingRuta && (
+          <SolicitarCambioRutaModal
+            key={requestingRuta.id}
+            ruta={requestingRuta}
+            onRequested={handleRequestedCambio}
+            onCancel={closeRequestCambio}
+          />
+        )}
       </Modal>
 
       <Modal
@@ -1164,6 +1463,63 @@ export function RutasList() {
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="ruta-proporcion">
+              Proporción de pedidos clasificados (%)
+            </label>
+            <input
+              id="ruta-proporcion"
+              type="number"
+              min={1}
+              max={100}
+              value={editProporcion}
+              onChange={(event) => setEditProporcion(event.target.value)}
+              disabled={isSaving}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="ruta-cantidad">Cantidad total de pedidos</label>
+            <input
+              id="ruta-cantidad"
+              type="number"
+              min={1}
+              value={editCantidad}
+              onChange={(event) => setEditCantidad(event.target.value)}
+              disabled={isSaving}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <span>Zonas cubiertas</span>
+            {isLoadingZonas ? (
+              <p className="ruta-edit-zonas-status">Cargando zonas...</p>
+            ) : zonasError ? (
+              <p className="alert-error">{zonasError}</p>
+            ) : zonas.length === 0 ? (
+              <p className="ruta-edit-zonas-status">
+                No hay zonas registradas.
+              </p>
+            ) : (
+              <div className="ruta-edit-zonas">
+                {zonas.map((zona) => (
+                  <label key={zona.id} htmlFor={`ruta-zona-${zona.id}`}>
+                    <input
+                      id={`ruta-zona-${zona.id}`}
+                      type="checkbox"
+                      checked={editZonas.includes(zona.id)}
+                      onChange={() => toggleEditZona(zona.id)}
+                      disabled={isSaving}
+                    />
+                    {zona.nombre}
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="pedido-form-actions">
@@ -1210,6 +1566,28 @@ export function RutasList() {
             {isDeleting ? 'Eliminando...' : 'Eliminar'}
           </button>
         </div>
+      </Modal>
+
+      <Modal
+        className="modal--wide"
+        isOpen={mapaAbierto !== null}
+        title={`Mapa de la ruta #${mapaAbierto?.id ?? ''}`}
+        onClose={closeMapaRuta}
+      >
+        {isLoadingMapa ? (
+          <div className="page-loading">Cargando recorrido...</div>
+        ) : mapaError ? (
+          <div className="alert-error">{mapaError}</div>
+        ) : mapaDetalle ? (
+          <div className="mapa-ruta-container">
+            <MapaRuta
+              key={mapaDetalle.id}
+              paradas={mapaDetalle.paradas ?? []}
+              centro={obtenerCentroRuta(mapaDetalle)}
+              geometria={mapaGeometria}
+            />
+          </div>
+        ) : null}
       </Modal>
     </div>
   );

@@ -53,7 +53,7 @@ export interface AuthContextType {
   /** Whether there is an authenticated user right now. */
   isAuthenticated: boolean;
 
-  /** Whether the session is being restored from `localStorage` on startup. */
+  /** Whether the session is still initializing; restoration is synchronous. */
   isLoading: boolean;
 
   /**

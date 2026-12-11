@@ -1,20 +1,30 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import {
   construirMapaCostos,
   planificarParadas,
 } from '../../domain/PlanificadorRutas.js';
-import type { RutaCreadaReadModel } from '../../domain/ruta.types.js';
+import type {
+  CriterioPlanificacion,
+  CoordenadasRuta,
+  ParadaPlan,
+  PedidoGeneracion,
+  RutaCreadaReadModel,
+} from '../../domain/ruta.types.js';
 import type { GenerarRutaInput } from '../dto/RutaDtos.js';
 import { aRutaCreadaOutput } from '../mappers/RutaResponseMapper.js';
 import type { CostosZonasPort } from '../ports/CostosZonasPort.js';
+import type { RuteoPort } from '../ports/RuteoPort.js';
 import type { RutaRepositoryPort } from '../ports/RutaRepositoryPort.js';
 import type { VehiculoRutaPort } from '../ports/VehiculoRutaPort.js';
 
 export class GenerarRutaUseCase {
+  private readonly logger = new Logger(GenerarRutaUseCase.name);
+
   constructor(
     private readonly repo: RutaRepositoryPort,
     private readonly costos: CostosZonasPort,
     private readonly vehiculos: VehiculoRutaPort,
+    private readonly ruteo: RuteoPort,
   ) {}
 
   async execute(input: GenerarRutaInput): Promise<RutaCreadaReadModel> {
@@ -95,11 +105,10 @@ export class GenerarRutaUseCase {
     }
 
     const zonasPedidos = [...new Set(pedidos.map((p) => p.idZona))];
-    const costosZonas = await this.costos.obtenerMatriz(zonasPedidos, criterio);
-    const plan = planificarParadas({
+    const plan = await this.planificarRuta({
       pedidos,
       centro: { latitud: centro.latitud, longitud: centro.longitud },
-      costosZonas: construirMapaCostos(costosZonas),
+      zonasPedidos,
       criterio,
     });
 
@@ -117,6 +126,7 @@ export class GenerarRutaUseCase {
       proporcionPedidosTipoEntrega,
       cantidadTotalPedidos,
       idLogistico: input.idLogistico,
+      idVehiculo: input.idVehiculo,
       ...(input.idReporte !== undefined ? { idReporte: input.idReporte } : {}),
       zonasIds: zonasPedidos,
       pedidosIds,
@@ -125,4 +135,73 @@ export class GenerarRutaUseCase {
 
     return aRutaCreadaOutput(ruta);
   }
+
+  /**
+   * Calcula el orden de paradas con OSRM (`/trip`).
+   *
+   * Si el servicio de ruteo falla o no está disponible, cae al planificador
+   * local (vecino más cercano con Haversine/grafo) para no bloquear la
+   * generación de la ruta.
+   */
+  private async planificarRuta(input: {
+    pedidos: readonly PedidoGeneracion[];
+    centro: CoordenadasRuta;
+    zonasPedidos: number[];
+    criterio: CriterioPlanificacion;
+  }): Promise<ParadaPlan[]> {
+    try {
+      const optimo = await this.ruteo.optimizarRuta([
+        input.centro,
+        ...input.pedidos.map((pedido) => ({
+          latitud: pedido.latitud as number,
+          longitud: pedido.longitud as number,
+        })),
+      ]);
+
+      return optimo.orden.map((indicePedido, posicion) => {
+        const pedido = input.pedidos[indicePedido];
+        if (!pedido) {
+          throw new Error('El motor de ruteo devolvió un pedido desconocido.');
+        }
+        const tramo = optimo.tramos[posicion] ?? {
+          distanciaKm: 0,
+          tiempoMin: 0,
+        };
+        return {
+          pedidoId: pedido.id,
+          orden: posicion + 1,
+          distanciaDesdeAnteriorKm: tramo.distanciaKm,
+          tiempoEstimadoMin: tramo.tiempoMin,
+        };
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Ruteo OSRM no disponible, se usa el planificador local: ${mensajeError(error)}`,
+      );
+      return this.planificarLocal(input);
+    }
+  }
+
+  /** Planificador de respaldo: vecino más cercano con costos locales. */
+  private async planificarLocal(input: {
+    pedidos: readonly PedidoGeneracion[];
+    centro: CoordenadasRuta;
+    zonasPedidos: number[];
+    criterio: CriterioPlanificacion;
+  }): Promise<ParadaPlan[]> {
+    const costosZonas = await this.costos.obtenerMatriz(
+      input.zonasPedidos,
+      input.criterio,
+    );
+    return planificarParadas({
+      pedidos: input.pedidos,
+      centro: input.centro,
+      costosZonas: construirMapaCostos(costosZonas),
+      criterio: input.criterio,
+    });
+  }
+}
+
+function mensajeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

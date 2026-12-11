@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { request } from '../../../lib/apiClient';
-import { inicioDiaIso } from '../utils/fechasReporte';
 import { reportesService } from './reportesService';
 
 vi.mock('../../../lib/apiClient', async (importOriginal) => {
@@ -54,7 +53,7 @@ describe('reportesService', () => {
 
     const params = new URLSearchParams({
       idCentro: '4',
-      fechaDesde: inicioDiaIso('2026-01-01'),
+      fechaDesde: new Date(2026, 0, 1, 0, 0, 0, 0).toISOString(),
       prioridad: 'urgente',
     });
 
@@ -68,6 +67,22 @@ describe('reportesService', () => {
 
     expect(mockRequest).toHaveBeenCalledWith(
       '/reportes/comparacion-reprogramadores',
+    );
+  });
+
+  it('builds the type-and-urgency distribution query', async () => {
+    await reportesService.getPedidosPorTipoUrgencia({
+      idCentro: 2,
+      fechaDesde: '2026-02-01',
+    });
+
+    const params = new URLSearchParams({
+      idCentro: '2',
+      fechaDesde: new Date(2026, 1, 1, 0, 0, 0, 0).toISOString(),
+    });
+
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/reportes/pedidos-por-tipo-urgencia?${params.toString()}`,
     );
   });
 

@@ -1,5 +1,6 @@
 import type {
   CriterioPlanificacion,
+  EstadoEntrega,
   EstadoRuta,
 } from '../../domain/ruta.types.js';
 
@@ -34,8 +35,21 @@ export interface ValidarRutaInput {
   aprobadoRechazado: boolean;
 }
 
-export interface IniciarRutaInput {
-  idVehiculo: number;
+export interface RegistrarEntregaInput {
+  estado: EstadoEntrega;
+  fechaEntrega?: string;
+  observacion?: string;
+}
+
+/** Supervisor request to review the balance criteria of a route. */
+export interface SolicitarCambioRutaInput {
+  cambiarProporcion: boolean;
+  cambiarCantidad: boolean;
+  cambiarZonas: boolean;
+  proporcionSugerida?: number;
+  cantidadSugerida?: number;
+  zonasSugeridasIds?: number[];
+  observaciones?: string;
 }
 
 export interface RutaEliminadaOutput {

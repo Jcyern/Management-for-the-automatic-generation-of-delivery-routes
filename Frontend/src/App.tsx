@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { AuthProvider, useAuth } from './features/auth/context/AuthContext';
+import { useAuth } from './features/auth/context/AuthContext';
+import { AuthProvider } from './features/auth/context/AuthProvider';
 import { Login } from './features/auth/pages/Login/Login';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { RoleRoute } from './components/RoleRoute';
@@ -8,7 +9,9 @@ import { Home } from './features/dashboard/pages/Home/Home';
 import { PedidosList } from './features/pedidos/pages/PedidosList/PedidosList';
 import { ZonasList } from './features/zonas/pages/ZonasList/ZonasList';
 import { CentrosList } from './features/centros/pages/CentrosList/CentrosList';
+import { MisEntregasPage } from './features/rutas/pages/MisEntregas/MisEntregasPage';
 import { RutasList } from './features/rutas/pages/RutasList/RutasList';
+import { ReprogramacionesPage } from './features/reprogramaciones/pages/ReprogramacionesPage/ReprogramacionesPage';
 import { ReportesPage } from './features/reportes/pages/ReportesPage/ReportesPage';
 import { ComparativaRutas } from './features/reportes/pages/ComparativaRutas';
 import { FlotasList } from './features/flotas/pages/FlotasList/FlotasList';
@@ -88,10 +91,26 @@ function AppRoutes() {
           }
         />
         <Route
+          path="/dashboard/mis-entregas"
+          element={
+            <RoleRoute allowedRoles={['repartidor']}>
+              <MisEntregasPage />
+            </RoleRoute>
+          }
+        />
+        <Route
           path="/dashboard/centros"
           element={
             <RoleRoute allowedRoles={['admin', 'supervisor', 'logistico', 'repartidor']}>
               <CentrosList />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/dashboard/reprogramaciones"
+          element={
+            <RoleRoute allowedRoles={['logistico', 'repartidor']}>
+              <ReprogramacionesPage />
             </RoleRoute>
           }
         />

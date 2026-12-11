@@ -11,6 +11,7 @@ import {
   Layers,
   Truck,
   GitCompareArrows,
+  ClipboardCheck,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../../features/auth/context/AuthContext';
@@ -29,6 +30,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   Layers,
   Truck,
   GitCompareArrows,
+  ClipboardCheck,
 };
 
 /**

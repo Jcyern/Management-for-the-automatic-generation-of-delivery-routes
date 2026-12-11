@@ -16,7 +16,8 @@ function redondear(valor: number): number {
  * Builds the top ten orders with the highest non-compliance rate.
  *
  * The rate uses failed or reprogrammed deliveries as the numerator and the
- * number of route inclusions as the denominator.
+ * estimated number of delivery attempts as the denominator. Every order has
+ * its initial attempt plus one attempt per reprogramming request.
  */
 export class ObtenerTopIncumplimientoUseCase {
   constructor(private readonly repo: ReporteRepositoryPort) {}
@@ -38,16 +39,14 @@ export class ObtenerTopIncumplimientoUseCase {
       .map((pedido) => {
         const incumplimientos =
           pedido.entregasFallidas + pedido.reprogramaciones;
+        const oportunidades = pedido.reprogramaciones + 1;
 
         return {
           ...pedido,
           incumplimientos,
-          tasaIncumplimiento:
-            pedido.totalInclusiones === 0
-              ? 0
-              : redondear(
-                  (incumplimientos / pedido.totalInclusiones) * 100,
-                ),
+          tasaIncumplimiento: redondear(
+            (incumplimientos / oportunidades) * 100,
+          ),
         };
       })
       .filter((pedido) => pedido.incumplimientos > 0)
