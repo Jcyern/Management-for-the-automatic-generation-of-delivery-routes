@@ -71,6 +71,35 @@ describe('authService.login', () => {
     });
   });
 
+  it('maps the delivery driver fleet from the login response', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        user: {
+          id: 11,
+          correo: 'repartidor@test.com',
+          nombre: 'Alejandro',
+          rol: 'REPARTIDOR',
+          rolEfectivo: 'REPARTIDOR',
+          repartidor: {
+            idFlota: 2,
+            flota: { id: 2, nombre: 'Habana Del Este' },
+            centros: [],
+          },
+        },
+        access_token: 'jwt-token',
+      }),
+    }));
+
+    const { user } = await authService.login(
+      'repartidor@test.com',
+      'password123',
+    );
+
+    expect(user.flotaId).toBe(2);
+    expect(user.flotaNombre).toBe('Habana Del Este');
+  });
+
   it.each([
     ['ADMINISTRADOR', 'admin'],
     ['SUPERVISOR', 'supervisor'],

@@ -1,4 +1,5 @@
-import { Route, RefreshCw, ClipboardCheck, Building2 } from 'lucide-react';
+import { Route, RefreshCw, ClipboardCheck, Building2, Truck } from 'lucide-react';
+import { useAuth } from '../../../../auth/context/AuthContext';
 import { StatCard } from '../../../components/StatCard';
 import { QuickAction } from '../../../components/QuickAction';
 import { SectionHeader } from '../../../components/SectionHeader';
@@ -11,6 +12,7 @@ import { useRepartidorStats } from '../../../hooks/useRepartidorStats';
  * deliveries, using the real data returned by the API.
  */
 export function RepartidorHome() {
+  const { user } = useAuth();
   const { stats, isLoading } = useRepartidorStats();
 
   const valor = (metric: number | null): string | number =>
@@ -31,6 +33,14 @@ export function RepartidorHome() {
         title="Tu jornada"
         subtitle="Estado de tus rutas y entregas asignadas"
       />
+
+      {user?.flotaNombre && (
+        <div className="home-fleet" role="note">
+          <Truck size={16} aria-hidden="true" />
+          <span className="home-fleet-label">Mi flota</span>
+          <strong className="home-fleet-name">{user.flotaNombre}</strong>
+        </div>
+      )}
 
       <div className="home-stats">
         <StatCard

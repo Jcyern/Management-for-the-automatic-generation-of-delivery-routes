@@ -35,6 +35,8 @@ interface BackendUserResponse {
     centrosValidarRuta?: BackendCentro[];
   };
   repartidor?: {
+    idFlota?: number;
+    flota?: { id: number; nombre: string } | null;
     centros?: BackendCentro[];
   };
 }
@@ -87,6 +89,7 @@ export const authService = {
       [];
     const centrosRepartidor =
       data.user.repartidor?.centros?.map((centro) => centro.id) ?? [];
+    const flota = data.user.repartidor?.flota;
     const centroIds = [
       ...new Set([
         ...centrosCrearIds,
@@ -104,6 +107,9 @@ export const authService = {
         centrosCrearIds,
         centrosValidarIds,
         centroIds,
+        ...(flota
+          ? { flotaId: flota.id, flotaNombre: flota.nombre }
+          : {}),
       },
       token: data.access_token,
     };

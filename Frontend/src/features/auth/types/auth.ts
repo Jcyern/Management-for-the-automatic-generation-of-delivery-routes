@@ -27,6 +27,12 @@ export interface User {
 
   /** Every distribution center associated with the user. */
   centroIds?: number[];
+
+  /** Fleet assigned to a delivery driver. */
+  flotaId?: number;
+
+  /** Name of the fleet assigned to a delivery driver. */
+  flotaNombre?: string;
 }
 
 /**

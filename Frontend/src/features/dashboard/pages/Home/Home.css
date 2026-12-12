@@ -13,6 +13,32 @@
   gap: 1rem;
 }
 
+.home-fleet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid rgba(78, 205, 196, 0.35);
+  border-radius: 999px;
+  background: rgba(78, 205, 196, 0.1);
+  color: var(--color-text-main);
+  font-size: 0.85rem;
+}
+
+.home-fleet svg {
+  color: var(--color-primary-dark);
+  flex-shrink: 0;
+}
+
+.home-fleet-label {
+  color: var(--color-text-muted);
+}
+
+.home-fleet-name {
+  font-weight: 600;
+}
+
 .home-actions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
