@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Package } from 'lucide-react';
 import { ApiError } from '../../../../lib/apiClient';
 import { useAuth } from '../../../auth/context/AuthContext';
 import { usePermissions } from '../../../../hooks/usePermissions';
 import { usePedidos } from '../../hooks/usePedidos';
-import { pedidosService } from '../../services/pedidosService';
+import {
+  DuplicatePedidoError,
+  pedidosService,
+} from '../../services/pedidosService';
 import { PedidoFiltersBar } from '../../components/PedidoFiltersBar';
 import { PedidosTable } from '../../components/PedidosTable';
 import { Pagination } from '../../components/Pagination';
@@ -22,6 +25,12 @@ function toLocalInputValue(iso: string): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
     date.getDate(),
   )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** Error shown inside the create/edit modal. */
+interface FormError {
+  titulo: string;
+  mensaje: string;
 }
 
 /**
@@ -49,13 +58,24 @@ export function PedidosList() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<FormError | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [editingPedido, setEditingPedido] = useState<Pedido | null>(null);
   const [pedidoAEliminar, setPedidoAEliminar] = useState<Pedido | null>(
     null,
   );
   const [isDeleting, setIsDeleting] = useState(false);
+  const formErrorRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!createError) return;
+
+    const node = formErrorRef.current;
+    if (!node) return;
+
+    node.focus();
+    node.scrollIntoView?.({ block: 'nearest' });
+  }, [createError]);
 
   const isAdmin = user?.role === 'admin';
 
@@ -89,9 +109,16 @@ export function PedidosList() {
       refresh();
     } catch (err) {
       console.error('[PedidosList] Error al crear el pedido', err);
-      setCreateError(
-        err instanceof Error ? err.message : 'Error al crear el pedido',
-      );
+      const esDuplicado =
+        err instanceof DuplicatePedidoError ||
+        (err instanceof ApiError && err.status === 409);
+      setCreateError({
+        titulo: esDuplicado
+          ? 'Pedido duplicado'
+          : 'No se pudo crear el pedido',
+        mensaje:
+          err instanceof Error ? err.message : 'No se pudo crear el pedido.',
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -108,11 +135,18 @@ export function PedidosList() {
       refresh();
     } catch (err) {
       console.error('[PedidosList] Error al actualizar el pedido', err);
-      setCreateError(
-        err instanceof Error
-          ? err.message
-          : 'Error al actualizar el pedido',
-      );
+      const esDuplicado =
+        err instanceof DuplicatePedidoError ||
+        (err instanceof ApiError && err.status === 409);
+      setCreateError({
+        titulo: esDuplicado
+          ? 'Pedido duplicado'
+          : 'No se pudo actualizar el pedido',
+        mensaje:
+          err instanceof Error
+            ? err.message
+            : 'No se pudo actualizar el pedido.',
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -195,7 +229,19 @@ export function PedidosList() {
         title={editingPedido ? 'Editar pedido' : 'Nuevo pedido'}
         onClose={closeModal}
       >
-        {createError && <div className="alert-error">{createError}</div>}
+        {createError && (
+          <div
+            ref={formErrorRef}
+            className="alert-error"
+            role="alert"
+            tabIndex={-1}
+          >
+            <strong className="alert-error-title">
+              {createError.titulo}
+            </strong>
+            <p className="alert-error-message">{createError.mensaje}</p>
+          </div>
+        )}
         <PedidoForm
           key={editingPedido?.id ?? 'new'}
           onSubmit={editingPedido ? handleUpdate : handleCreate}

@@ -12,6 +12,10 @@ import type { CentroPedidoPort } from '../ports/CentroPedidoPort.js';
 import type { GeocodificacionPort } from '../ports/GeocodificacionPort.js';
 import type { PedidoRepositoryPort } from '../ports/PedidoRepositoryPort.js';
 import { calcularFechaPrevista } from '../services/PedidoFechaPrevistaPolicy.js';
+import {
+  normalizarTextoPedido,
+  truncarAMinuto,
+} from '../services/PedidoDuplicadoPolicy.js';
 import { PedidoCentroPolicy } from '../services/PedidoCentroPolicy.js';
 import { PedidoUbicacionPolicy } from '../services/PedidoUbicacionPolicy.js';
 
@@ -51,16 +55,19 @@ export class CrearPedidoUseCase {
 
     const now = this.now();
     const prioridad = input.prioridad ?? 'baja';
-    const fechaPrevista =
-      input.fechaPrevista ?? calcularFechaPrevista(prioridad, now);
-    const destinatario = input.destinatario.trim();
-    const direccion = input.direccion.trim();
+    const tipoEntrega = input.tipoEntrega ?? 'paqueteria';
+    const fechaPrevista = truncarAMinuto(
+      input.fechaPrevista ?? calcularFechaPrevista(prioridad, now),
+    );
+    const destinatario = normalizarTextoPedido(input.destinatario);
+    const direccion = normalizarTextoPedido(input.direccion);
 
     const datos = {
       ...input,
       destinatario,
       direccion,
       prioridad,
+      tipoEntrega,
       fechaPrevista,
       idCoordinador: contexto.idCoordinador,
     };
@@ -71,6 +78,8 @@ export class CrearPedidoUseCase {
       idZona: datos.idZona,
       direccion,
       destinatario,
+      tipoEntrega,
+      prioridad,
       fechaPrevista,
     });
     if (duplicado) {
