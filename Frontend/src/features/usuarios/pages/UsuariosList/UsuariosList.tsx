@@ -211,8 +211,8 @@ export function UsuariosList() {
             </p>
             <p className="usuarios-delete-hint">
               El usuario dejará de aparecer en la lista y no podrá iniciar
-              sesión. Sus pedidos, rutas, asignaciones y reprogramaciones se
-              conservan en el historial.
+              sesión. Sus pedidos, rutas y reprogramaciones se conservan en el
+              historial.
             </p>
           </>
         )}

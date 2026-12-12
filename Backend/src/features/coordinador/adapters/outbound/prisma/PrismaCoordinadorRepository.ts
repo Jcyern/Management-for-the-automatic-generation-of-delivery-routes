@@ -58,6 +58,7 @@ export class PrismaCoordinadorRepository implements CoordinadorRepositoryPort {
 
   async listar(): Promise<Coordinador[]> {
     const rows = await this.prisma.coordinadorLogistico.findMany({
+      where: { user: { eliminadoEn: null } },
       include: COORDINADOR_INCLUDE,
       orderBy: { idUser: 'asc' },
     });
@@ -65,8 +66,8 @@ export class PrismaCoordinadorRepository implements CoordinadorRepositoryPort {
   }
 
   async buscarPorId(id: number): Promise<Coordinador | null> {
-    const row = await this.prisma.coordinadorLogistico.findUnique({
-      where: { idUser: id },
+    const row = await this.prisma.coordinadorLogistico.findFirst({
+      where: { idUser: id, user: { eliminadoEn: null } },
       include: COORDINADOR_INCLUDE,
     });
     return row ? aDominio(row as CoordinadorRow) : null;

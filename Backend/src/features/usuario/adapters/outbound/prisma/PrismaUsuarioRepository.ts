@@ -105,9 +105,17 @@ export class PrismaUsuarioRepository implements UsuarioRepositoryPort {
   }
 
   async marcarEliminado(id: number): Promise<void> {
-    await this.prisma.usuario.update({
-      where: { id },
-      data: { eliminadoEn: new Date() },
+    await this.prisma.$transaction(async (tx) => {
+      // El usuario desaparece de las asignaciones activas de centros. El
+      // historial de pedidos, rutas y reprogramaciones no se toca.
+      await tx.$executeRaw`DELETE FROM "_AsignarCentro" WHERE "B" = ${id}`;
+      await tx.$executeRaw`DELETE FROM "_CrearRutas" WHERE "B" = ${id}`;
+      await tx.$executeRaw`DELETE FROM "_ValidarRutas" WHERE "B" = ${id}`;
+
+      await tx.usuario.update({
+        where: { id },
+        data: { eliminadoEn: new Date() },
+      });
     });
   }
 

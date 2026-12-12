@@ -185,7 +185,10 @@ export class PrismaCentroRepository
     tipo: TipoAsignacionCentro,
   ): Promise<AsignacionPorCorreoResultado> {
     const usuario = await this.prisma.usuario.findFirst({
-      where: { correo: { equals: correo.trim(), mode: 'insensitive' } },
+      where: {
+        correo: { equals: correo.trim(), mode: 'insensitive' },
+        eliminadoEn: null,
+      },
       select: {
         id: true,
         nombre: true,
@@ -289,6 +292,7 @@ export class PrismaCentroRepository
       where: { id },
       select: {
         coordinadorCrearRutas: {
+          where: { user: { eliminadoEn: null } },
           select: {
             idUser: true,
             nombre: true,
@@ -296,6 +300,7 @@ export class PrismaCentroRepository
           },
         },
         coordinadorValidadRutas: {
+          where: { user: { eliminadoEn: null } },
           select: {
             idUser: true,
             nombre: true,
@@ -303,6 +308,7 @@ export class PrismaCentroRepository
           },
         },
         repartidores: {
+          where: { user: { eliminadoEn: null } },
           select: {
             idUser: true,
             nombre: true,
