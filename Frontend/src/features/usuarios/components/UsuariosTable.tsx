@@ -1,10 +1,24 @@
-import { DataTable, type DataTableColumn } from '../../../components/common/DataTable';
+import { useMemo } from 'react';
+import { Trash2 } from 'lucide-react';
+import {
+  DataTable,
+  type DataTableColumn,
+} from '../../../components/common/DataTable';
 import type { UsuarioAdmin, UsuarioRol } from '../types/usuario';
 import './UsuariosTable.css';
 
 interface UsuariosTableProps {
   /** Users to render. */
   usuarios: UsuarioAdmin[];
+
+  /** Whether the current user can delete accounts. */
+  canManage: boolean;
+
+  /** Identifier of the authenticated administrator. */
+  currentUserId?: string;
+
+  /** Callback fired when the user wants to delete an account. */
+  onDelete: (usuario: UsuarioAdmin) => void;
 }
 
 const ROLE_LABEL: Record<UsuarioRol, string> = {
@@ -31,7 +45,7 @@ function resumenPerfil(usuario: UsuarioAdmin): string {
   return 'Sin perfil';
 }
 
-const columns: Array<DataTableColumn<UsuarioAdmin>> = [
+const BASE_COLUMNS: Array<DataTableColumn<UsuarioAdmin>> = [
   {
     id: 'usuario',
     header: 'Usuario',
@@ -88,8 +102,55 @@ const columns: Array<DataTableColumn<UsuarioAdmin>> = [
 /**
  * Table that renders the administrative user list with role, status and
  * profile summary columns.
+ *
+ * When the administrator can manage users, a final action column allows
+ * deleting an account. The administrator's own account is protected.
  */
-export function UsuariosTable({ usuarios }: UsuariosTableProps) {
+export function UsuariosTable({
+  usuarios,
+  canManage,
+  currentUserId,
+  onDelete,
+}: UsuariosTableProps) {
+  const columns = useMemo<Array<DataTableColumn<UsuarioAdmin>>>(() => {
+    if (!canManage) return BASE_COLUMNS;
+
+    return [
+      ...BASE_COLUMNS,
+      {
+        id: 'acciones',
+        header: 'Acciones',
+        accessor: () => '',
+        sortable: false,
+        align: 'right',
+        render: (usuario) => {
+          const esPropiaCuenta = String(usuario.id) === currentUserId;
+
+          return (
+            <button
+              type="button"
+              className="usuarios-action-delete"
+              onClick={() => onDelete(usuario)}
+              disabled={esPropiaCuenta}
+              title={
+                esPropiaCuenta
+                  ? 'No puedes eliminar tu propia cuenta'
+                  : `Eliminar a ${usuario.nombre}`
+              }
+              aria-label={
+                esPropiaCuenta
+                  ? 'No puedes eliminar tu propia cuenta'
+                  : `Eliminar a ${usuario.nombre}`
+              }
+            >
+              <Trash2 size={16} />
+            </button>
+          );
+        },
+      },
+    ];
+  }, [canManage, currentUserId, onDelete]);
+
   return (
     <DataTable
       columns={columns}

@@ -31,4 +31,29 @@ export interface UsuarioAdminDatos {
 
 export interface UsuarioRepositoryPort {
   listar(): Promise<UsuarioAdminDatos[]>;
+
+  /**
+   * Finds an active user by identifier.
+   *
+   * @param id User identifier.
+   * @returns The user data, or `null` when it does not exist or was deleted.
+   */
+  buscarPorId(id: number): Promise<UsuarioAdminDatos | null>;
+
+  /**
+   * Performs the logical deletion of a user.
+   *
+   * @param id User identifier.
+   */
+  marcarEliminado(id: number): Promise<void>;
+
+  /**
+   * Checks whether the user still owns unfinished operational work.
+   *
+   * A user with active routes, assignments or pending reschedules cannot be
+   * removed until that work is reassigned or completed.
+   *
+   * @param id User identifier.
+   */
+  tieneTrabajoActivo(id: number): Promise<boolean>;
 }

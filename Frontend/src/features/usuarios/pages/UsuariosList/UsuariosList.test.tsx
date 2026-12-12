@@ -10,6 +10,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { UsuariosList } from './UsuariosList';
 import { ApiError } from '../../../../lib/apiClient';
+import { useAuth } from '../../../auth/context/AuthContext';
 import { usePermissions } from '../../../../hooks/usePermissions';
 import { useUsuarios } from '../../hooks/useUsuarios';
 import { usuariosService } from '../../services/usuariosService';
@@ -19,6 +20,10 @@ vi.mock('../../hooks/useUsuarios', () => ({
   useUsuarios: vi.fn(),
 }));
 
+vi.mock('../../../auth/context/AuthContext', () => ({
+  useAuth: vi.fn(),
+}));
+
 vi.mock('../../../../hooks/usePermissions', () => ({
   usePermissions: vi.fn(),
 }));
@@ -26,6 +31,7 @@ vi.mock('../../../../hooks/usePermissions', () => ({
 vi.mock('../../services/usuariosService', () => ({
   usuariosService: {
     create: vi.fn(),
+    remove: vi.fn(),
   },
 }));
 
@@ -84,6 +90,7 @@ const usuarios: UsuarioAdmin[] = [
 
 const mockUseUsuarios = vi.mocked(useUsuarios);
 const mockUsePermissions = vi.mocked(usePermissions);
+const mockUseAuth = vi.mocked(useAuth);
 
 function mockUsersResult(overrides: Partial<ReturnType<typeof useUsuarios>> = {}) {
   const refresh = vi.fn();
@@ -103,6 +110,19 @@ describe('UsuariosList', () => {
     mockUsePermissions.mockReturnValue({
       canManageUsers: true,
     } as ReturnType<typeof usePermissions>);
+    mockUseAuth.mockReturnValue({
+      user: {
+        id: '1',
+        name: 'Admin',
+        email: 'admin@rutas.local',
+        role: 'admin',
+      },
+      token: 'token',
+      isAuthenticated: true,
+      isLoading: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+    });
     mockUsersResult();
     vi.mocked(usuariosService.create).mockResolvedValue({
       id: 3,
@@ -111,6 +131,7 @@ describe('UsuariosList', () => {
       rol: 'COORDINADOR',
       rolEfectivo: 'LOGISTICO',
     });
+    vi.mocked(usuariosService.remove).mockResolvedValue(undefined);
   });
 
   it('renders the loaded users with their role and profile summary', () => {
@@ -140,6 +161,77 @@ describe('UsuariosList', () => {
     expect(
       screen.queryByRole('button', { name: /nuevo usuario/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it('lets the administrator delete another user but protects their own account', () => {
+    render(<UsuariosList />);
+
+    expect(
+      screen.getByRole('button', { name: /eliminar a carlos/i }),
+    ).toBeEnabled();
+
+    const botonPropio = screen.getByRole('button', {
+      name: /no puedes eliminar tu propia cuenta/i,
+    });
+    expect(botonPropio).toBeDisabled();
+  });
+
+  it('asks for confirmation and removes the selected user', async () => {
+    const user = userEvent.setup();
+    const { refresh } = mockUsersResult();
+
+    render(<UsuariosList />);
+
+    await user.click(
+      screen.getByRole('button', { name: /eliminar a carlos/i }),
+    );
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Carlos')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/rep@rutas\.local/i),
+    ).toBeInTheDocument();
+
+    await user.click(
+      within(dialog).getByRole('button', { name: /^eliminar$/i }),
+    );
+
+    await waitFor(() => {
+      expect(usuariosService.remove).toHaveBeenCalledWith(2);
+    });
+    expect(refresh).toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/eliminado correctamente/i),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the backend error and keeps the confirmation open', async () => {
+    const user = userEvent.setup();
+    const { refresh } = mockUsersResult();
+    vi.mocked(usuariosService.remove).mockRejectedValue(
+      new ApiError(
+        'No se puede eliminar el usuario porque tiene rutas activas',
+        400,
+      ),
+    );
+
+    render(<UsuariosList />);
+
+    await user.click(
+      screen.getByRole('button', { name: /eliminar a carlos/i }),
+    );
+
+    const dialog = screen.getByRole('dialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: /^eliminar$/i }),
+    );
+
+    expect(
+      await within(dialog).findByText(/tiene rutas activas/i),
+    ).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('creates a user and refreshes the list', async () => {

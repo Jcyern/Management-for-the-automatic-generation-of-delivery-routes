@@ -16,6 +16,9 @@ model Usuario {
   nombre   String
   rol      RolUser
 
+  /// Fecha en que el usuario fue dado de baja lógica. Null mientras está activo.
+  eliminadoEn DateTime?
+
   repartidor  Repartidor?           @relation(name: "Repartidor-User")
   coordinador CoordinadorLogistico? @relation(name: "Coordinador-User")
 }

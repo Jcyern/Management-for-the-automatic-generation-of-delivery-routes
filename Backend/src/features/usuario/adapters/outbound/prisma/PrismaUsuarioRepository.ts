@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { EstadoRuta } from '../../../../../generated/prisma/client.js';
 import { PrismaService } from '../../../../../prismaModule/prisma.service.js';
 import type {
   UsuarioAdminDatos,
@@ -45,6 +46,7 @@ export class PrismaUsuarioRepository implements UsuarioRepositoryPort {
 
   async listar(): Promise<UsuarioAdminDatos[]> {
     const rows = await this.prisma.usuario.findMany({
+      where: { eliminadoEn: null },
       include: USUARIO_INCLUDE,
       orderBy: { id: 'asc' },
     });
@@ -69,5 +71,85 @@ export class PrismaUsuarioRepository implements UsuarioRepositoryPort {
           }
         : null,
     }));
+  }
+
+  async buscarPorId(id: number): Promise<UsuarioAdminDatos | null> {
+    const row = await this.prisma.usuario.findFirst({
+      where: { id, eliminadoEn: null },
+      include: USUARIO_INCLUDE,
+    });
+
+    if (!row) return null;
+
+    const usuario = row as UsuarioRow;
+    return {
+      id: usuario.id,
+      correo: usuario.correo,
+      nombre: usuario.nombre,
+      rol: usuario.rol,
+      coordinador: usuario.coordinador
+        ? {
+            especialidad: usuario.coordinador.especialidad,
+            centrosCrearRuta: usuario.coordinador.centrosCrearRuta,
+            centrosValidarRuta: usuario.coordinador.centrosValidarRuta,
+          }
+        : null,
+      repartidor: usuario.repartidor
+        ? {
+            edad: usuario.repartidor.edad,
+            flota: usuario.repartidor.flota,
+            centros: usuario.repartidor.centros,
+          }
+        : null,
+    };
+  }
+
+  async marcarEliminado(id: number): Promise<void> {
+    await this.prisma.usuario.update({
+      where: { id },
+      data: { eliminadoEn: new Date() },
+    });
+  }
+
+  async tieneTrabajoActivo(id: number): Promise<boolean> {
+    const [
+      asignacionesActivas,
+      rutasActivas,
+      reprogramacionesPendientes,
+      realizacionesActivas,
+    ] = await Promise.all([
+      this.prisma.asignar.count({
+        where: {
+          OR: [{ idcoordinador: id }, { idrepartidor: id }],
+          ruta: { estado: { not: EstadoRuta.Terminada } },
+        },
+      }),
+      this.prisma.ruta.count({
+        where: {
+          idLogistico: id,
+          estado: { not: EstadoRuta.Terminada },
+        },
+      }),
+      this.prisma.reprogramar.count({
+        where: {
+          OR: [{ idCoordinador: id }, { idRepartidor: id }],
+          resultado: null,
+        },
+      }),
+      this.prisma.realizar.count({
+        where: {
+          idRepartidor: id,
+          ruta: { estado: { not: EstadoRuta.Terminada } },
+        },
+      }),
+    ]);
+
+    return (
+      asignacionesActivas +
+        rutasActivas +
+        reprogramacionesPendientes +
+        realizacionesActivas >
+      0
+    );
   }
 }

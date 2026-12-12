@@ -76,3 +76,28 @@
   font-size: 0.82rem;
   color: var(--color-text-muted);
 }
+
+.usuarios-action-delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-alert);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.usuarios-action-delete:hover:not(:disabled) {
+  background: #fed7d7;
+  border-color: var(--color-alert);
+}
+
+.usuarios-action-delete:disabled {
+  color: var(--color-text-muted);
+  opacity: 0.45;
+  cursor: not-allowed;
+}

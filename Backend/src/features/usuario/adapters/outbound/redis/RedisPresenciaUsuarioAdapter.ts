@@ -26,4 +26,16 @@ export class RedisPresenciaUsuarioAdapter implements PresenciaUsuarioPort {
       return new Set();
     }
   }
+
+  async revocar(id: number): Promise<void> {
+    try {
+      await this.presencia.revocar(id);
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo revocar la sesión del usuario ${id}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
 }

@@ -96,3 +96,54 @@
   background: #c53030;
   color: var(--color-surface);
 }
+
+.usuarios-delete-text {
+  margin: 0 0 0.75rem;
+  color: var(--color-text-main);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.usuarios-delete-hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.usuarios-delete-cancel,
+.usuarios-delete-confirm {
+  padding: 0.65rem 1.25rem;
+  border-radius: var(--radius-md);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
+}
+
+.usuarios-delete-cancel {
+  background: transparent;
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border-focus);
+}
+
+.usuarios-delete-cancel:hover:not(:disabled) {
+  background: var(--color-surface-low);
+}
+
+.usuarios-delete-confirm {
+  background: var(--color-alert);
+  color: var(--color-surface);
+}
+
+.usuarios-delete-confirm:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(229, 62, 62, 0.35);
+}
+
+.usuarios-delete-cancel:disabled,
+.usuarios-delete-confirm:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

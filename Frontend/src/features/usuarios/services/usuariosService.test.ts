@@ -154,4 +154,36 @@ describe('usuariosService', () => {
       }),
     ).rejects.toThrow('El correo ya está registrado');
   });
+
+  it('sends DELETE /usuario/:id to remove a user', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 204,
+      text: async () => '',
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await usuariosService.remove(7);
+
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toContain('/usuario/7');
+    expect(options.method).toBe('DELETE');
+  });
+
+  it('propagates backend deletion errors', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        json: async () => ({
+          message: 'No se puede eliminar el usuario porque tiene rutas activas',
+        }),
+      }),
+    );
+
+    await expect(usuariosService.remove(7)).rejects.toThrow(
+      'tiene rutas activas',
+    );
+  });
 });

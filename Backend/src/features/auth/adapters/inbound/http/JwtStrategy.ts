@@ -1,4 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
@@ -36,8 +40,16 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 
   async validate(payload: JwtPayload): Promise<AuthenticatedUser> {
     try {
+      if (await this.presencia.estaRevocado(payload.sub)) {
+        throw new UnauthorizedException('La sesión ya no es válida');
+      }
+
       await this.presencia.marcarActividad(payload.sub);
     } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        throw error;
+      }
+
       // Presence is auxiliary: a Redis failure must not reject the request.
       this.logger.warn(
         `No se pudo registrar la presencia del usuario ${payload.sub}: ${

@@ -8,6 +8,7 @@ import type { PresenciaUsuarioPort } from './application/ports/PresenciaUsuarioP
 import { PRESENCIA_USUARIO_PORT } from './application/ports/PresenciaUsuarioPort.js';
 import type { UsuarioRepositoryPort } from './application/ports/UsuarioRepositoryPort.js';
 import { USUARIO_REPOSITORY } from './application/ports/UsuarioRepositoryPort.js';
+import { EliminarUsuarioUseCase } from './application/use-cases/EliminarUsuarioUseCase.js';
 import { ListarUsuariosUseCase } from './application/use-cases/ListarUsuariosUseCase.js';
 
 @Module({
@@ -22,6 +23,14 @@ import { ListarUsuariosUseCase } from './application/use-cases/ListarUsuariosUse
         usuarios: UsuarioRepositoryPort,
         presencia: PresenciaUsuarioPort,
       ) => new ListarUsuariosUseCase(usuarios, presencia),
+      inject: [USUARIO_REPOSITORY, PRESENCIA_USUARIO_PORT],
+    },
+    {
+      provide: EliminarUsuarioUseCase,
+      useFactory: (
+        usuarios: UsuarioRepositoryPort,
+        presencia: PresenciaUsuarioPort,
+      ) => new EliminarUsuarioUseCase(usuarios, presencia),
       inject: [USUARIO_REPOSITORY, PRESENCIA_USUARIO_PORT],
     },
   ],

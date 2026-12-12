@@ -12,4 +12,11 @@ export interface PresenciaUsuarioPort {
    * @returns The subset of identifiers that are currently online.
    */
   estanEnLinea(ids: number[]): Promise<Set<number>>;
+
+  /**
+   * Invalidates every session of a user after a logical deletion.
+   *
+   * @param id User identifier.
+   */
+  revocar(id: number): Promise<void>;
 }

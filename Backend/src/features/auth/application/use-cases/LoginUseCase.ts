@@ -33,7 +33,7 @@ export class LoginUseCase {
   async execute(input: LoginInput): Promise<LoginOutput> {
     const usuario = await this.usuarios.buscarPorCorreo(input.email);
 
-    if (!usuario) {
+    if (!usuario || usuario.eliminadoEn) {
       throw new CredencialesInvalidasError();
     }
 
@@ -56,6 +56,7 @@ export class LoginUseCase {
     const rolEfectivo = calcularRolEfectivo(usuario);
     const {
       password: _password,
+      eliminadoEn: _eliminadoEn,
       coordinador,
       repartidor,
       ...datos

@@ -125,4 +125,17 @@ export const usuariosService = {
       method: 'POST',
       body: JSON.stringify(toApiPayload(data)),
     }),
+
+  /**
+   * Removes a user from the active platform.
+   *
+   * The backend performs a logical deletion: the user can no longer log in
+   * or appear in lists, but their historical records are preserved.
+   *
+   * @param id User identifier.
+   */
+  remove: (id: number) =>
+    request<void>(`/usuario/${id}`, {
+      method: 'DELETE',
+    }),
 };

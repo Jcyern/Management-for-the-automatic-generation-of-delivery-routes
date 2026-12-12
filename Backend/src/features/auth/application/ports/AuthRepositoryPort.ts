@@ -37,6 +37,8 @@ export interface UsuarioPersistido {
   password: string;
   nombre: string;
   rol: string;
+  /// Fecha de baja lógica. Null o ausente mientras el usuario está activo.
+  eliminadoEn: Date | null;
   coordinador: CoordinadorPersistido | null;
   repartidor: RepartidorPersistido | null;
 }
