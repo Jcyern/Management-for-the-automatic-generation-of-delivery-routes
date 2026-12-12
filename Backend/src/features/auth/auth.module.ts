@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
+import { PresenciaModule } from '../../presencia/presencia.module.js';
 import { PrismaModule } from '../../prismaModule/prisma.module.js';
 import {
   AuthController,
@@ -30,6 +31,7 @@ import { RegisterUseCase } from './application/use-cases/RegisterUseCase.js';
 @Module({
   imports: [
     PrismaModule,
+    PresenciaModule,
     PassportModule,
     ConfigModule,
     JwtModule.registerAsync({
