@@ -1,3 +1,4 @@
+import { request } from '../../../lib/apiClient';
 import type { LoginResult, UserRole } from '../types/auth';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -106,5 +107,16 @@ export const authService = {
       },
       token: data.access_token,
     };
+  },
+
+  /**
+   * Notifies the backend that the current session ended.
+   *
+   * The token is stateless, but the backend removes the presence mark so the
+   * user immediately appears as disconnected in the administration list.
+   * Failures are ignored by the caller: the local session is always cleared.
+   */
+  async logout(): Promise<void> {
+    await request<void>('/auth/logout', { method: 'POST' });
   },
 };

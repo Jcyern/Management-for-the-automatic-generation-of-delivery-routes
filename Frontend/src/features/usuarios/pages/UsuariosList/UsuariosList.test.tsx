@@ -72,7 +72,7 @@ const usuarios: UsuarioAdmin[] = [
     correo: 'rep@rutas.local',
     nombre: 'Carlos',
     rol: 'repartidor',
-    activo: true,
+    activo: false,
     coordinador: null,
     repartidor: {
       edad: 30,
@@ -121,6 +121,13 @@ describe('UsuariosList', () => {
     expect(screen.getByText('Administrador')).toBeInTheDocument();
     expect(screen.getByText('Repartidor')).toBeInTheDocument();
     expect(screen.getByText('Flota Sur · 1 centro')).toBeInTheDocument();
+  });
+
+  it('shows the real presence status of each user', () => {
+    render(<UsuariosList />);
+
+    expect(screen.getByText('En línea')).toBeInTheDocument();
+    expect(screen.getByText('Desconectado')).toBeInTheDocument();
   });
 
   it('hides the creation action when the user cannot manage users', () => {

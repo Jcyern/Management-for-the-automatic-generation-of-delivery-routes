@@ -56,7 +56,7 @@ const columns: Array<DataTableColumn<UsuarioAdmin>> = [
   {
     id: 'estado',
     header: 'Estado',
-    accessor: (usuario) => (usuario.activo ? 'Activo' : 'Inactivo'),
+    accessor: (usuario) => (usuario.activo ? 'En línea' : 'Desconectado'),
     render: (usuario) => (
       <span
         className={`usuarios-status ${
@@ -64,8 +64,13 @@ const columns: Array<DataTableColumn<UsuarioAdmin>> = [
             ? 'usuarios-status--active'
             : 'usuarios-status--inactive'
         }`}
+        title={
+          usuario.activo
+            ? 'Activo en los últimos 5 minutos'
+            : 'Sin actividad reciente'
+        }
       >
-        {usuario.activo ? 'Activo' : 'Inactivo'}
+        {usuario.activo ? 'En línea' : 'Desconectado'}
       </span>
     ),
   },
