@@ -119,7 +119,7 @@ function AppRoutes() {
         <Route
           path="/dashboard/reprogramaciones"
           element={
-            <RoleRoute allowedRoles={['logistico', 'repartidor']}>
+            <RoleRoute allowedRoles={['logistico', 'repartidor', 'admin']}>
               <ReprogramacionesPage />
             </RoleRoute>
           }

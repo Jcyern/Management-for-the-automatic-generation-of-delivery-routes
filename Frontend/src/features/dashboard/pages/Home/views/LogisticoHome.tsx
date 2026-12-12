@@ -2,14 +2,25 @@ import { Package, Route, RefreshCw } from 'lucide-react';
 import { StatCard } from '../../../components/StatCard';
 import { QuickAction } from '../../../components/QuickAction';
 import { SectionHeader } from '../../../components/SectionHeader';
+import { useLogisticoStats } from '../../../hooks/useLogisticoStats';
 
 /**
  * Home view for users with the `logistico` role.
  *
  * Shows order and route activity, plus quick access to the main actions
- * a logistics coordinator performs daily.
+ * a logistics coordinator performs daily, using the real API data.
  */
 export function CoordinadorHome() {
+  const { stats, isLoading } = useLogisticoStats();
+
+  const valor = (metric: number | null): string | number =>
+    isLoading || metric === null ? '—' : metric;
+
+  const rutasHint =
+    stats.rutasEnCurso === null
+      ? 'en ejecución'
+      : `${stats.rutasEnCurso} en ejecución`;
+
   return (
     <>
       <SectionHeader
@@ -20,21 +31,21 @@ export function CoordinadorHome() {
       <div className="home-stats">
         <StatCard
           label="Pedidos pendientes"
-          value={42}
+          value={valor(stats.pedidosPendientes)}
           hint="en tus centros asignados"
           accent="teal"
           icon={<Package size={18} />}
         />
         <StatCard
           label="Rutas generadas"
-          value={7}
-          hint="listas para asignar"
+          value={valor(stats.rutasGeneradas)}
+          hint={rutasHint}
           accent="yellow"
           icon={<Route size={18} />}
         />
         <StatCard
           label="Reprogramaciones"
-          value={3}
+          value={valor(stats.reprogramacionesPendientes)}
           hint="solicitadas por repartidores"
           accent="coral"
           icon={<RefreshCw size={18} />}

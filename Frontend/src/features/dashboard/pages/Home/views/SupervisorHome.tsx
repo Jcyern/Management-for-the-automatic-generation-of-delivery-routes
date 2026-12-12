@@ -2,14 +2,20 @@ import { CheckCircle2, Route, BarChart3, Building2 } from 'lucide-react';
 import { StatCard } from '../../../components/StatCard';
 import { QuickAction } from '../../../components/QuickAction';
 import { SectionHeader } from '../../../components/SectionHeader';
+import { useSupervisorStats } from '../../../hooks/useSupervisorStats';
 
 /**
  * Home view for users with the `supervisor` role.
  *
  * Highlights the routes waiting for validation and the operational
- * performance across distribution centers.
+ * performance across distribution centers, using the real API data.
  */
 export function SupervisorHome() {
+  const { stats, isLoading } = useSupervisorStats();
+
+  const valor = (metric: number | null): string | number =>
+    isLoading || metric === null ? '—' : metric;
+
   return (
     <>
       <SectionHeader
@@ -20,22 +26,22 @@ export function SupervisorHome() {
       <div className="home-stats">
         <StatCard
           label="Rutas por validar"
-          value={5}
+          value={valor(stats.rutasPorValidar)}
           hint="esperando tu aprobación"
           accent="coral"
           icon={<CheckCircle2 size={18} />}
         />
         <StatCard
           label="Rutas activas"
-          value={12}
+          value={valor(stats.rutasActivas)}
           hint="en ejecución ahora mismo"
           accent="teal"
           icon={<Route size={18} />}
         />
         <StatCard
           label="Centros supervisados"
-          value={3}
-          hint="en operación"
+          value={valor(stats.centrosSupervisados)}
+          hint="bajo tu supervisión"
           accent="yellow"
           icon={<Building2 size={18} />}
         />

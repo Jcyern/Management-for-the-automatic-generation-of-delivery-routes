@@ -27,10 +27,10 @@ const mockUseAuth = vi.mocked(useAuth);
 const mockGetAll = vi.mocked(reprogramacionesService.getAll);
 const mockResolve = vi.mocked(reprogramacionesService.resolve);
 
-function mockUser(role: 'logistico' | 'repartidor') {
+function mockUser(role: 'logistico' | 'repartidor' | 'admin') {
   mockUseAuth.mockReturnValue({
     user: {
-      id: role === 'repartidor' ? '3' : '2',
+      id: role === 'repartidor' ? '3' : role === 'admin' ? '1' : '2',
       name: 'Usuario',
       email: 'usuario@example.com',
       role,
@@ -187,6 +187,27 @@ describe('ReprogramacionesPage', () => {
     expect(
       screen.getAllByRole('button', { name: /Aprobar reprogramación/ }),
     ).toHaveLength(1);
+  });
+
+  it('lets the administrator review requests without resolving them', async () => {
+    mockUser('admin');
+    mockGetAll.mockResolvedValue([buildSolicitud()]);
+
+    render(<ReprogramacionesPage />);
+
+    expect(await screen.findByText('Ana Pérez')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Consulta las solicitudes de reprogramación de la operación.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Sin acciones')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Aprobar reprogramación/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Rechazar reprogramación/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('does not show a request creation form', () => {

@@ -126,6 +126,7 @@ export function ReprogramacionesPage() {
   const { user } = useAuth();
   const role = user?.role;
   const esRepartidor = role === 'repartidor';
+  const esAdmin = role === 'admin';
   const puedeResolver = role === 'logistico';
 
   const [solicitudes, setSolicitudes] = useState<Reprogramacion[]>([]);
@@ -371,7 +372,9 @@ export function ReprogramacionesPage() {
           <p className="page-subtitle">
             {esRepartidor
               ? 'Consulta el estado de las reprogramaciones que solicitaste desde la ejecución de tus rutas.'
-              : 'Atiende las solicitudes de reprogramación de tus repartidores.'}
+              : esAdmin
+                ? 'Consulta las solicitudes de reprogramación de la operación.'
+                : 'Atiende las solicitudes de reprogramación de tus repartidores.'}
           </p>
         </div>
         <span className="reprogramaciones-count">
