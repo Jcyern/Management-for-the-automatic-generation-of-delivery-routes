@@ -19,6 +19,7 @@ import { RutaHexModule } from './features/ruta/ruta.module.js';
 import { ReporteHexModule } from './features/reporte/reporte.module.js';
 import { ReporteOperativoHexModule } from './features/reporte-operativo/reporte-operativo.module.js';
 import { ReprogramacionHexModule } from './features/reprogramacion/reprogramacion.module.js';
+import { UsuarioHexModule } from './features/usuario/usuario.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { TiempoRealModule } from './tiempo-real/tiempo-real.module.js';
 import { DomainExceptionFilter } from './shared/adapters/inbound/http/DomainExceptionFilter.js';
@@ -37,6 +38,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PrismaModule, AuthModule, PedidoHexModule, CentroHexModule,
     ZonaHexModule, CoordinadorHexModule, FlotaHexModule, VehiculoHexModule,
     RepartidorHexModule, RutaHexModule, ReporteHexModule, ReporteOperativoHexModule, ReprogramacionHexModule,
+    UsuarioHexModule,
   ],
   controllers: [AppController],
   providers: [

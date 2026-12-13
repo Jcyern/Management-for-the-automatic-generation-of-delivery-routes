@@ -12,6 +12,7 @@ export interface ReprogramacionPedido {
   estado: string;
   fechaPrevista: string;
   idRuta: number | null;
+  idParada: number | null;
   idCentro: number;
   idCoordinador: number;
   centro: {
@@ -26,8 +27,10 @@ export interface Reprogramacion {
   idCoordinador: number;
   idRepartidor: number;
   idPedido: number;
+  idParada: number | null;
   fechaSolicitada: string;
   fechaResultado: string | null;
+  fechaReprogramada: string | null;
   resultado: boolean | null;
   pedido: ReprogramacionPedido;
   repartidor: ReprogramacionPersona;
@@ -36,11 +39,11 @@ export interface Reprogramacion {
 
 /** Payload accepted by the reschedule request creation endpoint. */
 export interface CrearReprogramacionInput {
-  idCoordinador: number;
-  idPedido: number;
+  idParada: number;
 }
 
 /** Payload accepted by the reschedule resolution endpoint. */
 export interface ResolverReprogramacionInput {
   resultado: boolean;
+  fechaReprogramada?: string;
 }

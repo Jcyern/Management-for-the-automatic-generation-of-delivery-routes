@@ -38,3 +38,12 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+.alert-error-title {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.alert-error-message {
+  margin: 0;
+}

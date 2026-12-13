@@ -35,41 +35,11 @@
   font-size: 0.9rem;
 }
 
-.reprogramaciones-form-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 1.1rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-}
-
-.reprogramaciones-form-head {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--color-primary-dark);
-}
-
 .reprogramaciones-form-head h2,
 .reprogramaciones-list-head h2 {
   margin: 0;
   font-size: 1.05rem;
   color: var(--color-text-main);
-}
-
-.reprogramaciones-form-card form {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.reprogramaciones-form-card .form-group {
-  flex: 1 1 320px;
-  margin-bottom: 0;
 }
 
 .reprogramaciones-list {
@@ -183,4 +153,20 @@
   .reprogramaciones-form-card .btn-primary {
     width: 100%;
   }
+}
+
+.reprogramacion-pedido-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+}
+
+.reprogramacion-fecha-input {
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-main);
+  font: inherit;
+  font-size: 0.75rem;
 }

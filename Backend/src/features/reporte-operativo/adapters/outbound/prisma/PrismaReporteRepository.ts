@@ -12,8 +12,10 @@ import type {
 } from '../../../../pedido/domain/Pedido.js';
 import type {
   CentroComparativaDatos,
-  PedidoMasGestionadoReporte,
+  PedidoDistribucionDatos,
+  PedidoIncumplimientoDatos,
   ReporteFiltro,
+  ReprogramadorDatos,
   RutaPorCentroReporte,
   RutaRendimientoDatos,
   RutaValidadaReporte,
@@ -129,50 +131,130 @@ export class PrismaReporteRepository implements ReporteRepositoryPort {
     });
   }
 
-  async listarPedidosMasGestionados(
+  async listarPedidosParaDistribucion(
     filtro: ReporteFiltro,
-  ): Promise<PedidoMasGestionadoReporte[]> {
-    const where: Prisma.PedidoWhereInput = {
-      ...(filtro.idCentros
-        ? { idCentro: { in: filtro.idCentros } }
-        : {}),
-      ...(filtro.prioridad
-        ? { prioridad: PRIORIDAD_A_PRISMA[filtro.prioridad]! }
-        : {}),
-      ...(this.tieneRango(filtro)
-        ? {
-            fechaPrevista: {
-              ...(filtro.fechaDesde ? { gte: filtro.fechaDesde } : {}),
-              ...(filtro.fechaHasta ? { lte: filtro.fechaHasta } : {}),
-            },
-          }
-        : {}),
-    };
+  ): Promise<PedidoDistribucionDatos[]> {
+    const pedidos = await this.prisma.pedido.findMany({
+      where: this.filtroPedidoConFecha(filtro),
+      select: {
+        tipoEntrega: true,
+        prioridad: true,
+        estado: true,
+        reprogramaciones: {
+          where: this.filtroReprogramaciones(filtro),
+          select: { id: true },
+          take: 1,
+        },
+      },
+    });
 
-    const grupos = await this.prisma.pedido.groupBy({
-      by: ['idZona', 'prioridad'],
-      where,
+    return pedidos.map((pedido) => ({
+      tipoEntrega: TIPO_DESDE_PRISMA[pedido.tipoEntrega]!,
+      prioridad: PRIORIDAD_DESDE_PRISMA[pedido.prioridad]!,
+      estado: ESTADO_DESDE_PRISMA[pedido.estado]!,
+      tieneReprogramacion: pedido.reprogramaciones.length > 0,
+    }));
+  }
+
+  async listarIncumplimientos(
+    filtro: ReporteFiltro,
+  ): Promise<PedidoIncumplimientoDatos[]> {
+    const pedidos = await this.prisma.pedido.findMany({
+      where: this.filtroPedidoConFecha(filtro),
+      select: {
+        id: true,
+        destinatario: true,
+        prioridad: true,
+        estado: true,
+        centro: { select: { id: true, nombre: true } },
+        coordinador: { select: { idUser: true, nombre: true } },
+        zona: { select: { nombre: true } },
+        reprogramaciones: {
+          where: this.filtroReprogramaciones(filtro),
+          select: { id: true },
+        },
+      },
+    });
+
+    return pedidos.map((pedido) => ({
+      idPedido: pedido.id,
+      destinatario: pedido.destinatario,
+      idCentro: pedido.centro.id,
+      centro: pedido.centro.nombre,
+      idCoordinador: pedido.coordinador.idUser,
+      coordinador: pedido.coordinador.nombre,
+      zona: pedido.zona.nombre,
+      prioridad: PRIORIDAD_DESDE_PRISMA[pedido.prioridad]!,
+      entregasFallidas:
+        pedido.estado === EstadoPedido.Fallido ? 1 : 0,
+      reprogramaciones: pedido.reprogramaciones.length,
+    }));
+  }
+
+  async listarReprogramadores(
+    filtro: ReporteFiltro,
+  ): Promise<ReprogramadorDatos[]> {
+    const pedidoWhere = this.filtroPedido(filtro);
+    const grupos = await this.prisma.reprogramar.groupBy({
+      by: ['idRepartidor'],
+      where: {
+        ...(Object.keys(pedidoWhere).length > 0
+          ? { pedido: pedidoWhere }
+          : {}),
+        ...(this.tieneRango(filtro)
+          ? {
+              fechaSolicitada: {
+                ...(filtro.fechaDesde
+                  ? { gte: filtro.fechaDesde }
+                  : {}),
+                ...(filtro.fechaHasta
+                  ? { lte: filtro.fechaHasta }
+                  : {}),
+              },
+            }
+          : {}),
+      },
       _count: { _all: true },
     });
 
-    const zonas = await this.prisma.zona.findMany({
+    if (grupos.length === 0) return [];
+
+    const repartidores = await this.prisma.repartidor.findMany({
       where: {
-        id: { in: grupos.map((grupo) => grupo.idZona) },
+        idUser: { in: grupos.map((grupo) => grupo.idRepartidor) },
       },
-      select: { id: true, nombre: true },
+      select: {
+        idUser: true,
+        nombre: true,
+        idFlota: true,
+        flota: { select: { nombre: true } },
+      },
     });
-    const nombrePorZona = new Map(
-      zonas.map((zona) => [zona.id, zona.nombre]),
+    const repartidorPorId = new Map(
+      repartidores.map((repartidor) => [repartidor.idUser, repartidor]),
     );
 
     return grupos
-      .map((grupo) => ({
-        zona:
-          nombrePorZona.get(grupo.idZona) ?? `Zona #${grupo.idZona}`,
-        prioridad: PRIORIDAD_DESDE_PRISMA[grupo.prioridad]!,
-        cantidad: grupo._count._all,
-      }))
-      .sort((a, b) => b.cantidad - a.cantidad);
+      .map((grupo) => {
+        const repartidor = repartidorPorId.get(grupo.idRepartidor);
+        if (!repartidor) return null;
+
+        return {
+          idRepartidor: repartidor.idUser,
+          repartidor: repartidor.nombre,
+          idFlota: repartidor.idFlota,
+          flota: repartidor.flota.nombre,
+          reprogramaciones: grupo._count._all,
+        };
+      })
+      .filter(
+        (fila): fila is ReprogramadorDatos => fila !== null,
+      )
+      .sort(
+        (a, b) =>
+          b.reprogramaciones - a.reprogramaciones ||
+          a.repartidor.localeCompare(b.repartidor),
+      );
   }
 
   async listarRutasValidadas(
@@ -251,7 +333,13 @@ export class PrismaReporteRepository implements ReporteRepositoryPort {
         asignada: {
           select: {
             idrepartidor: true,
-            repartidor: { select: { nombre: true } },
+            repartidor: {
+              select: {
+                nombre: true,
+                idFlota: true,
+                flota: { select: { nombre: true } },
+              },
+            },
           },
         },
         paradas: {
@@ -278,6 +366,8 @@ export class PrismaReporteRepository implements ReporteRepositoryPort {
               idRuta: row.id,
               idRepartidor: row.asignada.idrepartidor,
               repartidor: row.asignada.repartidor.nombre,
+              idFlota: row.asignada.repartidor.idFlota,
+              flota: row.asignada.repartidor.flota.nombre,
               paradas: row.paradas.map((parada) => ({
                 id: parada.id,
                 pedidos: parada.pedidoAsociados.map((pedido) => ({
@@ -364,6 +454,46 @@ export class PrismaReporteRepository implements ReporteRepositoryPort {
       })),
       rutas: rutasPorCentro.get(centro.id) ?? [],
     }));
+  }
+
+  private filtroPedido(filtro: ReporteFiltro): Prisma.PedidoWhereInput {
+    return {
+      ...(filtro.idCentros
+        ? { idCentro: { in: filtro.idCentros } }
+        : {}),
+      ...(filtro.prioridad
+        ? { prioridad: PRIORIDAD_A_PRISMA[filtro.prioridad]! }
+        : {}),
+    };
+  }
+
+  private filtroPedidoConFecha(
+    filtro: ReporteFiltro,
+  ): Prisma.PedidoWhereInput {
+    return {
+      ...this.filtroPedido(filtro),
+      ...(this.tieneRango(filtro)
+        ? {
+            fechaPrevista: {
+              ...(filtro.fechaDesde ? { gte: filtro.fechaDesde } : {}),
+              ...(filtro.fechaHasta ? { lte: filtro.fechaHasta } : {}),
+            },
+          }
+        : {}),
+    };
+  }
+
+  private filtroReprogramaciones(
+    filtro: ReporteFiltro,
+  ): Prisma.ReprogramarWhereInput {
+    return this.tieneRango(filtro)
+      ? {
+          fechaSolicitada: {
+            ...(filtro.fechaDesde ? { gte: filtro.fechaDesde } : {}),
+            ...(filtro.fechaHasta ? { lte: filtro.fechaHasta } : {}),
+          },
+        }
+      : {};
   }
 
   private filtroRutaCentroPrioridad(

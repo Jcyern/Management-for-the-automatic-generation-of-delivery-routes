@@ -1,3 +1,5 @@
+import { notifyAuthExpired } from './authEvents';
+
 /**
  * Base URL of the backend API.
  *
@@ -110,6 +112,9 @@ export async function request<T>(
       `[apiClient] ${options.method ?? 'GET'} ${path} respondió ${response.status}`,
       body,
     );
+    if (response.status === 401) {
+      notifyAuthExpired();
+    }
     throw new ApiError(getErrorMessage(body, response.status), response.status);
   }
 

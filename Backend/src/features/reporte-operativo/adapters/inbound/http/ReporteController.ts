@@ -5,11 +5,13 @@ import type {
   ContextoReporte,
   ReporteFiltroInput,
 } from '../../../application/dto/ReporteDtos.js';
+import { CompararReprogramadoresUseCase } from '../../../application/use-cases/CompararReprogramadoresUseCase.js';
 import { CompararRutasUseCase } from '../../../application/use-cases/CompararRutasUseCase.js';
-import { ListarPedidosMasGestionadosUseCase } from '../../../application/use-cases/ListarPedidosMasGestionadosUseCase.js';
 import { ListarRutasPorCentroUseCase } from '../../../application/use-cases/ListarRutasPorCentroUseCase.js';
 import { ListarRutasValidadasUseCase } from '../../../application/use-cases/ListarRutasValidadasUseCase.js';
+import { ObtenerPedidosPorTipoUrgenciaUseCase } from '../../../application/use-cases/ObtenerPedidosPorTipoUrgenciaUseCase.js';
 import { ObtenerRendimientoRepartidoresUseCase } from '../../../application/use-cases/ObtenerRendimientoRepartidoresUseCase.js';
+import { ObtenerTopIncumplimientoUseCase } from '../../../application/use-cases/ObtenerTopIncumplimientoUseCase.js';
 import { ComparativaQueryDto } from './dto/ComparativaQueryDto.js';
 import { ReporteQueryDto } from './dto/ReporteQueryDto.js';
 import {
@@ -29,10 +31,12 @@ interface PeticionAutenticada {
 export class ReporteController {
   constructor(
     private readonly rutasPorCentro: ListarRutasPorCentroUseCase,
-    private readonly pedidosMasGestionados: ListarPedidosMasGestionadosUseCase,
+    private readonly pedidosPorTipoUrgencia: ObtenerPedidosPorTipoUrgenciaUseCase,
     private readonly rutasValidadas: ListarRutasValidadasUseCase,
     private readonly rendimientoRepartidores: ObtenerRendimientoRepartidoresUseCase,
     private readonly compararRutas: CompararRutasUseCase,
+    private readonly topIncumplimiento: ObtenerTopIncumplimientoUseCase,
+    private readonly comparacionReprogramadores: CompararReprogramadoresUseCase,
   ) {}
 
   @Get('rutas-por-centro')
@@ -47,13 +51,37 @@ export class ReporteController {
     );
   }
 
-  @Get('pedidos-mas-gestionados')
+  @Get('pedidos-por-tipo-urgencia')
   @Roles(RolEfectivo.ADMINISTRADOR, RolEfectivo.SUPERVISOR)
-  listarPedidosMasGestionados(
+  obtenerPedidosPorTipoUrgencia(
     @Query() query: ReporteQueryDto,
     @Req() req: PeticionAutenticada,
   ) {
-    return this.pedidosMasGestionados.execute(
+    return this.pedidosPorTipoUrgencia.execute(
+      this.filtro(query),
+      this.contexto(req),
+    );
+  }
+
+  @Get('top-incumplimiento')
+  @Roles(RolEfectivo.ADMINISTRADOR, RolEfectivo.SUPERVISOR)
+  listarTopIncumplimiento(
+    @Query() query: ReporteQueryDto,
+    @Req() req: PeticionAutenticada,
+  ) {
+    return this.topIncumplimiento.execute(
+      this.filtro(query),
+      this.contexto(req),
+    );
+  }
+
+  @Get('comparacion-reprogramadores')
+  @Roles(RolEfectivo.ADMINISTRADOR, RolEfectivo.SUPERVISOR)
+  compararReprogramadores(
+    @Query() query: ReporteQueryDto,
+    @Req() req: PeticionAutenticada,
+  ) {
+    return this.comparacionReprogramadores.execute(
       this.filtro(query),
       this.contexto(req),
     );

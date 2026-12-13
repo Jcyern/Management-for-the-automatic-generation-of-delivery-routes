@@ -12,8 +12,8 @@ export class PrismaUsuarioCheckerAdapter implements UsuarioCheckerPort {
   constructor(private readonly prisma: PrismaService) {}
 
   async existe(idUser: number): Promise<boolean> {
-    const usuario = await this.prisma.usuario.findUnique({
-      where: { id: idUser },
+    const usuario = await this.prisma.usuario.findFirst({
+      where: { id: idUser, eliminadoEn: null },
       select: { id: true },
     });
     return usuario !== null;

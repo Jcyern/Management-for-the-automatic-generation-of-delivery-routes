@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { EjecutarRutaModal } from './EjecutarRutaModal';
 import { rutasService } from '../services/rutasService';
+import { reprogramacionesService } from '../../reprogramaciones/services/reprogramacionesService';
 import type { Ruta } from '../types/ruta';
 
 function buildRuta(overrides: Partial<Ruta> = {}): Ruta {
@@ -73,6 +74,7 @@ function buildRuta(overrides: Partial<Ruta> = {}): Ruta {
 describe('EjecutarRutaModal', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(rutasService, 'getById').mockResolvedValue(buildRuta());
   });
 
   it('registra una parada entregada y actualiza la ruta', async () => {
@@ -124,6 +126,71 @@ describe('EjecutarRutaModal', () => {
     });
     expect(onUpdated).toHaveBeenCalledWith(actualizada);
     expect(screen.getByText('Recibido')).toBeInTheDocument();
+  });
+
+  it('permite solicitar la reprogramación de una parada completa sin fecha', async () => {
+    const ruta = buildRuta();
+    const solicitar = vi
+      .spyOn(reprogramacionesService, 'create')
+      .mockResolvedValue([]);
+    const onUpdated = vi.fn();
+
+    render(
+      <EjecutarRutaModal
+        ruta={ruta}
+        onUpdated={onUpdated}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const user = userEvent.setup();
+    await user.click(
+      screen.getAllByRole('button', { name: /reprogramar/i })[0]!,
+    );
+
+    await waitFor(() => {
+      expect(solicitar).toHaveBeenCalledWith({ idParada: 10 });
+    });
+    expect(onUpdated).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paradas: expect.arrayContaining([
+          expect.objectContaining({
+            id: 10,
+            estadoEjecucion: 'Reprogramacion_Solicitada',
+          }),
+        ]),
+      }),
+    );
+    expect(screen.getByText('Reprogramación solicitada')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/fecha/i)).not.toBeInTheDocument();
+  });
+
+  it('muestra el estado actualizado de la ruta al abrirse', async () => {
+    const ruta = buildRuta();
+    vi.mocked(rutasService.getById).mockResolvedValue({
+      ...ruta,
+      paradas: [
+        {
+          ...ruta.paradas![0]!,
+          estadoEjecucion: 'Reprogramada',
+          pedidoAsociados: [],
+        },
+        ruta.paradas![1]!,
+      ],
+    });
+
+    render(
+      <EjecutarRutaModal
+        ruta={ruta}
+        onUpdated={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByText('Reprogramada')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Pedido reprogramado: volvió al listado/i),
+    ).toBeInTheDocument();
   });
 
   it('solo permite terminar cuando todas las paradas están cerradas', async () => {

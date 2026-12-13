@@ -37,11 +37,49 @@ export interface RutaPorCentroReporte {
   zonas: string[];
 }
 
-/** Aggregated order row for the most-managed-orders report. */
-export interface PedidoMasGestionadoReporte {
+/** Raw order data used to calculate the non-compliance ranking. */
+export interface PedidoIncumplimientoDatos {
+  idPedido: number;
+  destinatario: string;
+  idCentro: number;
+  centro: string;
+  idCoordinador: number;
+  coordinador: string;
   zona: string;
   prioridad: PrioridadPedido;
-  cantidad: number;
+  entregasFallidas: number;
+  reprogramaciones: number;
+}
+
+/** Order row for the top non-compliance report. */
+export interface TopIncumplimientoReporte
+  extends PedidoIncumplimientoDatos {
+  incumplimientos: number;
+  tasaIncumplimiento: number;
+}
+
+/** Raw driver data used to compare reprogramming requesters. */
+export interface ReprogramadorDatos {
+  idRepartidor: number;
+  repartidor: string;
+  idFlota: number;
+  flota: string;
+  reprogramaciones: number;
+}
+
+/** Driver comparison against the average performance of their fleet. */
+export interface ComparacionReprogramadorReporte {
+  idRepartidor: number;
+  repartidor: string;
+  idFlota: number;
+  flota: string;
+  reprogramaciones: number;
+  rutasAsignadas: number;
+  paradasAsignadas: number;
+  paradasEnTiempo: number;
+  tasaATiempo: number;
+  promedioFlota: number;
+  diferencia: number;
 }
 
 /** Validated route row for the validated-routes report. */
@@ -85,6 +123,8 @@ export interface RutaRendimientoDatos {
   idRuta: number;
   idRepartidor: number;
   repartidor: string;
+  idFlota: number;
+  flota: string;
   paradas: ParadaRendimientoDatos[];
 }
 
@@ -100,6 +140,22 @@ export interface DistribucionReporte {
   etiqueta: string;
   cantidad: number;
   porcentaje: number;
+}
+
+/** Raw order data required to build the type and urgency distribution. */
+export interface PedidoDistribucionDatos {
+  tipoEntrega: TipoPedidoReporte;
+  prioridad: PrioridadPedido;
+  estado: EstadoPedidoDominio;
+  tieneReprogramacion: boolean;
+}
+
+/** Distribution of unique orders by delivery type and priority. */
+export interface PedidosPorTipoUrgenciaReporte {
+  totalPedidos: number;
+  porTipo: DistribucionReporte[];
+  porPrioridad: DistribucionReporte[];
+  tasaIncumplimiento: number;
 }
 
 /** Balance-criterion result for a center. */

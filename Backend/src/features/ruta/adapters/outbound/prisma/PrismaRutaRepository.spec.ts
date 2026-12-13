@@ -13,10 +13,11 @@ const prisma = vi.hoisted(() => ({
   logistico: { findUnique: vi.fn() },
   pedido: { findMany: vi.fn(), updateMany: vi.fn() },
   centroDeDistribucion: { findUnique: vi.fn(), findFirst: vi.fn() },
+  zona: { count: vi.fn() },
   reporte: { findUnique: vi.fn() },
   parada: { create: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
   asignar: { findFirst: vi.fn(), create: vi.fn() },
-  validar: { create: vi.fn() },
+  validar: { create: vi.fn(), upsert: vi.fn() },
   realizar: { create: vi.fn() },
   $transaction: vi.fn(),
 }));
@@ -40,7 +41,9 @@ describe('PrismaRutaRepository', () => {
       proporcionPedidosTipoEntrega: 100,
       cantidadTotalPedidos: 2,
       idLogistico: 1,
+      idVehiculo: 10,
       idReporte: null,
+      vehiculoProgramado: { id: 10, capacidad: 30, flotaID: 1 },
       logistico: { id: 1 },
       zonasCubiertas: [{ id: 3 }],
       pedidos: [{ id: 1 }, { id: 2 }],
@@ -52,6 +55,7 @@ describe('PrismaRutaRepository', () => {
       proporcionPedidosTipoEntrega: 100,
       cantidadTotalPedidos: 2,
       idLogistico: 1,
+      idVehiculo: 10,
       zonasIds: [3],
       pedidosIds: [1, 2],
       paradas: [
@@ -74,13 +78,47 @@ describe('PrismaRutaRepository', () => {
     expect(prisma.ruta.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
+          idVehiculo: 10,
           zonasCubiertas: { connect: [{ id: 3 }] },
           pedidos: { connect: [{ id: 1 }, { id: 2 }] },
         }),
       }),
     );
     expect(prisma.parada.create).toHaveBeenCalledTimes(2);
-    expect(resultado).toEqual(expect.objectContaining({ id: 7, idReporte: null }));
+    expect(resultado).toEqual(
+      expect.objectContaining({
+        id: 7,
+        idReporte: null,
+        vehiculo: { id: 10, capacidad: 30, flotaID: 1 },
+      }),
+    );
+  });
+
+  it('incluye el vehículo programado al listar rutas', async () => {
+    prisma.ruta.findMany.mockResolvedValue([
+      {
+        id: 3,
+        estado: 'Pendiente',
+        fechaRealizacion: new Date('2026-11-04T10:00:00Z'),
+        proporcionPedidosTipoEntrega: 100,
+        cantidadTotalPedidos: 5,
+        idLogistico: 1,
+        idReporte: null,
+        vehiculoProgramado: { id: 10, capacidad: 30, flotaID: 1 },
+        logistico: { id: 1 },
+        zonasCubiertas: [],
+        pedidos: [],
+        asignada: null,
+        validada: null,
+      },
+    ]);
+
+    await expect(repo.listar()).resolves.toEqual([
+      expect.objectContaining({
+        id: 3,
+        vehiculo: { id: 10, capacidad: 30, flotaID: 1 },
+      }),
+    ]);
   });
 
   it('mapea la información ligera de estado', async () => {
@@ -88,6 +126,7 @@ describe('PrismaRutaRepository', () => {
       id: 1,
       estado: 'En_Curso',
       idLogistico: 5,
+      idVehiculo: 10,
       asignada: { idrepartidor: 8 },
       validada: { aprobadoRechazado: true },
       realizada: { idRepartidor: 8 },
@@ -99,6 +138,7 @@ describe('PrismaRutaRepository', () => {
       id: 1,
       estado: 'En_Curso',
       idLogistico: 5,
+      idVehiculo: 10,
       asignada: { idrepartidor: 8 },
       validada: { aprobadoRechazado: true },
       realizada: { idRepartidor: 8 },
@@ -331,5 +371,59 @@ describe('PrismaRutaRepository entregas', () => {
       where: { idParada: 10 },
       data: { estado: 'Fallido', fechaEntrega: expect.any(Date) },
     });
+  });
+
+  it('guarda la solicitud de ajuste como rechazo estructurado de la ruta', async () => {
+    const fecha = new Date('2026-12-10T10:00:00Z');
+    prisma.validar.upsert.mockResolvedValue({
+      idRuta: 1,
+      idSupervisor: 3,
+      fecha,
+      observaciones: '[SOLICITUD_AJUSTE_RUTA]{"cambiarZonas":true}',
+      aprobadoRechazado: false,
+      supervisor: { id: 3, nombre: 'Supervisora' },
+    });
+
+    await repo.guardarSolicitudCambioRuta({
+      idRuta: 1,
+      idSupervisor: 3,
+      fecha,
+      observaciones: '[SOLICITUD_AJUSTE_RUTA]{"cambiarZonas":true}',
+    });
+
+    expect(prisma.validar.upsert).toHaveBeenCalledWith({
+      where: { idRuta: 1 },
+      create: {
+        idRuta: 1,
+        idSupervisor: 3,
+        fecha,
+        observaciones: '[SOLICITUD_AJUSTE_RUTA]{"cambiarZonas":true}',
+        aprobadoRechazado: false,
+      },
+      update: {
+        idSupervisor: 3,
+        fecha,
+        observaciones: '[SOLICITUD_AJUSTE_RUTA]{"cambiarZonas":true}',
+        aprobadoRechazado: false,
+      },
+      include: { supervisor: true },
+    });
+  });
+
+  it('comprueba que todas las zonas sugeridas existen', async () => {
+    prisma.zona.count.mockResolvedValue(2);
+
+    await expect(repo.zonasExisten([2, 3, 3])).resolves.toBe(true);
+    expect(prisma.zona.count).toHaveBeenCalledWith({
+      where: { id: { in: [2, 3] } },
+    });
+
+    prisma.zona.count.mockResolvedValue(1);
+    await expect(repo.zonasExisten([2, 3])).resolves.toBe(false);
+  });
+
+  it('considera válida una lista vacía de zonas', async () => {
+    await expect(repo.zonasExisten([])).resolves.toBe(true);
+    expect(prisma.zona.count).not.toHaveBeenCalled();
   });
 });

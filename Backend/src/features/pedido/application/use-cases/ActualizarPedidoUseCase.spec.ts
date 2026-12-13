@@ -173,6 +173,8 @@ describe('ActualizarPedidoUseCase', () => {
       idZona: 3,
       direccion: 'Calle 23 #10',
       destinatario: 'Luis Gómez',
+      tipoEntrega: 'paqueteria',
+      prioridad: 'baja',
       fechaPrevista: new Date('2026-01-01T00:00:00.000Z'),
     });
     expect(repo.guardar).not.toHaveBeenCalled();
@@ -188,9 +190,30 @@ describe('ActualizarPedidoUseCase', () => {
       idZona: 3,
       direccion: 'Calle 23 #10',
       destinatario: 'Ana Pérez',
+      tipoEntrega: 'paqueteria',
+      prioridad: 'urgente',
       fechaPrevista: new Date('2026-01-01T00:00:00.000Z'),
     });
     expect(repo.guardar).toHaveBeenCalledTimes(1);
+  });
+
+  it('trunca la fecha al minuto al actualizar', async () => {
+    const fechaPrevista = new Date('2026-11-30T15:00:45.900Z');
+
+    await useCase.execute(1, { fechaPrevista }, contexto);
+
+    expect(pedidoGuardado().fechaPrevista).toEqual(
+      new Date('2026-11-30T15:00:00.000Z'),
+    );
+  });
+
+  it('conserva los segundos si la fecha no se envía', async () => {
+    const fechaPrevista = new Date('2026-01-01T00:00:45.900Z');
+    repo.buscarPorId.mockResolvedValue(pedidoPersistido({ fechaPrevista }));
+
+    await useCase.execute(1, { destinatario: 'Ana Pérez' }, contexto);
+
+    expect(pedidoGuardado().fechaPrevista).toEqual(fechaPrevista);
   });
 
   it('registra la fecha de entrega al marcar el pedido como entregado', async () => {

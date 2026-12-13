@@ -28,6 +28,7 @@ const usuarioBase = {
   password: 'hash:Secreta123',
   nombre: 'Ana',
   rol: 'COORDINADOR',
+  eliminadoEn: null,
   coordinador: {
     especialidad: 'LOGISTICO',
     logistico: { id: 1, nombre: 'Ana' },
@@ -97,6 +98,20 @@ describe('LoginUseCase', () => {
       useCase.execute({
         email: 'nadie@rutas.local',
         password: 'x',
+      }),
+    ).rejects.toBeInstanceOf(CredencialesInvalidasError);
+  });
+
+  it('rechaza un usuario dado de baja', async () => {
+    repository.buscarPorCorreo.mockResolvedValue({
+      ...usuarioBase,
+      eliminadoEn: new Date('2026-12-12T00:00:00Z'),
+    });
+
+    await expect(
+      useCase.execute({
+        email: 'ana@rutas.local',
+        password: 'Secreta123',
       }),
     ).rejects.toBeInstanceOf(CredencialesInvalidasError);
   });

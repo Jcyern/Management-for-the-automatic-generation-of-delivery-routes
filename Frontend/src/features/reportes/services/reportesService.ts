@@ -1,11 +1,13 @@
 import { request } from '../../../lib/apiClient';
 import type {
+  ComparacionReprogramadorReporte,
   ComparativaCentroReporte,
-  PedidoMasGestionadoReporte,
+  PedidosPorTipoUrgenciaReporte,
   RendimientoRepartidorReporte,
   ReporteFilters,
   RutaPorCentroReporte,
   RutaValidadaReporte,
+  TopIncumplimientoReporte,
 } from '../types/reporte';
 import { finDiaIso, inicioDiaIso } from '../utils/fechasReporte';
 
@@ -46,16 +48,44 @@ export const reportesService = {
   },
 
   /**
-   * Retrieves order counts grouped by zone and priority.
+   * Retrieves the distribution of unique orders by delivery type and urgency.
+   *
+   * @param filters Optional center and date range filters.
+   * @returns The distribution and non-compliance rate.
+   */
+  getPedidosPorTipoUrgencia(
+    filters: ReporteFilters = {},
+  ): Promise<PedidosPorTipoUrgenciaReporte> {
+    return request<PedidosPorTipoUrgenciaReporte>(
+      `/reportes/pedidos-por-tipo-urgencia${buildQuery(filters)}`,
+    );
+  },
+
+  /**
+   * Retrieves the top ten orders by non-compliance rate.
    *
    * @param filters Optional center, date range and priority filters.
-   * @returns The aggregated order rows.
+   * @returns The ranked order rows.
    */
-  getPedidosMasGestionados(
+  getTopIncumplimiento(
     filters: ReporteFilters = {},
-  ): Promise<PedidoMasGestionadoReporte[]> {
-    return request<PedidoMasGestionadoReporte[]>(
-      `/reportes/pedidos-mas-gestionados${buildQuery(filters)}`,
+  ): Promise<TopIncumplimientoReporte[]> {
+    return request<TopIncumplimientoReporte[]>(
+      `/reportes/top-incumplimiento${buildQuery(filters)}`,
+    );
+  },
+
+  /**
+   * Retrieves reprogramming requesters compared with their fleet average.
+   *
+   * @param filters Optional center, date range and priority filters.
+   * @returns The driver comparison rows.
+   */
+  getComparacionReprogramadores(
+    filters: ReporteFilters = {},
+  ): Promise<ComparacionReprogramadorReporte[]> {
+    return request<ComparacionReprogramadorReporte[]>(
+      `/reportes/comparacion-reprogramadores${buildQuery(filters)}`,
     );
   },
 

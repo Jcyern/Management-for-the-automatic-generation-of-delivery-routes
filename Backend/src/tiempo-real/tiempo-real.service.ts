@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { RedisService } from '../redis/redis.service.js';
 
-export const ESTADOS_PARADA = ['Pendiente', 'Visitada', 'Fallida'] as const;
+export const ESTADOS_PARADA = [
+  'Pendiente',
+  'Visitada',
+  'Fallida',
+  'Reprogramacion_Solicitada',
+  'Reprogramada',
+] as const;
 export type EstadoParadaCache = (typeof ESTADOS_PARADA)[number];
 
 const TTL_PARADAS_SEGUNDOS = 24 * 60 * 60;

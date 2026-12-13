@@ -5,7 +5,7 @@ import { PrismaUsuarioCheckerAdapter } from './PrismaUsuarioCheckerAdapter.js';
 function crearPrismaMock() {
   return {
     usuario: {
-      findUnique: vi.fn(),
+      findFirst: vi.fn(),
     },
   };
 }
@@ -21,18 +21,18 @@ describe('PrismaUsuarioCheckerAdapter', () => {
     );
   });
 
-  it('devuelve true si el usuario existe', async () => {
-    prisma.usuario.findUnique.mockResolvedValue({ id: 1 });
+  it('devuelve true si el usuario activo existe', async () => {
+    prisma.usuario.findFirst.mockResolvedValue({ id: 1 });
 
     await expect(adapter.existe(1)).resolves.toBe(true);
-    expect(prisma.usuario.findUnique).toHaveBeenCalledWith({
-      where: { id: 1 },
+    expect(prisma.usuario.findFirst).toHaveBeenCalledWith({
+      where: { id: 1, eliminadoEn: null },
       select: { id: true },
     });
   });
 
-  it('devuelve false si el usuario no existe', async () => {
-    prisma.usuario.findUnique.mockResolvedValue(null);
+  it('devuelve false si el usuario no existe o fue dado de baja', async () => {
+    prisma.usuario.findFirst.mockResolvedValue(null);
 
     await expect(adapter.existe(99)).resolves.toBe(false);
   });

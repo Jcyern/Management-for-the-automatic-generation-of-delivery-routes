@@ -63,6 +63,13 @@ describe('Login', () => {
     expect(screen.getByRole('button', { name: /iniciar sesión/i })).toBeInTheDocument();
   });
 
+  it('should link back to the landing page', () => {
+    renderLogin();
+    expect(
+      screen.getByRole('link', { name: /volver al inicio/i }),
+    ).toHaveAttribute('href', '/');
+  });
+
   it('should show a validation hint when the form is invalid and the button escapes', async () => {
     renderLogin();
     const emailInput = screen.getByLabelText(/correo electrónico/i);

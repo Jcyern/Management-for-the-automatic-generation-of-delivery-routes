@@ -128,6 +128,8 @@ describe('CrearPedidoUseCase', () => {
       idZona: input.idZona,
       direccion: input.direccion,
       destinatario: input.destinatario,
+      tipoEntrega: 'paqueteria',
+      prioridad: 'baja',
       fechaPrevista: new Date('2026-12-02T12:00:00.000Z'),
     });
     expect(geocodificacion.geocodificar).not.toHaveBeenCalled();
@@ -160,6 +162,52 @@ describe('CrearPedidoUseCase', () => {
 
     const guardado = pedidoGuardado();
     expect(guardado.fechaPrevista).toEqual(fechaPrevista);
+  });
+
+  it('ignora los segundos al comparar y guardar la fecha prevista', async () => {
+    geocodificacion.geocodificar.mockResolvedValue({
+      latitud: 23.1,
+      longitud: -82.4,
+    });
+    const fechaPrevista = new Date('2026-12-05T09:30:58.517Z');
+
+    await useCase.execute({ ...input, fechaPrevista }, contexto);
+
+    expect(repo.findDuplicate).toHaveBeenCalledWith({
+      idCentro: input.idCentro,
+      idZona: input.idZona,
+      direccion: input.direccion,
+      destinatario: input.destinatario,
+      tipoEntrega: 'paqueteria',
+      prioridad: 'baja',
+      fechaPrevista: new Date('2026-12-05T09:30:00.000Z'),
+    });
+    expect(pedidoGuardado().fechaPrevista).toEqual(
+      new Date('2026-12-05T09:30:00.000Z'),
+    );
+  });
+
+  it('normaliza espacios en destinatario y dirección antes de comparar', async () => {
+    geocodificacion.geocodificar.mockResolvedValue({
+      latitud: 23.1,
+      longitud: -82.4,
+    });
+
+    await useCase.execute(
+      {
+        ...input,
+        destinatario: '  Ana   Pérez ',
+        direccion: '  Calle   23 #10 ',
+      },
+      contexto,
+    );
+
+    expect(repo.findDuplicate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        destinatario: 'Ana Pérez',
+        direccion: 'Calle 23 #10',
+      }),
+    );
   });
 
   it('guarda idParada en null cuando no se envía', async () => {

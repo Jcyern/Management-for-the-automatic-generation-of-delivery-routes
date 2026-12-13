@@ -14,6 +14,7 @@ import {
   type TipoEntregaPedido,
 } from '../../../domain/Pedido.js';
 import type { ListarPedidosFiltro } from '../../../application/dto/PedidoDtos.js';
+import { truncarAMinuto } from '../../../application/services/PedidoDuplicadoPolicy.js';
 import type {
   PedidoDuplicateCriteria,
   PedidoRepositoryPort,
@@ -153,9 +154,7 @@ export class PrismaPedidoRepository implements PedidoRepositoryPort {
     if (pedido.id === null) {
       const fechaPrevista = pedido.fechaPrevista;
       if (fechaPrevista === null) {
-        throw new Error(
-          'No se puede persistir un pedido sin fecha prevista.',
-        );
+        throw new Error('No se puede persistir un pedido sin fecha prevista.');
       }
 
       const row = await this.prisma.pedido.create({
@@ -188,11 +187,22 @@ export class PrismaPedidoRepository implements PedidoRepositoryPort {
     return row ? aDominio(row as PedidoRow) : null;
   }
 
-  async findDuplicate(
-    data: PedidoDuplicateCriteria,
-  ): Promise<Pedido | null> {
+  async findDuplicate(data: PedidoDuplicateCriteria): Promise<Pedido | null> {
+    // Compare only hour and minute: two orders whose expected date falls in
+    // the same minute are considered the same delivery.
+    const desde = truncarAMinuto(data.fechaPrevista);
+    const hasta = new Date(desde.getTime() + 60_000);
+
     const row = await this.prisma.pedido.findFirst({
-      where: data,
+      where: {
+        idCentro: data.idCentro,
+        idZona: data.idZona,
+        direccion: { equals: data.direccion, mode: 'insensitive' },
+        destinatario: { equals: data.destinatario, mode: 'insensitive' },
+        tipoEntrega: TIPO_ENTREGA_A_PRISMA[data.tipoEntrega],
+        prioridad: PRIORIDAD_A_PRISMA[data.prioridad],
+        fechaPrevista: { gte: desde, lt: hasta },
+      },
       include: PEDIDO_INCLUDE,
     });
     return row ? aDominio(row as PedidoRow) : null;

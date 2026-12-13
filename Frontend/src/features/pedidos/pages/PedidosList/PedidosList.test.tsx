@@ -10,6 +10,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PedidosList } from './PedidosList';
 import { ApiError } from '../../../../lib/apiClient';
+import { DuplicatePedidoError } from '../../services/pedidosService';
 import { useAuth } from '../../../auth/context/AuthContext';
 import { usePedidos } from '../../hooks/usePedidos';
 import { pedidosService } from '../../services/pedidosService';
@@ -231,11 +232,37 @@ describe('PedidosList', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows the API error inside the form modal', async () => {
+  it('shows a duplicate alert inside the form modal and keeps it open', async () => {
     const user = userEvent.setup();
     const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
     vi.mocked(pedidosService.create).mockRejectedValue(
-      new ApiError('Este pedido ya existe en el sistema.', 409),
+      new DuplicatePedidoError(
+        'Ya existe un pedido con estos datos. Por favor, modifique la información.',
+      ),
+    );
+
+    render(<PedidosList />);
+
+    await user.click(screen.getByRole('button', { name: 'Nuevo pedido' }));
+    await user.click(screen.getByRole('button', { name: 'Crear pedido' }));
+
+    const dialog = screen.getByRole('dialog');
+    await waitFor(() => {
+      expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+    });
+
+    expect(within(dialog).getByText('Pedido duplicado')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/Ya existe un pedido con estos datos/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(alertSpy).not.toHaveBeenCalled();
+  });
+
+  it('shows a generic alert when the order cannot be created', async () => {
+    const user = userEvent.setup();
+    vi.mocked(pedidosService.create).mockRejectedValue(
+      new ApiError('No se pudo conectar con el servidor', 0),
     );
 
     render(<PedidosList />);
@@ -246,9 +273,13 @@ describe('PedidosList', () => {
     const dialog = screen.getByRole('dialog');
     await waitFor(() => {
       expect(
-        within(dialog).getByText(/Este pedido ya existe/),
+        within(dialog).getByText('No se pudo crear el pedido'),
       ).toBeInTheDocument();
     });
-    expect(alertSpy).not.toHaveBeenCalled();
+
+    expect(
+      within(dialog).getByText('No se pudo conectar con el servidor'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

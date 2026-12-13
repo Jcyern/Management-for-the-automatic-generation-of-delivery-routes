@@ -20,15 +20,17 @@ import { IniciarRutaUseCase } from '../../../application/use-cases/IniciarRutaUs
 import { ListarMisRutasUseCase } from '../../../application/use-cases/ListarMisRutasUseCase.js';
 import { ListarRutasPorCentroUseCase } from '../../../application/use-cases/ListarRutasPorCentroUseCase.js';
 import { ListarRutasUseCase } from '../../../application/use-cases/ListarRutasUseCase.js';
+import { ObtenerGeometriaRutaUseCase } from '../../../application/use-cases/ObtenerGeometriaRutaUseCase.js';
 import { ObtenerRutaUseCase } from '../../../application/use-cases/ObtenerRutaUseCase.js';
 import { RegistrarEntregaUseCase } from '../../../application/use-cases/RegistrarEntregaUseCase.js';
+import { SolicitarCambioRutaUseCase } from '../../../application/use-cases/SolicitarCambioRutaUseCase.js';
 import { TerminarRutaUseCase } from '../../../application/use-cases/TerminarRutaUseCase.js';
 import { ValidarRutaUseCase } from '../../../application/use-cases/ValidarRutaUseCase.js';
 import {
   AsignarRutaHttpDto,
   CreateRutaHttpDto,
-  IniciarRutaHttpDto,
   RegistrarEntregaHttpDto,
+  SolicitarCambioRutaHttpDto,
   UpdateRutaHttpDto,
   ValidarRutaHttpDto,
 } from './dto/Ruta.http.dto.js';
@@ -52,6 +54,8 @@ export class RutaController {
     private readonly iniciar: IniciarRutaUseCase,
     private readonly terminar: TerminarRutaUseCase,
     private readonly registrar: RegistrarEntregaUseCase,
+    private readonly solicitarCambio: SolicitarCambioRutaUseCase,
+    private readonly geometria: ObtenerGeometriaRutaUseCase,
   ) {}
 
   @Post()
@@ -84,6 +88,11 @@ export class RutaController {
   @Roles(RolEfectivo.REPARTIDOR)
   getMisRutas(@Req() req: AuthenticatedRequest) {
     return this.listarMisRutas.execute(req.user.userId);
+  }
+
+  @Get(':id/geometria')
+  getGeometria(@Param('id', ParseIntPipe) id: number) {
+    return this.geometria.execute(id);
   }
 
   @Get(':id')
@@ -126,6 +135,37 @@ export class RutaController {
     return this.eliminar.execute(id, req.user.userId, req.user.rol);
   }
 
+  @Put(':id/solicitud-cambio')
+  @Roles(RolEfectivo.SUPERVISOR)
+  solicitarCambioRuta(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: SolicitarCambioRutaHttpDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.solicitarCambio.execute(
+      id,
+      {
+        cambiarProporcion: dto.cambiarProporcion ?? false,
+        cambiarCantidad: dto.cambiarCantidad ?? false,
+        cambiarZonas: dto.cambiarZonas ?? false,
+        ...(dto.proporcionSugerida !== undefined
+          ? { proporcionSugerida: dto.proporcionSugerida }
+          : {}),
+        ...(dto.cantidadSugerida !== undefined
+          ? { cantidadSugerida: dto.cantidadSugerida }
+          : {}),
+        ...(dto.zonasSugeridasIds !== undefined
+          ? { zonasSugeridasIds: dto.zonasSugeridasIds }
+          : {}),
+        ...(dto.observaciones !== undefined
+          ? { observaciones: dto.observaciones }
+          : {}),
+      },
+      req.user.userId,
+      req.user.rol,
+    );
+  }
+
   @Put(':id/asignar')
   @Roles(RolEfectivo.LOGISTICO, RolEfectivo.ADMINISTRADOR)
   asignarRuta(
@@ -165,14 +205,9 @@ export class RutaController {
   @Roles(RolEfectivo.REPARTIDOR)
   iniciarRuta(
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: IniciarRutaHttpDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.iniciar.execute(
-      id,
-      { idVehiculo: dto.idVehiculo },
-      req.user.userId,
-    );
+    return this.iniciar.execute(id, req.user.userId);
   }
 
   @Put(':id/terminar')

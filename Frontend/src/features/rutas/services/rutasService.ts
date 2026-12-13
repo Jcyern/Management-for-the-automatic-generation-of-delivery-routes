@@ -7,10 +7,12 @@ import type {
   Ruta,
   RutaAsignacion,
   RutaCreateInput,
+  RutaGeometria,
   RutaUpdateInput,
   RutaValidacion,
   RutaValidacionInput,
   RegistrarEntregaInput,
+  SolicitudCambioRutaInput,
 } from '../types/ruta';
 
 /** Raised when the backend rejects a duplicated route assignment. */
@@ -54,6 +56,16 @@ export const rutasService = {
    */
   async getById(id: number): Promise<Ruta> {
     return request<Ruta>(`/ruta/${id}`);
+  },
+
+  /**
+   * Retrieves the road-following geometry of a route in execution order.
+   *
+   * @param id Route identifier.
+   * @returns Coordinate pairs as `[latitud, longitud]`.
+   */
+  async getGeometria(id: number): Promise<RutaGeometria> {
+    return request<RutaGeometria>(`/ruta/${id}/geometria`);
   },
 
   /**
@@ -117,6 +129,22 @@ export const rutasService = {
   },
 
   /**
+   * Registers a supervisor request to review the balance criteria of a route.
+   *
+   * @param id Route identifier.
+   * @param data Criteria selected and optional suggested values.
+   */
+  async solicitarCambio(
+    id: number,
+    data: SolicitudCambioRutaInput,
+  ): Promise<void> {
+    await request<void>(`/ruta/${id}/solicitud-cambio`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+
+  /**
    * Generates a route from the selected orders.
    *
    * @param pedidoIds Orders selected for the route.
@@ -174,14 +202,15 @@ export const rutasService = {
   /**
    * Starts a validated route assigned to the authenticated driver.
    *
+   * The vehicle is already associated with the route from its generation,
+   * so no vehicle is required here.
+   *
    * @param id Route identifier.
-   * @param idVehiculo Vehicle selected for the route.
    * @returns The route in `En_Curso` state.
    */
-  async iniciarRuta(id: number, idVehiculo: number): Promise<Ruta> {
+  async iniciarRuta(id: number): Promise<Ruta> {
     return request<Ruta>(`/ruta/${id}/iniciar`, {
       method: 'PUT',
-      body: JSON.stringify({ idVehiculo }),
     });
   },
 

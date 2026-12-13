@@ -17,6 +17,9 @@ interface ModalProps {
 
   /** Optional footer content, usually action buttons. */
   footer?: ReactNode;
+
+  /** Optional extra class for the dialog (e.g. a wider variant). */
+  className?: string;
 }
 
 /**
@@ -25,7 +28,14 @@ interface ModalProps {
  * Closes on Escape key press and on backdrop click. Locks body scroll
  * while open.
  */
-export function Modal({ isOpen, title, onClose, children, footer }: ModalProps) {
+export function Modal({
+  isOpen,
+  title,
+  onClose,
+  children,
+  footer,
+  className,
+}: ModalProps) {
   useEffect(() => {
     if (!isOpen) return;
 
@@ -47,7 +57,7 @@ export function Modal({ isOpen, title, onClose, children, footer }: ModalProps) 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
-        className="modal"
+        className={className ? `modal ${className}` : 'modal'}
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}

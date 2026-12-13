@@ -16,27 +16,31 @@ export const reprogramacionesService = {
   getAll: () => request<Reprogramacion[]>('/reprogramaciones'),
 
   /**
-   * Creates a reschedule request for an assigned order.
+   * Creates a reschedule request for every order of a route stop.
    *
-   * @param data Coordinator and order identifiers.
-   * @returns The persisted pending request.
+   * @param data Stop requested by the driver.
+   * @returns The persisted pending requests.
    */
   create: (data: CrearReprogramacionInput) =>
-    request<Reprogramacion>('/reprogramaciones', {
+    request<Reprogramacion[]>('/reprogramaciones/parada', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
 
   /**
-   * Resolves a pending request.
+   * Resolves a pending request on behalf of the coordinator.
    *
    * @param id Request identifier.
    * @param resultado Coordinator decision.
+   * @param fechaReprogramada New estimated date, required on approval.
    * @returns The updated request.
    */
-  resolve: (id: number, resultado: boolean) =>
+  resolve: (id: number, resultado: boolean, fechaReprogramada?: string) =>
     request<Reprogramacion>(`/reprogramaciones/${id}`, {
       method: 'PUT',
-      body: JSON.stringify({ resultado }),
+      body: JSON.stringify({
+        resultado,
+        ...(fechaReprogramada ? { fechaReprogramada } : {}),
+      }),
     }),
 };

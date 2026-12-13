@@ -51,7 +51,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Reprogramaciones',
     path: '/dashboard/reprogramaciones',
     icon: 'RefreshCw',
-    allowedRoles: ['logistico', 'repartidor'],
+    allowedRoles: ['logistico', 'repartidor', 'admin'],
   },
   {
     label: 'Mis entregas',

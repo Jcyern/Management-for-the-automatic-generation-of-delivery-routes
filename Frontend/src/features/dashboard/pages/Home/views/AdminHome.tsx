@@ -1,43 +1,52 @@
-import { Users, Building2, AlertTriangle, BarChart3 } from 'lucide-react';
+import { Users, Building2, RefreshCw, BarChart3 } from 'lucide-react';
 import { StatCard } from '../../../components/StatCard';
 import { QuickAction } from '../../../components/QuickAction';
 import { SectionHeader } from '../../../components/SectionHeader';
+import { useAdminStats } from '../../../hooks/useAdminStats';
 
 /**
  * Home view for users with the `admin` role.
  *
- * Focuses on system health: conflicts to resolve, user management,
- * and overall operations.
+ * Shows real system metrics: registered users, distribution centers and
+ * reschedule requests still waiting for a decision.
  */
 export function AdminHome() {
+  const { stats, isLoading } = useAdminStats();
+
+  const valor = (metric: number | null): string | number =>
+    isLoading || metric === null ? '—' : metric;
+
+  const zonasHint =
+    stats.zonas === null ? 'zonas cubiertas' : `${stats.zonas} zonas cubiertas`;
+
   return (
     <>
       <SectionHeader
         title="Estado del sistema"
-        subtitle="Alertas y métricas generales de operación"
+        subtitle="Usuarios, infraestructura y solicitudes pendientes"
       />
 
       <div className="home-stats">
         <StatCard
-          label="Conflictos abiertos"
-          value={2}
-          hint="pedidos duplicados o asignaciones dobles"
-          accent="coral"
-          icon={<AlertTriangle size={18} />}
-        />
-        <StatCard
-          label="Usuarios activos"
-          value={28}
+          label="Usuarios registrados"
+          value={valor(stats.usuarios)}
           hint="en los 4 roles del sistema"
           accent="teal"
           icon={<Users size={18} />}
         />
         <StatCard
-          label="Centros en operación"
-          value={3}
-          hint="con rutas activas"
+          label="Centros de distribución"
+          value={valor(stats.centros)}
+          hint={zonasHint}
           accent="yellow"
           icon={<Building2 size={18} />}
+        />
+        <StatCard
+          label="Reprogramaciones pendientes"
+          value={valor(stats.reprogramacionesPendientes)}
+          hint="esperando resolución"
+          accent="coral"
+          icon={<RefreshCw size={18} />}
         />
       </div>
 

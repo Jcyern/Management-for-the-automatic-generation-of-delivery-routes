@@ -1,4 +1,8 @@
-import type { Pedido } from '../../domain/Pedido.js';
+import type {
+  Pedido,
+  PrioridadPedido,
+  TipoEntregaPedido,
+} from '../../domain/Pedido.js';
 import type { ListarPedidosFiltro } from '../dto/PedidoDtos.js';
 
 export const PEDIDO_REPOSITORY = Symbol('PEDIDO_REPOSITORY');
@@ -9,6 +13,8 @@ export interface PedidoDuplicateCriteria {
   idZona: number;
   direccion: string;
   destinatario: string;
+  tipoEntrega: TipoEntregaPedido;
+  prioridad: PrioridadPedido;
   fechaPrevista: Date;
 }
 

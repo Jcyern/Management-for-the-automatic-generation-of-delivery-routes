@@ -40,8 +40,8 @@ export class PrismaRepartidorRepository implements RepartidorRepositoryPort {
   }
 
   async buscarPorId(idUser: number): Promise<Repartidor | null> {
-    const row = await this.prisma.repartidor.findUnique({
-      where: { idUser },
+    const row = await this.prisma.repartidor.findFirst({
+      where: { idUser, user: { eliminadoEn: null } },
       include: { centros: { select: { id: true } } },
     });
     if (!row) return null;
@@ -53,14 +53,15 @@ export class PrismaRepartidorRepository implements RepartidorRepositoryPort {
 
   async listar(): Promise<RepartidorConRelaciones[]> {
     const rows = await this.prisma.repartidor.findMany({
+      where: { user: { eliminadoEn: null } },
       include: { flota: { select: { id: true, nombre: true } }, centros: { select: { id: true, nombre: true } } },
     });
     return rows.map((row) => this.mapearConRelaciones(row));
   }
 
   async obtenerConRelaciones(idUser: number): Promise<RepartidorConRelaciones | null> {
-    const row = await this.prisma.repartidor.findUnique({
-      where: { idUser },
+    const row = await this.prisma.repartidor.findFirst({
+      where: { idUser, user: { eliminadoEn: null } },
       include: { flota: { select: { id: true, nombre: true } }, centros: { select: { id: true, nombre: true } } },
     });
     return row ? this.mapearConRelaciones(row) : null;

@@ -4,8 +4,10 @@ export interface ReprogramacionOutput {
   idCoordinador: number;
   idRepartidor: number;
   idPedido: number;
+  idParada: number | null;
   fechaSolicitada: Date;
   fechaResultado: Date | null;
+  fechaReprogramada: Date | null;
   resultado: boolean | null;
 }
 
@@ -23,6 +25,7 @@ export interface ReprogramacionPedidoOutput {
   estado: string;
   fechaPrevista: Date;
   idRuta: number | null;
+  idParada: number | null;
   idCentro: number;
   idCoordinador: number;
   centro: { id: number; nombre: string };

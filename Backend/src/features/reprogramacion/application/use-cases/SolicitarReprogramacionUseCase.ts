@@ -2,50 +2,64 @@ import {
   BadRequestException,
   ForbiddenException,
 } from '@nestjs/common';
-import { Reprogramacion } from '../../domain/Reprogramacion.js';
 import type { ReprogramacionRepositoryPort } from '../ports/ReprogramacionRepositoryPort.js';
 import { aReprogramacionOutput } from '../mappers/ReprogramacionMapper.js';
 
-/** Creates a reschedule request for an order assigned to the driver. */
+/**
+ * Creates a reschedule request for every order of a route stop.
+ *
+ * The delivery driver only expresses the intent: the coordinator that created
+ * the route decides later, and sets the new estimated date on approval.
+ */
 export class SolicitarReprogramacionUseCase {
   constructor(private readonly repo: ReprogramacionRepositoryPort) {}
 
   /**
-   * Validates the order ownership and stores a pending request.
+   * Validates the stop ownership and stores one pending request per order.
    *
-   * @param idCoordinador Coordinator selected by the delivery driver.
+   * @param idParada Stop the driver wants to reschedule.
    * @param idRepartidor Authenticated delivery driver.
-   * @param idPedido Order to reschedule.
-   * @returns The persisted pending request.
+   * @returns The persisted pending requests.
    */
-  async execute(
-    idCoordinador: number,
-    idRepartidor: number,
-    idPedido: number,
-  ) {
-    const pedido = await this.repo.buscarPedidoDeRepartidor(
-      idPedido,
+  async execute(idParada: number, idRepartidor: number) {
+    const parada = await this.repo.buscarParadaParaReprogramar(
+      idParada,
       idRepartidor,
     );
 
-    if (!pedido) {
+    if (!parada) {
       throw new ForbiddenException(
-        'Solo puedes solicitar reprogramaciones de pedidos asignados a tus rutas.',
+        'Solo puedes solicitar reprogramaciones de paradas asignadas a tus rutas.',
       );
     }
 
-    if (pedido.idCoordinador !== idCoordinador) {
+    if (parada.solicitudPendiente) {
       throw new BadRequestException(
-        'El coordinador indicado no corresponde al pedido seleccionado.',
+        'Ya existe una solicitud de reprogramación pendiente para esta parada.',
       );
     }
 
-    const rep = Reprogramacion.solicitar(
-      idCoordinador,
+    if (
+      parada.estadoEjecucion !== null &&
+      parada.estadoEjecucion !== 'Pendiente'
+    ) {
+      throw new BadRequestException(
+        'La parada ya fue cerrada y no puede reprogramarse.',
+      );
+    }
+
+    if (parada.pedidos.length === 0) {
+      throw new BadRequestException('La parada no tiene pedidos asociados.');
+    }
+
+    const creadas = await this.repo.solicitarReprogramaciones({
+      idCoordinador: parada.idCoordinador,
       idRepartidor,
-      idPedido,
-    );
-    const guardada = await this.repo.guardar(rep);
-    return aReprogramacionOutput(guardada);
+      idParada: parada.id,
+      pedidosIds: parada.pedidos,
+      fechaSolicitada: new Date(),
+    });
+
+    return creadas.map(aReprogramacionOutput);
   }
 }

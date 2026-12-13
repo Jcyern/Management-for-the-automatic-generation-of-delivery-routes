@@ -8,58 +8,17 @@ import type {
   ContextoReporte,
   DistribucionReporte,
   PedidoComparativaDatos,
-  TipoPedidoReporte,
 } from '../dto/ReporteDtos.js';
 import type { ReporteRepositoryPort } from '../ports/ReporteRepositoryPort.js';
-
-const PRIORIDAD_ORDEN = ['baja', 'media', 'urgente'] as const;
-const PRIORIDAD_ETIQUETAS: Record<string, string> = {
-  baja: 'Baja',
-  media: 'Media',
-  urgente: 'Urgente',
-};
-
-const TIPO_ORDEN: TipoPedidoReporte[] = [
-  'paqueteria',
-  'perecederos',
-  'documentos',
-  'sin_clasificar',
-];
-const TIPO_ETIQUETAS: Record<TipoPedidoReporte, string> = {
-  paqueteria: 'Paquetería',
-  perecederos: 'Perecederos',
-  documentos: 'Documentos',
-  sin_clasificar: 'Sin clasificar',
-};
-
-function redondear(valor: number): number {
-  return Math.round(valor * 100) / 100;
-}
-
-function porcentaje(cantidad: number, total: number): number {
-  return total === 0 ? 0 : redondear((cantidad / total) * 100);
-}
-
-function distribucionFija(
-  pedidos: PedidoComparativaDatos[],
-  valores: readonly string[],
-  etiquetas: Record<string, string>,
-  obtenerValor: (pedido: PedidoComparativaDatos) => string,
-): DistribucionReporte[] {
-  const total = pedidos.length;
-
-  return valores.map((valor) => {
-    const cantidad = pedidos.filter(
-      (pedido) => obtenerValor(pedido) === valor,
-    ).length;
-
-    return {
-      etiqueta: etiquetas[valor] ?? valor,
-      cantidad,
-      porcentaje: porcentaje(cantidad, total),
-    };
-  });
-}
+import {
+  distribucionFija,
+  porcentaje,
+  redondear,
+  PRIORIDAD_ETIQUETAS,
+  PRIORIDAD_ORDEN,
+  TIPO_ETIQUETAS,
+  TIPO_ORDEN,
+} from '../services/distribuciones.js';
 
 function distribucionZonas(
   pedidos: PedidoComparativaDatos[],

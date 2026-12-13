@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useAuth } from './features/auth/context/AuthContext';
 import { AuthProvider } from './features/auth/context/AuthProvider';
 import { Login } from './features/auth/pages/Login/Login';
+import { Landing } from './features/landing/pages/Landing/Landing';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { RoleRoute } from './components/RoleRoute';
 import { Home } from './features/dashboard/pages/Home/Home';
@@ -16,6 +17,7 @@ import { ReportesPage } from './features/reportes/pages/ReportesPage/ReportesPag
 import { ComparativaRutas } from './features/reportes/pages/ComparativaRutas';
 import { FlotasList } from './features/flotas/pages/FlotasList/FlotasList';
 import { VehiculosList } from './features/vehiculos/pages/VehiculosList/VehiculosList';
+import { UsuariosList } from './features/usuarios/pages/UsuariosList/UsuariosList';
 
 /**
  * Route wrapper that only allows access to authenticated users.
@@ -47,6 +49,15 @@ function PublicRoute({ children }: { children: ReactNode }) {
 function AppRoutes() {
   return (
     <Routes>
+      <Route
+        path="/"
+        element={
+          <PublicRoute>
+            <Landing />
+          </PublicRoute>
+        }
+      />
+
       <Route
         path="/login"
         element={
@@ -108,7 +119,7 @@ function AppRoutes() {
         <Route
           path="/dashboard/reprogramaciones"
           element={
-            <RoleRoute allowedRoles={['logistico', 'repartidor']}>
+            <RoleRoute allowedRoles={['logistico', 'repartidor', 'admin']}>
               <ReprogramacionesPage />
             </RoleRoute>
           }
@@ -149,13 +160,13 @@ function AppRoutes() {
           path="/dashboard/usuarios"
           element={
             <RoleRoute allowedRoles={['admin']}>
-              <div>Página de Usuarios (por implementar)</div>
+              <UsuariosList />
             </RoleRoute>
           }
         />
       </Route>
 
-      <Route path="*" element={<Navigate to="/login" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

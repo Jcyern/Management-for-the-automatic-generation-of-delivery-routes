@@ -15,6 +15,10 @@ import type { CentroPedidoPort } from '../ports/CentroPedidoPort.js';
 import type { GeocodificacionPort } from '../ports/GeocodificacionPort.js';
 import type { PedidoRepositoryPort } from '../ports/PedidoRepositoryPort.js';
 import { PedidoCentroPolicy } from '../services/PedidoCentroPolicy.js';
+import {
+  normalizarTextoPedido,
+  truncarAMinuto,
+} from '../services/PedidoDuplicadoPolicy.js';
 import { PedidoUbicacionPolicy } from '../services/PedidoUbicacionPolicy.js';
 
 /**
@@ -65,24 +69,31 @@ export class ActualizarPedidoUseCase {
       contexto,
     );
 
-    const destinatario = input.destinatario?.trim();
-    const direccion = input.direccion?.trim();
+    const destinatario =
+      input.destinatario !== undefined
+        ? normalizarTextoPedido(input.destinatario)
+        : undefined;
+    const direccion =
+      input.direccion !== undefined
+        ? normalizarTextoPedido(input.direccion)
+        : undefined;
     const idCentro = input.idCentro ?? pedido.idCentro;
     const idZona = input.idZona ?? pedido.idZona;
-    const fechaPrevista = input.fechaPrevista ?? pedido.fechaPrevista;
+    const tipoEntrega = input.tipoEntrega ?? pedido.tipoEntrega ?? 'paqueteria';
+    const prioridad = input.prioridad ?? pedido.prioridad ?? 'baja';
+    const fechaBase = input.fechaPrevista ?? pedido.fechaPrevista;
+    const fechaPrevista = fechaBase ? truncarAMinuto(fechaBase) : null;
 
     const cambios: CambiosPedido = {
-      ...(input.prioridad !== undefined ? { prioridad: input.prioridad } : {}),
-      ...(input.tipoEntrega !== undefined
-        ? { tipoEntrega: input.tipoEntrega }
-        : {}),
+      ...(input.prioridad !== undefined ? { prioridad } : {}),
+      ...(input.tipoEntrega !== undefined ? { tipoEntrega } : {}),
       ...(destinatario !== undefined ? { destinatario } : {}),
       ...(input.idCentro !== undefined ? { idCentro: input.idCentro } : {}),
       ...(input.idZona !== undefined ? { idZona: input.idZona } : {}),
       ...(input.idParada !== undefined ? { idParada: input.idParada } : {}),
       ...(input.idRuta !== undefined ? { idRuta: input.idRuta } : {}),
       ...(input.fechaPrevista !== undefined
-        ? { fechaPrevista: input.fechaPrevista }
+        ? { fechaPrevista: truncarAMinuto(input.fechaPrevista) }
         : {}),
       ...(input.estado !== undefined ? { estado: input.estado } : {}),
     };
@@ -91,8 +102,11 @@ export class ActualizarPedidoUseCase {
       const duplicado = await this.repo.findDuplicate({
         idCentro,
         idZona,
-        direccion: direccion ?? pedido.direccion,
-        destinatario: destinatario ?? pedido.destinatario,
+        direccion: direccion ?? normalizarTextoPedido(pedido.direccion),
+        destinatario:
+          destinatario ?? normalizarTextoPedido(pedido.destinatario),
+        tipoEntrega,
+        prioridad,
         fechaPrevista,
       });
 

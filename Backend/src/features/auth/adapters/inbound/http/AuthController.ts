@@ -1,4 +1,6 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post, Req } from '@nestjs/common';
+import type { AuthenticatedRequest } from '../../../../../shared/adapters/inbound/http/AuthenticatedRequest.js';
+import { PresenciaService } from '../../../../../presencia/presencia.service.js';
 import { RolEfectivo } from '../../../domain/RolEfectivo.js';
 import { LoginUseCase } from '../../../application/use-cases/LoginUseCase.js';
 import { RegisterUseCase } from '../../../application/use-cases/RegisterUseCase.js';
@@ -14,6 +16,7 @@ export class AuthController {
   constructor(
     private readonly loginUseCase: LoginUseCase,
     private readonly registerUseCase: RegisterUseCase,
+    private readonly presencia: PresenciaService,
   ) {}
 
   @Public()
@@ -47,6 +50,18 @@ export class AuthController {
         ? { centrosValidarIds: dto.centrosValidarIds }
         : {}),
     });
+  }
+
+  /**
+   * Marks the authenticated user as disconnected.
+   *
+   * The token itself is stateless; the presence mark is what the user list
+   * reads, so removing it makes the status change immediately.
+   */
+  @Post('logout')
+  @HttpCode(204)
+  async logout(@Req() req: AuthenticatedRequest): Promise<void> {
+    await this.presencia.marcarDesconectado(req.user.userId);
   }
 }
 
