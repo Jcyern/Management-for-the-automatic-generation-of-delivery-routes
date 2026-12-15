@@ -18,6 +18,7 @@ import {
 } from '../../components/ReportCharts';
 import { ReportesFiltersBar } from '../../components/ReportesFiltersBar';
 import { reportesService } from '../../services/reportesService';
+import { filtrarSinClasificar } from '../../utils/fechasReporte';
 import type {
   ComparacionReprogramadorReporte,
   DistribucionReporte,
@@ -603,6 +604,8 @@ export function ReportesPage() {
         );
       }
 
+      const porTipoFiltrado = filtrarSinClasificar(data.reporte.porTipo);
+
       return (
         <div className="reportes-distribucion">
           <div className="reportes-summary-card">
@@ -618,7 +621,7 @@ export function ReportesPage() {
             <h2>Por tipo de entrega</h2>
             <DataTable
               columns={TIPO_COLUMNS}
-              data={data.reporte.porTipo}
+              data={porTipoFiltrado}
               getRowId={(fila) => fila.etiqueta}
               emptyMessage="No hay datos para este reporte."
               ariaLabel="Pedidos por tipo de entrega"
@@ -713,6 +716,10 @@ export function ReportesPage() {
     }
 
     if (data.tipo === 'pedidos') {
+      const reporteFiltrado = data.reporte
+        ? { ...data.reporte, porTipo: filtrarSinClasificar(data.reporte.porTipo) }
+        : null;
+
       return (
         <div className="reportes-distribucion">
           <div className="reportes-summary-card">
@@ -724,7 +731,7 @@ export function ReportesPage() {
               Tasa de incumplimiento: {data.reporte.tasaIncumplimiento.toFixed(2)}%
             </span>
           </div>
-          <PedidosPorTipoUrgenciaCharts data={data.reporte} isLoading={isLoading} />
+          <PedidosPorTipoUrgenciaCharts data={reporteFiltrado} isLoading={isLoading} />
         </div>
       );
     }
@@ -951,7 +958,7 @@ export function ReportesPage() {
                 <h3>Por tipo de entrega</h3>
                 <DataTable
                   columns={TIPO_COLUMNS}
-                  data={exportAllData.pedidos.porTipo}
+                  data={filtrarSinClasificar(exportAllData.pedidos.porTipo)}
                   getRowId={(fila) => fila.etiqueta}
                   emptyMessage="No hay datos para este reporte."
                 />
@@ -1014,7 +1021,7 @@ export function ReportesPage() {
                   <strong className="reportes-summary-value">{exportAllData.pedidos.totalPedidos}</strong>
                   <span className="reportes-summary-meta">Tasa de incumplimiento: {exportAllData.pedidos.tasaIncumplimiento.toFixed(2)}%</span>
                 </div>
-                <PedidosPorTipoUrgenciaCharts data={exportAllData.pedidos} isLoading={false} />
+                <PedidosPorTipoUrgenciaCharts data={{ ...exportAllData.pedidos, porTipo: filtrarSinClasificar(exportAllData.pedidos.porTipo) }} isLoading={false} />
               </section>
               <section className="reportes-export-section">
                 <TopIncumplimientoChart

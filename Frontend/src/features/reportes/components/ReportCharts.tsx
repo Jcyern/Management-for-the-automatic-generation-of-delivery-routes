@@ -17,6 +17,7 @@ import {
   CHART_AXIS_PROPS,
   CHART_TOOLTIP_STYLE,
 } from '../constants/chartColors';
+import { filtrarSinClasificar } from '../utils/fechasReporte';
 import type {
   ComparacionReprogramadorReporte,
   DistribucionReporte,
@@ -137,7 +138,7 @@ export function PedidosPorTipoUrgenciaCharts({
   data: PedidosPorTipoUrgenciaReporte | null;
   isLoading: boolean;
 }) {
-  const porTipo = aFilas(data?.porTipo ?? []);
+  const porTipo = aFilas(filtrarSinClasificar(data?.porTipo ?? []));
   const porPrioridad = aFilas(data?.porPrioridad ?? []);
   const vacio = !data || data.totalPedidos === 0;
 
@@ -145,7 +146,7 @@ export function PedidosPorTipoUrgenciaCharts({
     <div className="reportes-charts-grid">
       <ChartContainer
         title="Pedidos por tipo de entrega"
-        subtitle="Pedidos únicos del periodo agrupados por tipo."
+        subtitle="Pedidos únicos del periodo agrupados por tipo (sin 'Sin clasificar')."
         isLoading={isLoading}
         isEmpty={vacio}
       >
