@@ -146,7 +146,7 @@ export function PedidosPorTipoUrgenciaCharts({
     <div className="reportes-charts-grid">
       <ChartContainer
         title="Pedidos por tipo de entrega"
-        subtitle="Pedidos únicos del periodo agrupados por tipo (sin 'Sin clasificar')."
+        subtitle="Pedidos únicos del periodo agrupados por tipo."
         isLoading={isLoading}
         isEmpty={vacio}
       >
