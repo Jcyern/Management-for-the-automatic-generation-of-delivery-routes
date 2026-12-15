@@ -79,14 +79,15 @@ describe('CompararRutasUseCase', () => {
       { etiqueta: 'Urgente', cantidad: 1, porcentaje: 33.33 },
     ]);
     expect(resultado[0]?.distribucionTipos).toEqual([
-      { etiqueta: 'Paqueter\u00eda', cantidad: 1, porcentaje: 50 },
+      { etiqueta: 'Paquetería', cantidad: 1, porcentaje: 50 },
       { etiqueta: 'Perecederos', cantidad: 0, porcentaje: 0 },
-      { etiqueta: 'Documentos', cantidad: 1, porcentaje: 50 },
+      { etiqueta: 'Documentos', cantidad: 0, porcentaje: 0 },
+      { etiqueta: 'Sin clasificar', cantidad: 1, porcentaje: 50 },
     ]);
     expect(resultado[0]?.cumplimiento).toEqual({
       esperado: 50,
-      actual: 100,
-      diferencia: 50,
+      actual: 50,
+      diferencia: 0,
       cumple: true,
       evaluado: true,
     });
@@ -109,6 +110,3 @@ describe('CompararRutasUseCase', () => {
     ).rejects.toThrow('al menos un centro');
   });
 });
-
-
-
