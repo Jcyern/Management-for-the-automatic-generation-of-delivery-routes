@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { RolEfectivo } from '../../../auth/domain/RolEfectivo.js';
+import type { PedidoGeneracion } from '../../domain/ruta.types.js';
 import type { RutaDetalleReadModel } from '../../domain/ruta.types.js';
 import type { ActualizarRutaInput } from '../dto/RutaDtos.js';
 import { aRutaDetalleOutput } from '../mappers/RutaResponseMapper.js';
@@ -48,6 +49,29 @@ export class ActualizarRutaUseCase {
           `El reporte ${idReporte} ya está asignado a la ruta ${rutaConReporte.id}.`,
         );
       }
+    }
+
+    // Validar que si se actualizan pedidos, todos pertenezcan al mismo centro
+    if (pedidosIds !== undefined && pedidosIds.length > 0) {
+      const pedidos = await this.repo.buscarPedidosParaGeneracion(pedidosIds);
+      if (pedidos.length !== pedidosIds.length) {
+        const encontrados = new Set(pedidos.map((p) => p.id));
+        const faltantes = pedidosIds.filter((pid) => !encontrados.has(pid));
+        throw new BadRequestException(`Pedidos no encontrados: ${faltantes.join(', ')}.`);
+      }
+
+      const centros = [...new Set(pedidos.map((p) => p.idCentro))];
+      if (centros.length !== 1) {
+        throw new BadRequestException(
+          'No se pueden mezclar pedidos de diferentes centros de distribución en una misma ruta.',
+        );
+      }
+      // Verificar que el centro coincida con el centro original de la ruta
+      // (opcional: podrías querer permitir cambiar el centro si todos los pedidos son del nuevo centro)
+      // const centroActual = await this.repo.obtenerCentroDeRuta(id);
+      // if (centroActual && centroActual !== centros[0]) {
+      //   throw new BadRequestException('No se puede cambiar el centro de la ruta.');
+      // }
     }
 
     const actualizada = await this.repo.actualizar(id, {
