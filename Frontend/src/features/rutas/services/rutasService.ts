@@ -80,13 +80,13 @@ export const rutasService = {
   /**
    * Retrieves the delivery drivers available for route assignment.
    *
-   * @returns The drivers registered in the system.
+   * @returns The drivers registered in the system with their centers.
    */
   async getRepartidores(): Promise<RepartidorOption[]> {
-    const data = await request<Array<{ idUser: number; nombre: string }>>(
+    const data = await request<Array<{ idUser: number; nombre: string; centros: { id: number; nombre: string }[] }>>(
       '/repartidor',
     );
-    return data.map(({ idUser, nombre }) => ({ idUser, nombre }));
+    return data.map(({ idUser, nombre, centros }) => ({ idUser, nombre, centros }));
   },
 
   /**

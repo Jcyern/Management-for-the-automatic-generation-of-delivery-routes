@@ -148,6 +148,7 @@ export interface Ruta {
 export interface RepartidorOption {
   idUser: number;
   nombre: string;
+  centros: { id: number; nombre: string }[];
 }
 
 /** Payload accepted by the route assignment endpoint. */

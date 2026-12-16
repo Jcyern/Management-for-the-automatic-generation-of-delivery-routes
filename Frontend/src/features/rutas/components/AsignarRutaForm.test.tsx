@@ -34,7 +34,7 @@ const ruta: Ruta = {
   cantidadTotalPedidos: 3,
   proporcionPedidosTipoEntrega: 100,
   idLogistico: 2,
-  pedidos: [],
+  pedidos: [{ id: 1, idCentro: 1 }],
   zonasCubiertas: [],
   asignada: null,
   validada: null,
@@ -45,7 +45,7 @@ describe('AsignarRutaForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(rutasService.getRepartidores).mockResolvedValue([
-      { idUser: 5, nombre: 'Luis Gómez' },
+      { idUser: 5, nombre: 'Luis Gómez', centros: [{ id: 1, nombre: 'Centro Test' }] },
     ]);
   });
 

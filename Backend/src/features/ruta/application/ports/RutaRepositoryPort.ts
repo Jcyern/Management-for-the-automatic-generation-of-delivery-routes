@@ -134,4 +134,5 @@ export interface RutaRepositoryPort {
   usuarioAutorizadoEnCentro(idCentro: number, userId: number): Promise<boolean>;
   listarPorCentro(idCentro: number): Promise<RutaResumenReadModel[]>;
   listarMisRutas(idRepartidor: number): Promise<RutaDetalleReadModel[]>;
+  obtenerCentroDeRuta(idRuta: number): Promise<number | null>;
 }

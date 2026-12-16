@@ -24,10 +24,19 @@ function toLocalInputValue(date: Date): string {
 }
 
 /**
+ * Obtiene el centro de la ruta a partir del primer pedido.
+ */
+function obtenerCentroRuta(ruta: Ruta): number | null {
+  return ruta.pedidos[0]?.idCentro ?? null;
+}
+
+/**
  * Form that assigns a pending route to a delivery driver.
  *
  * The duplicate-assignment conflict is shown inside the form so the modal
  * remains open and the user can choose another driver or route.
+ *
+ * Only shows drivers that belong to the same distribution center as the route.
  */
 export function AsignarRutaForm({
   ruta,
@@ -44,6 +53,9 @@ export function AsignarRutaForm({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  // Obtener el centro de la ruta
+  const idCentroRuta = obtenerCentroRuta(ruta);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -53,7 +65,11 @@ export function AsignarRutaForm({
 
       try {
         const data = await rutasService.getRepartidores();
-        if (!cancelled) setRepartidores(data);
+        // Filtrar repartidores que pertenecen al centro de la ruta
+        const filtrados = data.filter((r) =>
+          r.centros.some((c) => c.id === idCentroRuta),
+        );
+        if (!cancelled) setRepartidores(filtrados);
       } catch (error) {
         if (!cancelled) {
           setLoadError(
@@ -72,7 +88,7 @@ export function AsignarRutaForm({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [idCentroRuta]);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -108,13 +124,22 @@ export function AsignarRutaForm({
     }
   };
 
+  // Obtener el nombre del centro para mostrarlo
+  const nombreCentro = ruta.pedidos[0] ? ` (Centro: ${ruta.pedidos[0].idCentro})` : '';
+
   return (
     <form className="ruta-edit-form" onSubmit={handleSubmit} noValidate>
       <p className="page-subtitle">
-        Asigna la ruta #{ruta.id} a un repartidor disponible.
+        Asigna la ruta #{ruta.id} a un repartidor disponible{nombreCentro}.
       </p>
 
       {loadError && <div className="alert-error">{loadError}</div>}
+
+      {repartidores.length === 0 && !isLoadingRepartidores && (
+        <div className="alert-error">
+          No hay repartidores disponibles en el centro de esta ruta.
+        </div>
+      )}
 
       <div className="form-group">
         <label htmlFor="asignar-repartidor">Repartidor</label>
@@ -125,12 +150,14 @@ export function AsignarRutaForm({
             setIdRepartidor(event.target.value);
             setSubmitError(null);
           }}
-          disabled={isSubmitting || isLoadingRepartidores}
+          disabled={isSubmitting || isLoadingRepartidores || repartidores.length === 0}
           required
         >
           <option value="">
             {isLoadingRepartidores
               ? 'Cargando repartidores...'
+              : repartidores.length === 0
+              ? 'No hay repartidores en este centro'
               : 'Seleccione un repartidor'}
           </option>
           {repartidores.map((repartidor) => (

@@ -27,12 +27,19 @@ export const DRIVER_HAS_ACTIVE_ROUTE_MESSAGE =
 export const VEHICLE_NOT_IN_DRIVER_FLEET_MESSAGE =
   'El vehículo asignado a la ruta no pertenece a la flota del repartidor.';
 
+/** Message returned when the driver doesn't belong to the route's center. */
+export const DRIVER_NOT_IN_ROUTE_CENTER_MESSAGE =
+  'El repartidor no pertenece al centro de distribución de esta ruta.';
+
 /**
  * Assigns a pending route to a delivery driver after enforcing assignment
  * uniqueness at the route and driver level.
  *
  * When the route already has a programmed vehicle, it must belong to the
  * driver's fleet so a driver can never drive a vehicle from another fleet.
+ *
+ * Also validates that the driver belongs to the same distribution center
+ * as the route's orders.
  */
 export class AsignarRutaUseCase {
   constructor(
@@ -66,6 +73,21 @@ export class AsignarRutaUseCase {
           ? ROUTE_ALREADY_ASSIGNED_MESSAGE
           : ROUTE_ASSIGNED_TO_OTHER_DRIVER_MESSAGE,
       );
+    }
+
+    // Obtener el centro de la ruta (del primer pedido)
+    const idCentroRuta = await this.repo.obtenerCentroDeRuta(idRuta);
+    if (idCentroRuta === null) {
+      throw new BadRequestException('La ruta no tiene pedidos asociados.');
+    }
+
+    // Verificar que el repartidor pertenece a ese centro
+    const repartidorEnCentro = await this.repo.usuarioAutorizadoEnCentro(
+      idCentroRuta,
+      input.idRepartidor,
+    );
+    if (!repartidorEnCentro) {
+      throw new BadRequestException(DRIVER_NOT_IN_ROUTE_CENTER_MESSAGE);
     }
 
     if (info.idVehiculo != null) {
