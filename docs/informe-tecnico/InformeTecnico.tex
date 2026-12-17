@@ -1,0 +1,2694 @@
+\begin{filecontents*}{referencias.bib}
+% --- Bibliografía base (añadir según necesitéis) ---
+
+@manual{nestjs,
+  title        = {NestJS Documentation},
+  author       = {{NestJS Team}},
+  year         = {2024},
+  url          = {https://docs.nestjs.com/},
+  note         = {Accedido: 2025}
+}
+
+@manual{prisma,
+  title        = {Prisma ORM Documentation},
+  author       = {{Prisma Team}},
+  year         = {2024},
+  url          = {https://www.prisma.io/docs/},
+  note         = {Accedido: 2025}
+}
+
+@manual{neo4j,
+  title        = {Neo4j Cypher Manual},
+  author       = {{Neo4j Team}},
+  year         = {2024},
+  url          = {https://neo4j.com/docs/cypher-manual/},
+  note         = {Accedido: 2025}
+}
+
+@manual{osrm,
+  title        = {OSRM Backend Documentation},
+  author       = {{Project OSRM}},
+  year         = {2024},
+  url          = {https://github.com/Project-OSRM/osrm-backend},
+  note         = {Accedido: 2025}
+}
+
+@manual{redis,
+  title        = {Redis Documentation},
+  author       = {{Redis Team}},
+  year         = {2024},
+  url          = {https://redis.io/documentation/},
+  note         = {Accedido: 2025}
+}
+
+@book{coulouris2011distributed,
+  title     = {Distributed Systems: Concepts and Design},
+  author    = {Coulouris, George and Dollimore, Jean and Kindberg, Tim and Blair, Gordon},
+  edition   = {5th},
+  year      = {2011},
+  publisher = {Addison-Wesley}
+}
+
+@article{hexagonal2005,
+  title   = {Ports and Adapters Architecture},
+  author  = {Cockburn, Alistair},
+  year    = {2005},
+  url     = {https://alistair.cockburn.us/hexagonal-architecture/}
+}
+\end{filecontents*}
+%===============================================================================
+% Informe Técnico --- Sistema de Gestión para la Generación Automática de Rutas de Entrega
+%===============================================================================
+% Compilación (desde la raíz del proyecto):
+%   cd docs/informe-tecnico
+%   pdflatex -interaction=nonstopmode InformeTecnico.tex
+%   (repetir 2-3 veces para resolver el índice y las referencias; o usar latexmk -pdf)
+% Limpieza: rm -f InformeTecnico.{aux,log,out,toc}   (o latexmk -c)
+%===============================================================================
+
+\documentclass[12pt,a4paper,oneside]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\AtBeginDocument{\shorthandoff{<>}}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{xurl}
+\usepackage{csquotes}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{tocloft}
+\usepackage{appendix}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,shapes.geometric,fit,backgrounds}
+
+%-------------------------------------------------------------------------------
+% Configuración de página
+%-------------------------------------------------------------------------------
+\geometry{left=3cm, right=2.5cm, top=2.5cm, bottom=2.5cm}
+\setlength{\parindent}{1.5em}
+\setlength{\parskip}{0.5em}
+\renewcommand{\baselinestretch}{1.15}
+
+%-------------------------------------------------------------------------------
+% Colores para código
+%-------------------------------------------------------------------------------
+\definecolor{codebg}{rgb}{0.95,0.95,0.95}
+\definecolor{keyword}{rgb}{0.13,0.29,0.53}
+\definecolor{comment}{rgb}{0.4,0.4,0.4}
+\definecolor{string}{rgb}{0.63,0.13,0.13}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    keywordstyle=\color{keyword},
+    commentstyle=\color{comment},
+    stringstyle=\color{string},
+    showstringspaces=false,
+    tabsize=2,
+    captionpos=b
+}
+
+\lstset{style=mystyle}
+
+%-------------------------------------------------------------------------------
+% Hipervínculos
+%-------------------------------------------------------------------------------
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    filecolor=black,
+    urlcolor=blue,
+    citecolor=black,
+    pdftitle={Informe Técnico - Generación Automática de Rutas de Entrega},
+    pdfauthor={Equipo Proyecto},
+    pdfsubject={Bases de Datos II / Ingeniería de Software}
+}
+
+%-------------------------------------------------------------------------------
+% Encabezados y pies de página
+%-------------------------------------------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\leftmark}
+\fancyhead[R]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+%-------------------------------------------------------------------------------
+% Formato de capítulos/secciones
+%-------------------------------------------------------------------------------
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries}{\chaptertitlename\ \thechapter}{20pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{-20pt}{20pt}
+
+%-------------------------------------------------------------------------------
+% Inicio del documento
+%-------------------------------------------------------------------------------
+\begin{document}
+
+% Portada
+% ===== portada =====
+\begin{titlepage}
+    \centering
+    \vspace*{1.2cm}
+
+    {\LARGE \textbf{UNIVERSIDAD DE LA HABANA}\par}
+    {\large Facultad de Matemática y Computación\par}
+    \vspace{1.2cm}
+
+    {\large Documento Técnico\par}
+    \vspace{0.4cm}
+    {\huge \textbf{Informe Técnico de Software}\par}
+    \vspace{1.2cm}
+
+    \begin{tabular}{@{}r@{\hspace{0.5cm}}l@{}}
+        \textbf{Proyecto:} & Sistema de Gestión para la Generación Automática de Rutas de Entrega v1.0.0 \\
+        \textbf{Organización:} & Universidad de La Habana, Facultad de Matemática y Computación \\
+        \textbf{Fecha:} & \today \\
+        \textbf{Clasificación:} & Público \\
+    \end{tabular}
+
+    \vspace{1.2cm}
+
+    {\large Asignaturas: Bases de Datos II \textbar\ Ingeniería de Software\par}
+    \vspace{0.8cm}
+
+    {\large \textbf{Equipo:}\par}
+    \vspace{0.3cm}
+    \begin{tabular}{ll}
+        \textit{Adrián Xavier Brioso Jurado} & \textit{C311} \\
+        \textit{Alejandro García Ruiz} & \textit{C312} \\
+        \textit{Ana Laura Hernández Cutiño} & \textit{C311} \\
+        \textit{Juan Carlos Yern Espinosa} & \textit{C311} \\
+        \textit{Laura Alonso Rivero} & \textit{C312}
+    \end{tabular}
+    \vspace{1cm}
+
+    {\large Curso 2026--2027\par}
+
+    \vfill
+
+    {\small Repositorio: \url{https://github.com/Jcyern/Management-for-the-automatic-generation-of-delivery-routes}\par}
+\end{titlepage}
+% ===== fin =====
+
+% Índice
+\tableofcontents
+\newpage
+
+% Control de versiones
+\chapter*{Control de Versiones}
+\addcontentsline{toc}{chapter}{Control de Versiones}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{1.5cm}p{2.1cm}p{2.0cm}p{9.0cm}}
+\toprule
+\textbf{Versión} & \textbf{Fecha} & \textbf{Autor} & \textbf{Descripción del cambio} \\
+\midrule
+0.1.0 & 20/09/2026 & Equipo & Creación inicial de la estructura del informe. \\
+0.2.0 & 15/12/2026 & Equipo & Arquitectura, datos, RBAC, Redis, Neo4j, OSRM y reportes. \\
+1.0.0 & 17/12/2026 & Equipo & Adaptación a la plantilla y verificación de compilación. \\
+\bottomrule
+\end{tabular}
+\caption{Historial de cambios del documento.}
+\end{table}
+
+\newpage
+
+% Resumen ejecutivo
+\chapter{Resumen Ejecutivo}
+\label{cap:resumen-ejecutivo}
+
+Este informe técnico describe el diseño e implementación de un sistema para la gestión y generación automática de rutas de entrega de última milla. El proyecto aborda la planificación manual de rutas, un proceso costoso y poco escalable que dificulta la trazabilidad, la asignación eficiente de recursos y la respuesta ante incidencias operativas.
+
+La solución integra un backend en NestJS con arquitectura hexagonal, un frontend web en React/Vite y un modelo de datos híbrido: PostgreSQL/Prisma para la persistencia transaccional, Neo4j para el grafo de zonas y costos inter-zona, Redis para estado operativo en tiempo real y OSRM para ruteo vial. El sistema implementa autenticación JWT con control de acceso por roles (Administrador, Supervisor, Logístico y Repartidor), generación y validación de rutas, ejecución de entregas por parada, reprogramaciones colaborativas y reportes operativos.
+
+Como resultado, se obtuvo una plataforma modular que cubre el ciclo completo de una ruta (creación, validación, asignación, ejecución y cierre), incorpora reglas de negocio clave como capacidad de vehículo y centro único por ruta, y cuenta con una suite de pruebas automatizadas en los módulos principales.
+
+\section{Objetivos cumplidos}
+\label{sec:objetivos-cumplidos}
+
+\begin{enumerate}
+    \item \textbf{Generación automática de rutas operativa:} el sistema genera rutas válidas (capacidad, centro único, coordenadas) con objetivo de diseño de $<3$ s para 50 pedidos y fallback a heurística local si OSRM no está disponible.
+    \item \textbf{Ciclo completo de la ruta:} creación, validación por supervisor, asignación, ejecución por repartidor y cierre, con trazabilidad de fechas y decisiones de negocio.
+    \item \textbf{Reprogramación colaborativa:} el repartidor solicita desde campo y el logístico resuelve; el historial queda persistido en la entidad \texttt{Reprogramar}.
+    \item \textbf{Estado en tiempo real:} Redis provee disponibilidad de repartidores y estado de paradas con TTL deslizante de 24 h.
+    \item \textbf{Reportes analíticos:} rendimiento por repartidor y flota, top de incumplimientos, comparativa de rutas y matriz tipo $\times$ urgencia.
+    \item \textbf{Arquitectura mantenible:} hexagonal + puertos/adaptadores + módulos NestJS; permite probar el dominio en aislamiento y sustituir adaptadores sin modificar casos de uso.
+    \item \textbf{Seguridad RBAC granular:} cuatro roles efectivos, guards globales y políticas de dominio, incluida la validación de centro único en creación y actualización de rutas.
+    \item \textbf{Calidad verificada:} 502 tests unitarios en backend (84 archivos; cobertura 86.63\% statements / 88.32\% líneas) y 186 tests en frontend (40 archivos). El E2E se limita a un smoke test de \texttt{GET /} y no hay CI/CD automatizado ni cobertura frontend medible con las dependencias actuales.
+\end{enumerate}
+
+\newpage
+
+%===============================================================================
+% CUERPO PRINCIPAL --- Capítulos 2 a 15 y anexos A, B y C
+%===============================================================================
+% ===== Capítulo 2: Alcance y Objetivos =====
+\chapter{Alcance y Objetivos}
+\label{cap:alcance-objetivos}
+
+\section{Propósito del sistema}
+\label{sec:proposito}
+
+\subsection{Contexto y problema}
+\label{sec:contexto}
+
+La \emph{última milla} representa el segmento más costoso y complejo de la cadena logística, concentrando hasta el 53\% del coste total de envío. La planificación manual de rutas ---basada en hojas de cálculo, conocimiento local del repartidor y comunicación por teléfono--- no escala: genera rutas subóptimas, baja visibilidad en tiempo real y alta tasa de entregas fallidas o reprogramadas.
+
+Este proyecto aborda la automatización de la generación, validación, ejecución y control de rutas de entrega urbana, integrando optimización con heurísticas de vecino más cercano y ruteo real (OSRM) sobre grafo vial, un modelo de datos híbrido (PostgreSQL, Neo4j y Redis), arquitectura hexagonal, control de acceso por roles y reportes operativos comparativos.
+
+\subsection{Visión general}
+\label{sec:vision-general}
+
+El sistema automatiza la generación, validación, asignación, ejecución y cierre de rutas de entrega de última milla. Resuelve la planificación manual basada en hojas de cálculo o mensajes informales, reduciendo el tiempo de armado de rutas, mejorando la trazabilidad de las decisiones y permitiendo responder con rapidez ante incidencias operativas. El sistema está pensado para centros de distribución urbanos con flotas propias o subcontratadas y repartidores que ejecutan la ruta desde una aplicación web responsive.
+
+\subsection{Objetivos}
+\label{sec:objetivos}
+
+\begin{enumerate}
+    \item \textbf{General:} desarrollar un sistema de gestión para la generación automática de rutas de entrega que reduzca el tiempo de planificación, aumente la tasa de entrega a tiempo y proporcione trazabilidad completa.
+    \item \textbf{Específicos:}
+    \begin{itemize}
+        \item Generar rutas óptimas respetando la capacidad del vehículo, el centro de distribución único y las zonas operativas.
+        \item Validar rutas por un supervisor antes de su ejecución, con flujo aprobado/rechazado y observaciones.
+        \item Ejecutar la ruta desde la interfaz del repartidor: inicio, entrega o fallo por parada, reprogramación y fin.
+        \item Consultar el estado en tiempo real (disponibilidad de repartidores y estado de paradas) mediante Redis.
+        \item Producir reportes comparativos de rendimiento por repartidor y flota, principales incumplimientos y distribución por tipo y urgencia.
+    \end{itemize}
+\end{enumerate}
+
+\section{Alcance del proyecto}
+\label{sec:alcance}
+
+\subsection{Alcance incluido}
+\label{sec:alcance-incluido}
+
+\begin{itemize}
+    \item Backend API REST en NestJS 12 y frontend web en React 19/Vite 8.
+    \item Gestión de usuarios, roles, centros de distribución, zonas, flotas, vehículos, repartidores y pedidos.
+    \item Generación automática de rutas mediante heurística de vecino más cercano con integración OSRM y fallback local.
+    \item Validación de rutas por supervisor y asignación a repartidores.
+    \item Ejecución de rutas con registro de entregas exitosas o fallidas por parada.
+    \item Reprogramación colaborativa entre repartidor y logístico.
+    \item Estado operativo en tiempo real en Redis y grafo de zonas/costos inter-zona en Neo4j.
+    \item Reportes operativos y exportación a PDF desde el frontend.
+    \item Autenticación JWT con control de acceso basado en roles (RBAC) y despliegue con Docker Compose.
+\end{itemize}
+
+\subsection{Alcance excluido}
+\label{sec:alcance-excluido}
+
+\begin{itemize}
+    \item Aplicación móvil nativa (la interfaz es web responsive, no PWA).
+    \item Optimización exacta del problema de ruteo de vehículos (\emph{Vehicle Routing Problem}, VRP) con programación lineal o branch-and-cut.
+    \item Integración con ERP externos, facturación o cobro.
+    \item Predicción de demanda con aprendizaje automático.
+    \item Inicio de sesión único corporativo (SAML/OIDC).
+    \item Orquestación con Kubernetes/Helm y despliegue multi-tenant.
+    \item Tráfico vial en tiempo real y cálculo dinámico de ETA con congestión.
+\end{itemize}
+
+\subsection{Supuestos y restricciones}
+\label{sec:supuestos-restricciones}
+
+\begin{description}
+    \item[Supuestos] Se dispone de pedidos con dirección o coordenadas válidas, flotas con capacidad conocida, conectividad para el frontend y cobertura de datos OpenStreetMap en las zonas operativas.
+    \item[Restricciones] El sistema está pensado para operación urbana; no integra tráfico en tiempo real, requiere preprocesamiento periódico del extracto OSRM y depende de la disponibilidad de PostgreSQL, Neo4j, Redis y OSRM. El despliegue actual de Docker Compose utiliza una instancia de cada servicio.
+\end{description}
+
+% ===== Capítulo 3: Requisitos del Sistema =====
+\chapter{Requisitos del Sistema}
+\label{cap:requisitos}
+
+\section{Requisitos funcionales}
+\label{sec:rf}
+
+La Tabla~\ref{tab:rf} presenta los requisitos funcionales con identificador de tres dígitos, prioridad (Crítica, Alta, Media) y criterios de aceptación verificables. La prioridad expresa el impacto en el flujo operativo principal y los criterios describen la condición observable que satisface el requisito; cuando una prueba no está implementada se indica en la matriz de trazabilidad (sección~\ref{sec:trazabilidad}).
+
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{p{1.35cm}p{4.55cm}p{1.8cm}p{6.1cm}}
+\caption{Requisitos funcionales del sistema.}
+\label{tab:rf}\\
+\toprule
+\textbf{ID} & \textbf{Descripción} & \textbf{Prioridad} & \textbf{Criterios de aceptación} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Descripción} & \textbf{Prioridad} & \textbf{Criterios de aceptación} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+RF-001 & Autenticación JWT con roles (Administrador, Supervisor, Logístico, Repartidor). & Crítica & Un login válido devuelve \texttt{user} y \texttt{access\_token}; credenciales inválidas producen 401; los endpoints protegidos rechazan peticiones sin token con 401; el token expira en 1 día; logout responde 204. \\
+RF-002 & CRUD de centros de distribución con nombre, coordenadas y programa logístico. & Alta & El Administrador crea, consulta, actualiza y elimina centros; las coordenadas se resuelven o persisten; un rol no autorizado recibe 403; las asignaciones de coordinadores se consultan y modifican. \\
+RF-003 & CRUD de zonas y matriz de costos inter-zona (distancia/tiempo) en Neo4j. & Alta & El Administrador crea, actualiza y elimina zonas sincronizadas con Neo4j; las consultas de camino más corto, rutas alternativas y matriz de costos devuelven resultados coherentes con las aristas cargadas. \\
+RF-004 & CRUD de flotas, vehículos (capacidad) y repartidores, con asignación a centro y flota. & Alta & Se crean y actualizan flotas, vehículos y repartidores; un vehículo requiere capacidad positiva; un repartidor queda asociado a una flota y a sus centros; los roles autorizados pueden gestionarlos. \\
+RF-005 & Ingreso y clasificación de pedidos: zona, tipo, prioridad, coordenadas y fecha prevista. & Crítica & \texttt{POST /order} acepta los campos obligatorios, completa coordenadas por geocodificación si faltan y persiste el pedido con tipo, prioridad y fecha prevista; duplicados y fechas inválidas se rechazan con 400/409. \\
+RF-006 & La generación de ruta debe asociar paradas a los pedidos para su ejecución automática. & Crítica & La ruta se persiste en una transacción con paradas ordenadas; cada parada queda asociada a su pedido y \texttt{Pedido.idParada} se actualiza; no quedan paradas huérfanas ni pedidos parcialmente asociados. \\
+RF-007 & Clasificar pedidos por zona, tipo de entrega y prioridad (Urgente/Media/Baja). & Alta & Los pedidos almacenan valores válidos de \texttt{TipoPedido} y \texttt{Prioridad}; los filtros y reportes agrupan por tipo y prioridad sin errores. \\
+RF-008 & Generar ruta con selección de pedidos, vehículo, fecha y criterio (distancia/tiempo). & Crítica & \texttt{POST /ruta} valida las entradas y devuelve una ruta con paradas ordenadas, distancia y tiempo por tramo; si OSRM falla o está deshabilitado se usa la heurística local; el criterio elegido cambia el orden cuando los costos difieren. \\
+RF-009 & Validar ruta: el supervisor aprueba o rechaza con observaciones. & Crítica & Solo el Supervisor accede a \texttt{PUT /ruta/:id/validar}; se persiste \texttt{Validar.aprobadoRechazado}, fecha y observaciones; una ruta rechazada no puede iniciarse; otro rol recibe 403. \\
+RF-010 & Asignar ruta a un repartidor (solo Logístico o Administrador). & Crítica & \texttt{PUT /ruta/:id/asignar} registra una única asignación con fecha; el repartidor ve la ruta en \texttt{GET /ruta/mis-rutas}; roles no autorizados reciben 403. \\
+RF-011 & Ejecutar ruta: iniciar, registrar entrega o fallo por parada y terminar. & Crítica & Solo el repartidor asignado inicia y termina la ruta; el estado transita \texttt{Pendiente} $\rightarrow$ \texttt{En\_Curso} $\rightarrow$ \texttt{Terminada}; cada parada queda \texttt{Visitada} o \texttt{Fallida} y se actualiza Redis y PostgreSQL. \\
+RF-012 & Listar rutas por centro de distribución. & Alta & \texttt{GET /ruta/centro/:idCentro} devuelve las rutas del centro para roles autorizados y respeta el filtro de centro sin exponer rutas de otros centros. \\
+RF-013 & Consultar estado en tiempo real: disponibilidad de repartidores y estado de paradas (Redis). & Alta & Las operaciones de disponibilidad y de estado de paradas escriben y leen las claves Redis esperadas; el TTL de 24 h se renueva en cada actualización del hash; el estado reflejado es consistente tras iniciar, entregar o reprogramar una parada. \\
+RF-014 & Reprogramación colaborativa: el repartidor solicita, el logístico resuelve y se notifica el resultado. & Alta & \texttt{POST /reprogramaciones/parada} crea la solicitud (solo Repartidor); \texttt{PUT /reprogramaciones/:id} la resuelve (Logístico o Administrador) registrando resultado y fechas; la solicitud y el resultado son visibles en las bandejas de ambos roles. \\
+RF-015 & Reportes: rendimiento por repartidor/flota, top de incumplimientos y distribución por tipo/urgencia. & Alta & \texttt{GET /reportes/rendimiento-repartidores}, \texttt{/top-incumplimiento} y \texttt{/pedidos-por-tipo-urgencia} devuelven métricas agregadas para los filtros de centro y fechas; los roles Administrador y Supervisor reciben 200 y el resto 403. \\
+RF-016 & Geocodificación automática de direcciones (Nominatim + caché). & Media & Si el pedido o centro no trae coordenadas, el sistema consulta Nominatim, normaliza la dirección y guarda el resultado en \texttt{GeocodingCache}; una dirección repetida usa la caché; con \texttt{GEO\_ESTRICTO=true} un fallo devuelve 422. \\
+RF-017 & Capacidad de vehículo: no generar ruta si la cantidad de pedidos supera la capacidad. & Crítica & Si \texttt{pedidos.length > vehiculo.capacidad}, la operación devuelve 400 con error de regla de negocio y no persiste ruta ni paradas. \\
+RF-018 & Un solo centro por ruta (validación en generación y actualización). & Crítica & Si el conjunto de \texttt{idCentro} de los pedidos tiene más de un valor, tanto la generación como la actualización devuelven 400 y no modifican las rutas existentes. \\
+RF-019 & Comparar reprogramaciones de repartidores frente al promedio de la flota. & Media & \texttt{GET /reportes/comparacion-reprogramadores} devuelve por repartidor \texttt{tasaPropia}, \texttt{tasaFlota}, \texttt{diferencia} y \texttt{nRutas}, calculados sobre los mismos centros y período; sin datos devuelve una respuesta vacía controlada. \\
+\end{longtable}
+\normalsize
+
+\section{Requisitos no funcionales}
+\label{sec:rnf}
+
+Los requisitos no funcionales se clasifican según las categorías de calidad de ISO/IEC 25010 \cite{iso25010}. La columna \emph{Métrica objetivo} distingue explícitamente entre valores medidos y objetivos de diseño no medidos.
+
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{p{1.4cm}p{2.3cm}p{6.4cm}p{4.0cm}}
+\caption{Requisitos no funcionales y métricas objetivo.}
+\label{tab:rnf}\\
+\toprule
+\textbf{ID} & \textbf{Categoría} & \textbf{Descripción} & \textbf{Métrica objetivo} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Categoría} & \textbf{Descripción} & \textbf{Métrica objetivo} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+RNF-01 & Rendimiento & Generación de ruta y consulta de estado operativo con baja latencia. & Objetivo de diseño no medido: generación $<3$ s hasta 50 pedidos; consulta de estado en Redis $<100$ ms. \\
+RNF-02 & Fiabilidad & Disponibilidad operativa del servicio durante la jornada de reparto. & Objetivo operativo propuesto no medido: 99.5\% de uptime; sin monitorización configurada en el repositorio. \\
+RNF-03 & Seguridad & Autenticación JWT HS256 con expiración de 1 día (sin refresh token), bcryptjs con 12 rondas, CORS abierto (\texttt{app.enableCors()}), sin Helmet ni rate limiting; \texttt{JWT\_SECRET} obligatorio en producción. & 100\% de endpoints protegidos por \texttt{JwtAuthGuard} salvo los marcados \texttt{@Public()}; contraseñas con hash de 12 rondas; 0 secretos versionados; brechas conocidas documentadas en el capítulo~\ref{cap:seguridad}. \\
+RNF-04 & Mantenibilidad & Trazabilidad de cambios y baja lógica: fechas de negocio en entidades (\texttt{fechaRealizacion}, \texttt{fechaEntrega}, \texttt{fechaSolicitada}) y soft delete en \texttt{Usuario} (\texttt{eliminadoEn}); sin logging estructurado ni auditoría transversal. & 100\% de entidades operativas con fechas de negocio; soft delete en \texttt{Usuario}; brecha: sin auditoría \texttt{createdAt/updatedAt} ni logs estructurados. \\
+RNF-05 & Escalabilidad & Backend sin sesión en servidor (JWT stateless); instancias únicas de PostgreSQL, Neo4j y Redis en Docker Compose; réplicas previstas como evolución. & Backend replicable horizontalmente; objetivo de prueba planificada: 100 repartidores concurrentes actualizando paradas; el Compose actual no escala horizontalmente. \\
+RNF-06 & Usabilidad & Interfaz web responsive; no es PWA (sin manifest ni service worker). & Operable en navegadores modernos con ancho desde 360 px; WCAG 2.1 AA como objetivo de mejora no auditado (sección~\ref{sec:roadmap}). \\
+RNF-07 & Mantenibilidad & Arquitectura hexagonal, suite unitaria backend/frontend y análisis estático local; sin CI automatizado; cobertura frontend no medible con las dependencias actuales. & Cobertura backend medida: 86.63\% statements / 88.32\% líneas; 502 tests backend y 186 tests frontend en verde (17/12/2026); CI pendiente. \\
+\end{longtable}
+\normalsize
+
+\section{Requisitos de entorno}
+\label{sec:entorno}
+
+La Tabla~\ref{tab:entornos} resume los entornos de desarrollo, QA/evaluación y producción. No existe un entorno de \emph{staging} dedicado ni infraestructura de producción implementada en el repositorio: la columna de producción es una propuesta de despliegue y QA corresponde al entorno local con Docker Compose usado para evaluación.
+
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{table}[H]
+\centering
+\begin{tabular}{p{2.3cm}p{3.3cm}p{3.3cm}p{4.3cm}}
+\toprule
+\textbf{Componente} & \textbf{Desarrollo} & \textbf{QA / Evaluación} & \textbf{Producción (propuesta)} \\
+\midrule
+Backend & Node.js local / \texttt{dist/main.js} & Docker Compose & Imagen Docker / orquestador \\
+Base de datos & PostgreSQL local o Neon & PostgreSQL en Compose & PostgreSQL administrado \\
+Grafo & Neo4j local & Neo4j en Compose & Neo4j administrado \\
+Estado operativo & Redis local & Redis en Compose & Redis Cluster/Sentinel \\
+Ruteo & OSRM local (puerto 5000) & OSRM en Compose & Servicio de ruteo dedicado \\
+Frontend & Vite dev server (5173) & Contenedor nginx:alpine & CDN o nginx con TLS \\
+Red & \texttt{localhost} / IP WSL & LAN local & HTTPS + WAF \\
+\bottomrule
+\end{tabular}
+\caption{Requisitos por entorno. Las columnas de QA y producción son propuestas; solo desarrollo y evaluación local fueron ejercitados.}
+\label{tab:entornos}
+\end{table}
+\normalsize
+
+\section{Matriz de trazabilidad de requisitos}
+\label{sec:trazabilidad}
+
+La matriz de la Tabla~\ref{tab:trazabilidad} cubre los 19 requisitos funcionales y los 7 requisitos no funcionales. Cada fila referencia un caso de uso, el componente responsable y un caso de prueba \texttt{TP-XXX}; cuando existe un archivo de pruebas real se indica entre paréntesis y cuando la prueba está planificada o es parcial se señala de forma explícita. Los casos de prueba \texttt{TP-001} a \texttt{TP-019} se corresponden con los requisitos funcionales, y \texttt{TP-020} a \texttt{TP-026} con los no funcionales.
+
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begingroup
+\let\texttt\path
+\begin{longtable}{p{1.3cm}p{3.4cm}p{1.3cm}p{3.2cm}p{4.7cm}}
+\caption{Matriz de trazabilidad completa de requisitos.}
+\label{tab:trazabilidad}\\
+\toprule
+\textbf{ID Req} & \textbf{Descripción} & \textbf{Caso de uso} & \textbf{Componente} & \textbf{Caso de prueba (TP-XXX)} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID Req} & \textbf{Descripción} & \textbf{Caso de uso} & \textbf{Componente} & \textbf{Caso de prueba (TP-XXX)} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+RF-001 & Autenticación JWT con roles & UC-01 & \texttt{AuthModule}, \texttt{JwtAuthGuard}, \texttt{RolesGuard} & TP-001: \texttt{LoginUseCase.spec.ts}, \texttt{RolesGuard.spec.ts} (implementado) \\
+RF-002 & CRUD de centros de distribución & UC-02 & \texttt{CentroHexModule} & TP-002: \texttt{CrearCentroUseCase.spec.ts}, \texttt{ActualizarCentroUseCase.spec.ts} (implementado) \\
+RF-003 & CRUD de zonas y costos inter-zona & UC-03 & \texttt{ZonaHexModule}, \texttt{Neo4jGrafoRepository} & TP-003: \texttt{ZonaUseCases.spec.ts}, \texttt{Neo4jGrafoRepository.spec.ts} (implementado) \\
+RF-004 & CRUD de flotas, vehículos y repartidores & UC-04 & \texttt{FlotaHexModule}, \texttt{VehiculoHexModule} & TP-004: \texttt{CrearFlotaUseCase.spec.ts}, \texttt{CrearVehiculoUseCase.spec.ts} (implementado) \\
+RF-005 & Ingreso y clasificación de pedidos & UC-05 & \texttt{PedidoHexModule}, \texttt{GeocodingAdapter} & TP-005: \texttt{CrearPedidoUseCase.spec.ts}, \texttt{geocoding.service.spec.ts} (implementado) \\
+RF-006 & Asociación automática de paradas a pedidos & UC-06 & \texttt{GenerarRutaUseCase}, \texttt{PrismaRutaRepository} & TP-006: \texttt{GenerarRutaUseCase.spec.ts} (implementado) \\
+RF-007 & Clasificación por zona, tipo y prioridad & UC-05 & \texttt{PedidoHexModule}, \texttt{Pedido} & TP-007: \texttt{Pedido.spec.ts}, \texttt{CrearPedidoUseCase.spec.ts} (implementado) \\
+RF-008 & Generación de ruta por criterio distancia/tiempo & UC-06 & \texttt{PlanificadorRutas}, \texttt{OsrmRuteoAdapter} & TP-008: \texttt{PlanificadorRutas.spec.ts}, \texttt{OsrmRuteoAdapter.spec.ts} (implementado) \\
+RF-009 & Validación de ruta por supervisor & UC-07 & \texttt{ValidarRutaUseCase} & TP-009: \texttt{ValidarRutaUseCase.spec.ts} (unitario; sin E2E de flujo) \\
+RF-010 & Asignación de ruta a repartidor & UC-08 & \texttt{RutaHexModule}, \texttt{RutaController} & TP-010: \texttt{RutaUseCases.spec.ts} (unitario; sin E2E de flujo) \\
+RF-011 & Ejecución de entregas por parada & UC-09 & \texttt{RutaUseCases}, \texttt{RegistrarEntregaUseCase} & TP-011: \texttt{RutaUseCases.spec.ts}, \texttt{RegistrarEntregaUseCase.spec.ts} (implementado) \\
+RF-012 & Listado de rutas por centro & UC-11 & \texttt{RutaHexModule}, \texttt{RutaController} & TP-012: \texttt{RutaController.spec.ts}, \texttt{ListarCentrosPedidoUseCase.spec.ts} (parcial) \\
+RF-013 & Estado en tiempo real en Redis & UC-11 & \texttt{TiempoRealService}, \texttt{RedisModule} & TP-013: \texttt{tiempo-real.service.spec.ts} (implementado) \\
+RF-014 & Reprogramación colaborativa & UC-10 & \texttt{ReprogramacionHexModule} & TP-014: \texttt{SolicitarReprogramacionUseCase.spec.ts}, \texttt{ResolverReprogramacionUseCase.spec.ts} (implementado; E2E de flujo no implementado) \\
+RF-015 & Reportes operativos & UC-12 & \texttt{ReporteOperativoHexModule} & TP-015: \texttt{ObtenerRendimientoRepartidoresUseCase.spec.ts}, \texttt{ObtenerTopIncumplimientoUseCase.spec.ts} (implementado) \\
+RF-016 & Geocodificación automática con caché & UC-05 & \texttt{GeocodingService}, \texttt{PrismaGeocodingCacheRepository} & TP-016: \texttt{geocoding.service.spec.ts}, \texttt{nominatim.provider.spec.ts} (implementado) \\
+RF-017 & Límite de capacidad del vehículo & UC-06 & \texttt{GenerarRutaUseCase} & TP-017: \texttt{GenerarRutaUseCase.spec.ts} (implementado) \\
+RF-018 & Centro único por ruta en creación y actualización & UC-06, edición & \texttt{GenerarRutaUseCase}, \texttt{ActualizarRutaUseCase} & TP-018: \texttt{GenerarRutaUseCase.spec.ts}, \texttt{ActualizarRutaUseCase.spec.ts} (implementado) \\
+RF-019 & Comparativa de reprogramadores vs. flota & UC-12 & \texttt{CompararReprogramadoresUseCase} & TP-019: \texttt{CompararReprogramadoresUseCase.spec.ts} (implementado) \\
+RNF-01 & Rendimiento (generación y Redis) & UC-06, UC-11 & OSRM, \texttt{PlanificadorRutas}, Redis & TP-020: prueba de carga k6/Artillery (planificada; no ejecutada) \\
+RNF-02 & Disponibilidad operativa & Todos & Docker Compose, servicios & TP-021: monitorización y disponibilidad (planificada; sin evidencia) \\
+RNF-03 & Seguridad JWT, RBAC y hash & UC-01 & \texttt{AuthModule}, Guards, políticas & TP-022: \texttt{RolesGuard.spec.ts}, \texttt{AuthController.spec.ts} (unitario parcial; E2E de flujo no implementado) \\
+RNF-04 & Trazabilidad y soft delete & UC-01, UC-09 & Entidades de dominio, \texttt{Usuario} & TP-023: pruebas unitarias de dominio (parcial; sin auditoría transversal) \\
+RNF-05 & Escalabilidad del backend y servicios & Todos & Backend stateless, PostgreSQL, Redis, Neo4j & TP-024: prueba de concurrencia y réplicas (planificada) \\
+RNF-06 & Usabilidad responsive & Todos & Frontend React & TP-025: pruebas de componentes (\texttt{Frontend}, 40 archivos) y auditoría WCAG (planificada) \\
+RNF-07 & Mantenibilidad y calidad & Todos & Arquitectura hexagonal, suites de pruebas & TP-026: \texttt{npm run test:cov} y \texttt{npm run lint} (ejecutados localmente; CI planificado) \\
+\end{longtable}
+\endgroup
+\normalsize
+
+% ===== Capítulo 4: Contexto y Casos de Uso =====
+\chapter{Contexto y Casos de Uso}
+\label{cap:casos-uso}
+
+\section{Descripción del sistema}
+\label{sec:descripcion-sistema}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{3.4cm}p{10.5cm}}
+\toprule
+\textbf{Atributo} & \textbf{Valor} \\
+\midrule
+Nombre & Sistema de Gestión y Generación Automática de Rutas de Entrega \\
+Sigla / nombre corto & SGARE / Delivery Routes Manager \\
+Versión & 1.0.0 \\
+Tipo de aplicación & Aplicación web (frontend React + API REST) \\
+Plataformas soportadas & Navegadores modernos; backend sobre Node.js en contenedores Linux \\
+Modelo de negocio & Logística de última milla: centros de distribución, flotas y repartidores \\
+Alcance funcional & Planificación, validación, ejecución, reprogramación y reportes operativos \\
+\bottomrule
+\end{tabular}
+\caption{Ficha identificativa del sistema.}
+\label{tab:ficha-sistema}
+\end{table}
+
+\section{Usuarios objetivo}
+\label{sec:usuarios-objetivo}
+
+Los perfiles objetivo son el administrador, el supervisor de operaciones, el logístico o coordinador de rutas y el repartidor. Cada perfil necesita capacidades distintas: administración de datos maestros, validación de rutas, planificación y resolución de reprogramaciones, y ejecución de entregas desde campo. La Tabla~\ref{tab:usuarios-objetivo} resume el usuario típico, la necesidad principal y la responsabilidad en el sistema.
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{p{2.5cm}p{2.7cm}p{4.3cm}p{4.6cm}}
+\toprule
+\textbf{Rol} & \textbf{Usuario} & \textbf{Necesidad principal} & \textbf{Responsabilidad en el sistema} \\
+\midrule
+Administrador & Usuario interno de TI & Administrar usuarios, centros, zonas, flotas y vehículos; consultar reportes. & CRUD de datos maestros, gestión de usuarios y acceso total a reportes. \\
+Supervisor & Jefe de operaciones & Decidir qué rutas se ejecutan y supervisar resultados. & Validar o rechazar rutas con observaciones; consultar reportes operativos. \\
+Logístico (Coordinador) & Planificador de rutas & Armar rutas eficientes y resolver incidencias de ejecución. & Crear/actualizar pedidos, generar y actualizar rutas, asignar repartidores y resolver reprogramaciones. \\
+Repartidor & Personal de campo & Conocer la ruta asignada y reportar avances o incidencias. & Iniciar/terminar la ruta, entregar o marcar fallo por parada y solicitar reprogramaciones. \\
+\bottomrule
+\end{tabular}
+\caption{Usuarios objetivo, necesidades y responsabilidades.}
+\label{tab:usuarios-objetivo}
+\end{table}
+
+\section{Diagrama de casos de uso}
+\label{sec:diagrama-casos-uso}
+
+La Figura~\ref{fig:casos-uso} presenta el diagrama UML de casos de uso. Los actores primarios son el Administrador, el Supervisor, el Logístico y el Repartidor; OSRM y Nominatim actúan como actores secundarios en UC-05 (geocodificación) y UC-06 (ruteo). Para no saturar la figura se dibujan las asociaciones principales; todos los actores participan en UC-01 y el Administrador también puede generar o asignar rutas y consultar reportes según la matriz de permisos del capítulo~\ref{cap:seguridad}.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[>=Stealth,font=\small]
+\tikzset{
+    usecase/.style={ellipse, draw, fill=blue!5, minimum width=3.4cm, minimum height=1.0cm, align=center, font=\scriptsize, inner sep=2pt},
+    actorlbl/.style={font=\scriptsize\bfseries, align=center},
+    assoc/.style={draw, gray!65, line width=0.5pt},
+    actor/.pic={
+        \draw[thick] (0,0.38) circle (0.14);
+        \draw[thick] (0,0.24) -- (0,-0.12);
+        \draw[thick] (-0.28,0.12) -- (0.28,0.12);
+        \draw[thick] (0,-0.12) -- (-0.22,-0.48);
+        \draw[thick] (0,-0.12) -- (0.22,-0.48);
+    }
+}
+% Límite del sistema
+\draw[rounded corners=4pt, thick] (-0.9,-5.2) rectangle (9.6,5.8);
+\node[font=\scriptsize\bfseries, align=center, text width=8.8cm] at (4.35,5.4) {Sistema de Gestión para la Generación Automática de Rutas de Entrega};
+
+% Asociaciones (debajo de las elipses)
+\draw[assoc] (-3.25,2.25) -- (1.7,4.1);
+\draw[assoc] (-3.25,2.15) -- (1.7,2.4);
+\draw[assoc] (-3.25,2.05) -- (1.7,0.7);
+\draw[assoc] (-3.25,1.95) -- (1.7,-1.0);
+\draw[assoc] (-3.25,-2.65) -- (1.7,-2.7);
+\draw[assoc] (-3.25,-2.8) -- (1.7,-4.4);
+\draw[assoc] (-3.25,-2.9) -- (6.8,-4.4);
+
+\draw[assoc] (10.95,2.25) -- (6.8,4.1);
+\draw[assoc] (10.95,2.15) -- (6.8,2.4);
+\draw[assoc] (10.95,2.05) -- (6.8,0.7);
+\draw[assoc] (10.95,1.95) -- (6.8,-2.7);
+\draw[assoc] (10.95,-2.65) -- (6.8,-1.0);
+\draw[assoc] (10.95,-2.75) -- (6.8,-2.7);
+\draw[assoc] (10.95,-2.85) -- (6.8,-4.4);
+
+% Casos de uso: columna izquierda
+\node[usecase] (uc01) at (1.7,4.1) {\textbf{UC-01}\\Autenticación y usuarios};
+\node[usecase] (uc02) at (1.7,2.4) {\textbf{UC-02}\\Gestión de centros};
+\node[usecase] (uc03) at (1.7,0.7) {\textbf{UC-03}\\Gestión de zonas y costos};
+\node[usecase] (uc04) at (1.7,-1.0) {\textbf{UC-04}\\Flotas, vehículos y repartidores};
+\node[usecase] (uc07) at (1.7,-2.7) {\textbf{UC-07}\\Validar ruta};
+\node[usecase] (uc12) at (1.7,-4.4) {\textbf{UC-12}\\Reportes operativos};
+
+% Casos de uso: columna derecha
+\node[usecase] (uc05) at (6.8,4.1) {\textbf{UC-05}\\Gestión de pedidos};
+\node[usecase] (uc06) at (6.8,2.4) {\textbf{UC-06}\\Generar ruta automática};
+\node[usecase] (uc08) at (6.8,0.7) {\textbf{UC-08}\\Asignar ruta};
+\node[usecase] (uc09) at (6.8,-1.0) {\textbf{UC-09}\\Ejecutar ruta};
+\node[usecase] (uc10) at (6.8,-2.7) {\textbf{UC-10}\\Reprogramación colaborativa};
+\node[usecase] (uc11) at (6.8,-4.4) {\textbf{UC-11}\\Estado en tiempo real y rutas};
+
+% Actores primarios
+\pic at (-3.6,2.2) {actor};
+\node[actorlbl] at (-3.6,1.25) {Administrador};
+
+\pic at (-3.6,-2.7) {actor};
+\node[actorlbl] at (-3.6,-3.65) {Supervisor};
+
+\pic at (11.3,2.2) {actor};
+\node[actorlbl] at (11.3,1.25) {Logístico};
+
+\pic at (11.3,-2.7) {actor};
+\node[actorlbl] at (11.3,-3.65) {Repartidor};
+\end{tikzpicture}%
+}
+\caption{Diagrama UML de casos de uso del sistema. Los actores secundarios OSRM y Nominatim participan en UC-06 y UC-05, respectivamente.}
+\label{fig:casos-uso}
+\end{figure}
+
+\section{Especificación de casos de uso principales}
+\label{sec:especificacion-casos-uso}
+
+Los doce casos de uso principales se documentan con actores, precondiciones, flujo normal, flujo alternativo y postcondiciones. Los detalles de validación, estados y paradas se amplían en la sección~\ref{sec:flujo-generacion}.
+
+\subsubsection*{UC-01 --- Autenticación y gestión de usuarios}
+
+\textbf{Actores:} Administrador, Supervisor, Logístico y Repartidor (todos se autentican); el Administrador registra y elimina usuarios.\\
+\textbf{Precondiciones:} el usuario existe, está activo y no tiene \texttt{eliminadoEn}; para registro y baja se requiere sesión de Administrador.\\
+\textbf{Flujo normal:} (1) el usuario envía correo y contraseña a \texttt{POST /auth/login}; (2) el sistema valida el hash bcryptjs y calcula el \texttt{RolEfectivo}; (3) emite un JWT HS256 con expiración de 1 día y devuelve \texttt{user} y \texttt{access\_token}; (4) el frontend adjunta el token en \texttt{Authorization: Bearer}; (5) el Administrador puede registrar usuarios y eliminar usuarios con baja lógica; (6) \texttt{POST /auth/logout} marca la presencia como desconectada.\\
+\textbf{Flujo alternativo:} credenciales inválidas o usuario eliminado $\rightarrow$ 401; registro con correo duplicado $\rightarrow$ 409; petición de registro sin rol Administrador $\rightarrow$ 403; token expirado o revocado por baja de usuario $\rightarrow$ 401.\\
+\textbf{Postcondiciones:} sesión autenticada con permisos derivados del rol efectivo; el JWT es stateless y el logout actualiza la presencia en Redis.
+
+\subsubsection*{UC-02 --- Gestión de centros de distribución}
+
+\textbf{Actores:} Administrador (CRUD y asignaciones); los demás roles consultan centros y zonas según permisos.\\
+\textbf{Precondiciones:} sesión de Administrador para modificar; datos mínimos del centro.\\
+\textbf{Flujo normal:} (1) listar o consultar centros; (2) crear o actualizar nombre, programa logístico, dirección y coordenadas; (3) resolver ubicación si solo se proporciona dirección; (4) asignar o desasignar coordinadores; (5) consultar zonas asociadas; (6) eliminar un centro sin dependencias incompatibles.\\
+\textbf{Flujo alternativo:} datos inválidos $\rightarrow$ 400; centro inexistente $\rightarrow$ 404; rol no autorizado $\rightarrow$ 403; dirección no resoluble con \texttt{GEO\_ESTRICTO=true} $\rightarrow$ 422.\\
+\textbf{Postcondiciones:} centro persistido o actualizado en PostgreSQL; asignaciones de coordinadores actualizadas; zonas consultables.
+
+\subsubsection*{UC-03 --- Gestión de zonas y costos inter-zona}
+
+\textbf{Actores:} Administrador (CRUD); usuarios autenticados (consulta de zonas y grafo).\\
+\textbf{Precondiciones:} sesión de Administrador para modificar; Neo4j disponible para la sincronización.\\
+\textbf{Flujo normal:} (1) crear, actualizar o eliminar una zona en PostgreSQL; (2) sincronizar el nodo \texttt{Zona} en Neo4j con el mismo identificador; (3) cargar o actualizar aristas \texttt{CONECTA} con \texttt{distanciaKm} y \texttt{tiempoMin}; (4) consultar camino más corto, rutas alternativas o matriz de costos.\\
+\textbf{Flujo alternativo:} zona inexistente $\rightarrow$ 404; sin camino entre zonas $\rightarrow$ respuesta vacía o fallback Haversine en la planificación; fallo de Neo4j $\rightarrow$ error controlado y reintento de sincronización.\\
+\textbf{Postcondiciones:} zona actualizada en PostgreSQL y Neo4j; consultas de grafo disponibles para el planificador.
+
+\subsubsection*{UC-04 --- Gestión de flotas, vehículos y repartidores}
+
+\textbf{Actores:} Administrador, Logístico y Supervisor (gestión según matriz); cualquier usuario autenticado consulta.\\
+\textbf{Precondiciones:} sesión autorizada; flota y centros existentes.\\
+\textbf{Flujo normal:} (1) crear, listar, actualizar o eliminar flotas; (2) crear o actualizar vehículos con capacidad positiva; (3) crear o actualizar repartidores con edad, flota y centros asignados; (4) consultar disponibilidad de un repartidor en Redis.\\
+\textbf{Flujo alternativo:} capacidad no positiva o datos faltantes $\rightarrow$ 400; entidad inexistente $\rightarrow$ 404; rol no autorizado $\rightarrow$ 403.\\
+\textbf{Postcondiciones:} datos maestros actualizados; repartidor asociado a una flota y a sus centros; disponibilidad consultable.
+
+\subsubsection*{UC-05 --- Gestión de pedidos}
+
+\textbf{Actores:} Logístico (crear y modificar); Administrador y Supervisor consultan; Logístico y Administrador pueden actualizar o eliminar según matriz.\\
+\textbf{Precondiciones:} sesión autorizada; centro, zona y fecha prevista válidos; coordenadas o dirección resoluble.\\
+\textbf{Flujo normal:} (1) ingresar destinatario, dirección, centro, zona, tipo de entrega, prioridad y fecha prevista; (2) si faltan coordenadas, normalizar la dirección y consultar \texttt{GeocodingCache} o Nominatim; (3) validar duplicados, ubicación y fecha; (4) persistir el pedido en estado \texttt{Pendiente} con su clasificación; (5) listar o filtrar pedidos.\\
+\textbf{Flujo alternativo:} dirección no resoluble $\rightarrow$ 422 en modo estricto o pedido sin coordenadas si está permitido; pedido duplicado $\rightarrow$ 409; fecha inválida $\rightarrow$ 400; rol no autorizado $\rightarrow$ 403.\\
+\textbf{Postcondiciones:} pedido persistido con tipo, prioridad y coordenadas si se resolvieron; caché de geocodificación actualizada.
+
+\subsubsection*{UC-06 --- Generación automática de ruta}
+
+\textbf{Actores:} Logístico y Administrador (éste último según matriz). Actores secundarios: OSRM y Neo4j.\\
+\textbf{Precondiciones:} existen pedidos sin ruta con coordenadas, un vehículo con capacidad suficiente para la cantidad de pedidos y un centro con coordenadas; el logístico existe.\\
+\textbf{Flujo normal:} (1) el actor selecciona pedidos, vehículo, fecha y criterio (\texttt{distancia} o \texttt{tiempo}); (2) el caso de uso valida logístico, pedidos, centro único, capacidad, coordenadas e \texttt{idReporte} opcional; (3) intenta optimizar con OSRM (\texttt{/trip}, algoritmo CH); (4) si OSRM responde, usa su orden, tramos y geometría; (5) si no, aplica la heurística local de vecino más cercano con costos de Neo4j o Haversine; (6) persiste la ruta, sus paradas y las relaciones con pedidos en una transacción; (7) devuelve la ruta creada con paradas ordenadas.\\
+\textbf{Flujo alternativo:} pedidos de más de un centro $\rightarrow$ 400 (RF-018); capacidad insuficiente $\rightarrow$ 400 (RF-017); pedido ya en ruta o sin coordenadas $\rightarrow$ 400/409; OSRM deshabilitado, timeout o error 5xx $\rightarrow$ fallback local; fallo de persistencia $\rightarrow$ rollback sin ruta parcial.\\
+\textbf{Postcondiciones:} ruta en estado \texttt{Pendiente} con paradas ordenadas y pedidos asociados; \texttt{Pedido.idRuta} y \texttt{Pedido.idParada} actualizados.
+
+\subsubsection*{UC-07 --- Validación de ruta}
+
+\textbf{Actores:} Supervisor.\\
+\textbf{Precondiciones:} ruta generada en estado \texttt{Pendiente}; sesión de Supervisor.\\
+\textbf{Flujo normal:} (1) el supervisor consulta el detalle de la ruta; (2) aprueba o rechaza indicando observaciones; (3) el sistema valida la regla \texttt{Ruta.puedeValidarse()}; (4) persiste una entidad \texttt{Validar} con supervisor, fecha, observaciones y \texttt{aprobadoRechazado}; (5) una ruta aprobada queda habilitada para asignación y ejecución.\\
+\textbf{Flujo alternativo:} ruta inexistente $\rightarrow$ 404; rol distinto de Supervisor $\rightarrow$ 403; ruta ya validada o en estado no válido $\rightarrow$ 400; observaciones inválidas $\rightarrow$ 400.\\
+\textbf{Postcondiciones:} decisión de validación persistida con trazabilidad; la ruta rechazada puede ser editada o eliminada según reglas de dominio y no puede iniciarse.
+
+\subsubsection*{UC-08 --- Asignación de ruta a repartidor}
+
+\textbf{Actores:} Logístico y Administrador.\\
+\textbf{Precondiciones:} ruta existente en estado \texttt{Pendiente} y condiciones de dominio para asignación; repartidor existente.\\
+\textbf{Flujo normal:} (1) el actor elige ruta y repartidor; (2) el sistema verifica \texttt{Ruta.puedeAsignarse()}; (3) registra una entidad \texttt{Asignar} con ruta, coordinador, repartidor y fecha; (4) el repartidor ve la ruta en \texttt{GET /ruta/mis-rutas}.\\
+\textbf{Flujo alternativo:} ruta no asignable $\rightarrow$ 400; repartidor inexistente $\rightarrow$ 404; rol no autorizado $\rightarrow$ 403.\\
+\textbf{Postcondiciones:} asignación única persistida; ruta visible para el repartidor y disponible para ejecución.
+
+\subsubsection*{UC-09 --- Ejecución de ruta}
+
+\textbf{Actores:} Repartidor.\\
+\textbf{Precondiciones:} ruta validada y asignada al repartidor autenticado.\\
+\textbf{Flujo normal:} (1) el repartidor inicia la ruta con \texttt{PUT /ruta/:id/iniciar}; el sistema crea \texttt{Realizar} con repartidor y vehículo, pasa la ruta a \texttt{En\_Curso}, los pedidos a \texttt{En\_Ruta} y las paradas a \texttt{Pendiente}, y actualiza Redis; (2) por cada parada registra entrega exitosa o fallida con observación; (3) el sistema actualiza parada, pedidos asociados, fecha de entrega y estado en Redis; (4) al finalizar, el repartidor termina la ruta con \texttt{PUT /ruta/:id/terminar}; la ruta pasa a \texttt{Terminada}.\\
+\textbf{Flujo alternativo:} parada con incidencia $\rightarrow$ el repartidor solicita reprogramación (UC-10); ruta no asignada al repartidor o en estado incorrecto $\rightarrow$ 403/400; parada inexistente $\rightarrow$ 404.\\
+\textbf{Postcondiciones:} ruta \texttt{Terminada}; paradas \texttt{Visitada} o \texttt{Fallida}; pedidos con estado y fecha de entrega; Redis sincronizado con PostgreSQL.
+
+\subsubsection*{UC-10 --- Reprogramación colaborativa}
+
+\textbf{Actores:} Repartidor (solicita), Logístico o Administrador (resuelve); notificación visible para el repartidor.\\
+\textbf{Precondiciones:} ruta en ejecución con una parada que presenta una incidencia; sesión del repartidor.\\
+\textbf{Flujo normal:} (1) el repartidor envía \texttt{POST /reprogramaciones/parada} con parada, pedido y fecha solicitada; (2) se crea una entidad \texttt{Reprogramar} y la parada pasa a \texttt{Reprogramacion\_Solicitada}; (3) el logístico consulta la solicitud en \texttt{GET /reprogramaciones}; (4) resuelve con \texttt{PUT /reprogramaciones/:id}, aprobando con nueva fecha o rechazando; (5) se guardan \texttt{fechaResultado}, \texttt{fechaReprogramada} y \texttt{resultado}; (6) el repartidor ve el resultado en su bandeja.\\
+\textbf{Flujo alternativo:} parada no reprogramable $\rightarrow$ 400; solicitud inexistente $\rightarrow$ 404; rol no autorizado $\rightarrow$ 403; aprobación sin fecha nueva válida $\rightarrow$ 400.\\
+\textbf{Postcondiciones:} historial persistido en \texttt{Reprogramar}; estado de la parada actualizado según resultado; trazabilidad de ambos actores.
+
+\subsubsection*{UC-11 --- Consulta de estado en tiempo real y rutas del centro}
+
+\textbf{Actores:} Administrador, Supervisor, Logístico y Repartidor (según endpoints y alcance de sus rutas).\\
+\textbf{Precondiciones:} sesión autenticada; servicios Redis y PostgreSQL disponibles.\\
+\textbf{Flujo normal:} (1) consultar disponibilidad con GET \path{/repartidor/:id/disponibilidad}; (2) consultar el estado de paradas en Redis; (3) listar rutas del centro con GET \path{/ruta/centro/:idCentro} o las rutas propias con GET \path{/ruta/mis-rutas}; (4) consultar el detalle y la geometría de una ruta, que se recalcula y cachea durante 10 minutos.\\
+\textbf{Flujo alternativo:} repartidor sin clave de disponibilidad $\rightarrow$ valor ausente/por defecto; ruta inexistente $\rightarrow$ 404; fallo de Redis $\rightarrow$ error 5xx controlado.\\
+\textbf{Postcondiciones:} consulta sin efectos laterales sobre datos de negocio; caché de geometría actualizada si se solicitó.
+
+\subsubsection*{UC-12 --- Reportes operativos}
+
+\textbf{Actores:} Administrador y Supervisor (\texttt{/reportes}); Logístico y Supervisor/Administrador para analíticas de \texttt{/reporte}; Repartidor para registrar reporte de entrega.\\
+\textbf{Precondiciones:} datos de rutas, pedidos, validaciones y ejecuciones disponibles; filtros de centro y fechas válidos.\\
+\textbf{Flujo normal:} (1) seleccionar tipo de reporte y filtros; (2) el sistema ejecuta consultas agregadas de solo lectura; (3) para rendimiento por repartidor calcula rutas, tasa a tiempo, tiempo y distancia promedio; (4) para top de incumplimiento calcula tasa de fallidos; (5) para distribución calcula la matriz tipo $\times$ prioridad; (6) para reprogramaciones compara la tasa propia del repartidor con el promedio de su flota en los mismos centros y período; (7) el frontend muestra tablas/gráficos y permite exportar a PDF.\\
+\textbf{Flujo alternativo:} sin datos para los filtros $\rightarrow$ respuesta vacía o métricas en cero; filtros inválidos $\rightarrow$ 400; rol no autorizado $\rightarrow$ 403.\\
+\textbf{Postcondiciones:} reporte generado o exportado sin modificar datos; consulta reproducible con los mismos filtros.
+
+\subsection{Flujo detallado de generación, estados y paradas}
+\label{sec:flujo-generacion}
+
+El caso de uso UC-06 recibe el \texttt{GenerarRutaInput} con \texttt{pedidosIds[]}, \texttt{idLogistico}, \texttt{idVehiculo}, \texttt{fechaRealizacion}, \texttt{idCentro?}, \texttt{criterio?} e \texttt{idReporte?}. Antes de planificar aplica estas validaciones:
+\begin{itemize}
+    \item el logístico existe;
+    \item todos los pedidos existen, no pertenecen a otra ruta (\texttt{idRuta == null}) y tienen coordenadas;
+    \item un solo centro: $\bigl|\{\,p.\text{idCentro} \mid p \in \text{pedidos}\,\}\bigr| = 1$ (RF-018);
+    \item el vehículo existe y su capacidad es mayor o igual que la cantidad de pedidos (RF-017);
+    \item el centro tiene coordenadas válidas;
+    \item si se envía \texttt{idReporte}, éste existe y no está asignado a otra ruta.
+\end{itemize}
+
+Luego planifica: intenta OSRM y, si falla o está deshabilitado, usa la heurística local descrita en la sección~\ref{sec:flujo-planificacion}. Finalmente persiste en una transacción la ruta, sus paradas ordenadas y las relaciones entre pedidos, paradas y zonas; la salida es un \texttt{RutaCreadaReadModel} con ruta, paradas, pedidos, zonas, vehículo y logístico.
+
+La Figura~\ref{fig:estados-ruta} muestra las transiciones de estado de la ruta. Una ruta recién creada queda \texttt{Pendiente} (sin asignar, sin validar o validada favorablemente); al iniciarse pasa a \texttt{En\_Curso}, creando \texttt{Realizar} y actualizando pedidos y paradas; al terminar pasa a \texttt{Terminada}. Solo puede eliminarse una ruta en estado \texttt{Pendiente} según \texttt{Ruta.puedeEliminarse()}.
+
+\begin{figure}[H]
+\centering
+\fbox{%
+\begin{minipage}{0.92\textwidth}
+\centering
+\vspace{0.3cm}
+{\small
+\resizebox{\linewidth}{!}{%
+\fcolorbox{black}{blue!10}{\parbox{2.3cm}{\centering Pendiente}}
+$\xrightarrow{\;iniciar\;(repartidor)\;}$
+\fcolorbox{black}{green!10}{\parbox{2.3cm}{\centering En\_Curso}}
+$\xrightarrow{\;terminar\;(repartidor)\;}$
+\fcolorbox{black}{orange!10}{\parbox{2.3cm}{\centering Terminada}}%
+}
+
+\vspace{0.3cm}
+{\footnotesize Desde \textit{Pendiente} también se puede eliminar (administrador, supervisor que validó o logístico creador si la ruta fue rechazada).}
+}
+\vspace{0.3cm}
+\end{minipage}%
+}
+\caption{Estados de la ruta y transiciones válidas.}
+\label{fig:estados-ruta}
+\end{figure}
+
+\paragraph{Paradas y asociación a pedidos.} En el modelo actual una parada corresponde a un pedido (relación 1:1); \texttt{Parada.pedidoAsociados} es un arreglo preparado para una futura agrupación por cercanía. La generación calcula \texttt{orden}, \texttt{distanciaDesdeAnteriorKm} y \texttt{tiempoEstimadoMin}. El estado de ejecución de la parada transita desde \texttt{Pendiente} hacia \texttt{Visitada} (entrega exitosa), \texttt{Fallida} (fallo) o \texttt{Reprogramacion\_Solicitada}, y puede llegar a \texttt{Reprogramada}. \texttt{RegistrarEntregaUseCase} actualiza la parada, los pedidos asociados y la fecha de entrega.
+
+\paragraph{Centro único en actualización.} \texttt{ActualizarRutaUseCase} valida al cambiar \texttt{pedidosIds}: busca los pedidos nuevos, verifica que el conjunto de \texttt{idCentro} tenga tamaño 1 y lanza un error de regla de negocio (400) si hay mezcla de centros. Esta regla aplica al Administrador, al Supervisor que validó y al Logístico creador de una ruta rechazada, conforme a las reglas de autorización de dominio (sección~\ref{sec:reglas-dominio}).
+
+% ===== Capítulo 5: Arquitectura del Sistema =====
+\chapter{Arquitectura del Sistema}
+\label{cap:arquitectura}
+
+\section{Vista arquitectónica general}
+\label{sec:vista-general}
+
+El sistema combina una arquitectura hexagonal en el backend, un frontend desacoplado que consume una API REST y un conjunto de servicios de infraestructura especializados: PostgreSQL como fuente de verdad transaccional, Neo4j para el grafo de zonas y costos, Redis para estado operativo y OSRM para ruteo vial.
+
+\subsection{Arquitectura hexagonal (puertos y adaptadores)}
+\label{sec:hexagonal}
+
+El backend sigue la arquitectura hexagonal de puertos y adaptadores \cite{cockburn2008} para aislar el dominio de los detalles de infraestructura (base de datos, HTTP, servicios externos). El dominio y los casos de uso definen puertos (interfaces TypeScript); los adaptadores de entrada y salida implementan esos puertos.
+
+\begin{figure}[H]
+\centering
+\fbox{%
+\begin{minipage}{0.92\textwidth}
+\centering
+\vspace{0.4cm}
+{\footnotesize
+\begin{tabular}{@{}c@{\hspace{0.5cm}}c@{\hspace{0.5cm}}c@{}}
+\fcolorbox{black}{green!10}{\parbox{3.2cm}{\centering\textbf{Adaptadores de entrada}\\[2pt]\texttt{Controllers, DTOs,\\Guards, Decorators}}}
+&
+$\xrightarrow{\;usa\;}$
+\fcolorbox{black}{blue!10}{\parbox{3.8cm}{\centering\textbf{Dominio}\\[2pt]\texttt{Entidades, Value Objects,\\Casos de uso, Puertos}}}
+$\xrightarrow{\;define\;}$
+&
+\fcolorbox{black}{orange!10}{\parbox{3.2cm}{\centering\textbf{Adaptadores de salida}\\[2pt]\texttt{Prisma, Neo4j, Redis,\\OSRM, Geocoding}}}
+\end{tabular}
+}
+\vspace{0.4cm}
+\end{minipage}%
+}
+\caption{Arquitectura hexagonal: dominio central y puertos hacia los adaptadores.}
+\label{fig:hexagonal}
+\end{figure}
+
+\paragraph{Reglas de dependencia.}
+\begin{enumerate}
+    \item El dominio no importa nada de \texttt{adapters/} ni de frameworks (NestJS, Prisma, etc.).
+    \item Los casos de uso (\texttt{application/use-cases}) orquestan entidades y llaman puertos (interfaces TypeScript).
+    \item Los adaptadores de entrada (Controllers) traducen HTTP $\rightarrow$ DTO $\rightarrow$ caso de uso.
+    \item Los adaptadores de salida implementan puertos: \texttt{Prisma*Repository}, \texttt{Neo4jGrafoRepository}, \texttt{OsrmRuteoAdapter}, \texttt{GeocodingAdapter}, \texttt{RedisService}.
+\end{enumerate}
+
+\subsection{Diagrama de contexto C4 (nivel 1)}
+\label{sec:c4-contexto}
+
+\begin{figure}[H]
+\centering
+\fbox{%
+\begin{minipage}{0.95\textwidth}
+\centering
+\vspace{0.4cm}
+{\footnotesize
+\begin{tabular}{@{}c@{\hspace{0.4cm}}c@{\hspace{0.4cm}}c@{\hspace{0.4cm}}c@{}}
+\fcolorbox{black}{blue!15}{\parbox{2.2cm}{\centering Usuario\\(4 roles)}}
+& $\rightarrow$ &
+\fcolorbox{black}{green!15}{\parbox{2.5cm}{\centering Frontend\\React + Vite}}
+& $\xrightarrow{REST/JSON}$
+\fcolorbox{black}{yellow!20}{\parbox{2.6cm}{\centering Backend API\\NestJS}}
+\end{tabular}
+
+\vspace{0.4cm}
+$\downarrow$ \quad $\downarrow$ \quad $\downarrow$ \quad $\downarrow$ \quad $\downarrow$
+
+\vspace{0.2cm}
+\begin{tabular}{@{}ccccc@{}}
+\fcolorbox{black}{purple!10}{\parbox{2.2cm}{\centering Neo4j\\(grafo zonas)}}
+&
+\fcolorbox{black}{red!10}{\parbox{2.2cm}{\centering PostgreSQL\\(Prisma)}}
+&
+\fcolorbox{black}{orange!10}{\parbox{2.2cm}{\centering Redis\\(tiempo real)}}
+&
+\fcolorbox{black}{gray!10}{\parbox{2.0cm}{\centering OSRM\\(ruteo vial)}}
+&
+\fcolorbox{black}{gray!10}{\parbox{2.2cm}{\centering Nominatim\\(geocoding)}}
+\end{tabular}
+}
+\vspace{0.4cm}
+\end{minipage}%
+}
+\caption{Diagrama de contexto (C4 nivel 1) del sistema.}
+\label{fig:c4-contexto}
+\end{figure}
+
+\subsection{Vistas 4+1}
+\label{sec:vistas-4-1}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{p{3.2cm}p{9.8cm}}
+\toprule
+\textbf{Vista} & \textbf{Descripción en el sistema} \\
+\midrule
+Lógica & Dominio, casos de uso, entidades y puertos de la arquitectura hexagonal. \\
+Procesos & Flujo de generación, validación, ejecución y reprogramación de rutas; actualización de estado en Redis. \\
+Desarrollo & Módulos NestJS, carpetas por \emph{feature}, DTO y adaptadores (capítulo~\ref{cap:codigo}). \\
+Física & Contenedores de frontend, backend, PostgreSQL, Neo4j, Redis y OSRM (sección~\ref{sec:despliegue}). \\
+Escenarios & Integración OSRM/Nominatim, fallback local y consulta de estado en tiempo real. \\
+\bottomrule
+\end{tabular}
+\caption{Vistas 4+1 aplicadas al sistema.}
+\label{tab:vistas-4-1}
+\end{table}
+
+\section{Componentes principales}
+\label{sec:componentes}
+
+La Tabla~\ref{tab:componentes} resume los componentes, su responsabilidad, tecnología y dependencias.
+
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{table}[H]
+\centering
+\begin{tabular}{
+>{\raggedright\arraybackslash}p{3.0cm}
+>{\raggedright\arraybackslash}p{4.3cm}
+>{\raggedright\arraybackslash}p{3.5cm}
+>{\raggedright\arraybackslash}p{3.3cm}}
+\toprule
+\textbf{Componente} & \textbf{Responsabilidad} & \textbf{Tecnología} & \textbf{Dependencias} \\
+\midrule
+Frontend & Interfaz web, mapas, formularios y reportes & React 19, Vite 8, TypeScript, Leaflet, Recharts & API REST del backend \\
+API / Backend & Casos de uso, reglas de negocio, RBAC y validación & NestJS 12, class-validator, JWT & Dominio, Prisma, Neo4j, Redis, OSRM, Nominatim \\
+Persistencia relacional & Datos transaccionales y catálogo & Prisma ORM 6.19 / PostgreSQL 17 & Servicio PostgreSQL \\
+Grafo de zonas & Zonas, aristas y caminos mínimos & Neo4j 5.26 + APOC & Driver Neo4j, datos de zonas \\
+Estado operativo & Disponibilidad de repartidores y estado de paradas & Redis + ioredis 6.0 & Servicio Redis \\
+Ruteo & Orden de visita, distancia, tiempo y geometría & OSRM (CH) + \texttt{Planificador\allowbreak Rutas} & Extracto OSM preprocesado \\
+Geocodificación & Resolución de direcciones y caché & Nominatim + \path{GeocodingCache} & API Nominatim, PostgreSQL \\
+Reportes & KPIs, comparativas y exportación & Prisma, consultas SQL agregadas, html2canvas, jsPDF & PostgreSQL, datos de rutas y pedidos \\
+\bottomrule
+\end{tabular}
+\caption{Componentes principales, tecnología y dependencias.}
+\label{tab:componentes}
+\end{table}
+\normalsize
+
+\subsection{Módulos del sistema (NestJS)}
+\label{sec:modulos-lista}
+
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{7.2cm}}
+\toprule
+\textbf{Módulo} & \textbf{Contexto} & \textbf{Responsabilidad} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Módulo} & \textbf{Contexto} & \textbf{Responsabilidad} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{AuthModule} & Transversal & Login, JWT, Guards (\texttt{RolesGuard}, \texttt{JwtAuthGuard}), decoradores \texttt{@Roles}, \texttt{@Public}; registro y logout. \\
+\texttt{Centro\allowbreak HexModule} & Centro & CRUD de centros, geocodificación y asignación de coordinadores. \\
+\texttt{ZonaHexModule} & Zona & CRUD de zonas y matriz de costos (puerto $\rightarrow$ Neo4j). \\
+\texttt{Coordinador\allowbreak HexModule} & Coordinador & CRUD de coordinadores (Logístico, Supervisor, Administrador). \\
+\texttt{FlotaHexModule} & Flota & CRUD de flotas, vehículos y repartidores. \\
+\texttt{PedidoHexModule} & Pedido & Ingreso, actualización, listado, duplicados y geocodificación. \\
+\texttt{RutaHexModule} & Ruta & Generación, validación, asignación, ejecución, entregas y reprogramación. \\
+\texttt{Reporte\allowbreak HexModule} & Reporte & Crear y listar reportes de entrega (entregado/fallido, en tiempo). \\
+\texttt{ReporteOperativo\allowbreak HexModule} & Reporte operativo & Consultas analíticas: rendimiento, incumplimientos, comparativas. \\
+\texttt{Reprogramacion\allowbreak HexModule} & Reprogramación & Solicitar (repartidor), resolver (logístico) y listar. \\
+\texttt{UsuarioHexModule} & Usuario & Gestión de usuarios y presencia en Redis. \\
+\texttt{GrafoModule} & Grafo & Dijkstra, rutas alternativas y matriz de costos (puerto $\rightarrow$ Neo4j). \\
+\texttt{Neo4jModule} & Infraestructura & Driver Neo4j, sesión y transacciones. \\
+\texttt{RedisModule} & Infraestructura & Cliente ioredis, pool y health check. \\
+\texttt{TiempoRealModule} & Tiempo real & Disponibilidad y estado de paradas (puerto $\rightarrow$ Redis). \\
+\end{longtable}
+\normalsize
+
+\subsection{Estado operativo en tiempo real}
+\label{sec:componente-redis}
+
+El componente de tiempo real (\texttt{TiempoRealService}) resuelve la consulta y actualización del estado operativo de repartidores y paradas con baja latencia. PostgreSQL actúa como fuente de verdad (transacciones ACID y consultas analíticas), mientras que Redis opera como caché operativa para disponibilidad de repartidores y estado de paradas por ruta. El modelo de claves, las operaciones y el TTL deslizante de 24 horas se detallan en la sección~\ref{sec:redis-modelo-claves}. Redis se integra en el backend mediante \texttt{RedisModule} (global) y \texttt{TiempoRealModule}, y se actualiza desde \texttt{RutaController} al iniciar o terminar una ruta y desde \texttt{RegistrarEntregaUseCase} al registrar una entrega.
+
+\subsection{Componente de reportes operativos}
+\label{sec:componente-reportes}
+
+El módulo de reportes se compone de dos piezas complementarias: \texttt{ReporteHexModule}, que gestiona reportes de entrega unitarios (\texttt{POST /reporte/entrega}, listado y consulta), y \texttt{ReporteOperativoHexModule}, de solo lectura, que ejecuta consultas analíticas agregadas sobre PostgreSQL/Prisma. Los casos de uso analíticos principales son:
+\begin{itemize}
+    \item \texttt{ListarRutasPorCentroUseCase}: rutas filtradas por centro del coordinador, con autorización por \texttt{centrosCrearRuta} y \texttt{centrosValidarRuta}.
+    \item \texttt{ListarRutasValidadasUseCase}: rutas con \texttt{Validar.aprobadoRechazado = true}, paginadas y filtradas por fecha y centro.
+    \item \texttt{ObtenerRendimientoRepartidoresUseCase}: total de rutas asignadas y completadas, tasa de completación, entregas a tiempo sobre total, tiempo promedio por ruta y distancia promedio, con filtros de centro, flota y rango de fechas.
+    \item \texttt{CompararRutasUseCase}: comparativa lado a lado de dos o más rutas (pedidos, distancia, tiempo, entregas, fallidos y tasa a tiempo).
+    \item \texttt{CompararReprogramadoresUseCase}: compara la tasa de entrega a tiempo de los repartidores que solicitaron reprogramaciones contra el promedio de su flota en los mismos centros y período, y devuelve \texttt{ComparativaReprogramadoresOutput} con \texttt{repartidor}, \texttt{tasaPropia}, \texttt{tasaFlota}, \texttt{diferencia} y \texttt{nRutas}.
+    \item \texttt{ObtenerTopIncumplimientoUseCase}: top $N$ de repartidores con mayor tasa de fallidos o menor tasa a tiempo, por centro, flota y período.
+    \item \texttt{ObtenerPedidosPorTipoUrgenciaUseCase}: distribución de pedidos por \texttt{TipoPedido} $\times$ \texttt{Prioridad} (matriz $4 \times 3$) con conteos y porcentajes.
+\end{itemize}
+
+A modo de ejemplo, la consulta de rendimiento por repartidor agrega rutas y entregas por repartidor y período:
+\begin{verbatim}
+SELECT
+  r.idRepartidor,
+  rep.nombre,
+  COUNT(DISTINCT rut.id) AS total_rutas,
+  COUNT(DISTINCT CASE WHEN rut.estado = 'Terminada'
+                      THEN rut.id END) AS completadas,
+  SUM(CASE WHEN p.estado = 'Entregado'
+            AND p.fechaEntrega <= p.fechaPrevista
+           THEN 1 ELSE 0 END) * 1.0 /
+    NULLIF(SUM(CASE WHEN p.estado IN ('Entregado','Fallido')
+                    THEN 1 END), 0) AS tasa_a_tiempo,
+  AVG(EXTRACT(EPOCH FROM (rut.fechaRealizacion - rut.fechaCreacion)) / 3600)
+    AS horas_promedio
+FROM "Realizar" r
+JOIN "Ruta" rut ON rut.id = r.idRuta
+JOIN "Repartidor" rep ON rep.idUser = r.idRepartidor
+JOIN "Pedido" p ON p.idRuta = rut.id
+WHERE rut.fechaRealizacion BETWEEN $1 AND $2
+  AND rut.idCentro = $3
+GROUP BY r.idRepartidor, rep.nombre
+\end{verbatim}
+
+En el frontend, \texttt{ReportesPage} organiza pestañas por tipo de reporte con filtros compartidos (centro, fechas, flota) persistidos en la URL; \texttt{ReportCharts} usa Recharts para barras apiladas, líneas y radar; \texttt{ComparativaCharts} presenta tabla lado a lado y barras agrupadas; la exportación a PDF usa \texttt{html2canvas} y \texttt{jsPDF}. Los endpoints se documentan en la sección~\ref{sec:endpoints-api}.
+
+\section{Patrones de diseño aplicados}
+\label{sec:patrones}
+
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{
+>{\raggedright\arraybackslash}p{2.7cm}
+>{\raggedright\arraybackslash}p{2.8cm}
+>{\raggedright\arraybackslash}p{4.7cm}
+>{\raggedright\arraybackslash}p{3.8cm}}
+\caption{Patrones de diseño aplicados en el sistema.}
+\label{tab:patrones}\\
+\toprule
+\textbf{Patrón} & \textbf{Categoría} & \textbf{Aplicación en el sistema} & \textbf{Justificación} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Patrón} & \textbf{Categoría} & \textbf{Aplicación en el sistema} & \textbf{Justificación} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Repository & Arquitectura / datos & \texttt{*RepositoryPort} y adaptadores \texttt{Prisma*Repository}, \texttt{Neo4jGrafoRepository}. & Aísla el dominio de la tecnología de persistencia y facilita pruebas con mocks. \\
+Use Case / Interactor & Arquitectura & \texttt{GenerarRutaUseCase}, \texttt{ValidarRutaUseCase}, \texttt{SolicitarReprogramacion\allowbreak UseCase}, entre otros. & Una operación de negocio por caso de uso; orquesta entidades y puertos. \\
+Adapter & Arquitectura & \texttt{OsrmRuteoAdapter}, \texttt{GeocodingAdapter}, \texttt{RedisService}. & Traduce la interfaz del puerto a la API concreta de infraestructura. \\
+Value Object & Dominio & \texttt{CoordenadasRuta}, \texttt{CostoZonas}, \texttt{ParadaPlan}, \texttt{RolEfectivo}. & Inmutables, sin identidad propia y testeables de forma aislada. \\
+Policy / Strategy & Dominio & \texttt{PedidoCentroPolicy}, \texttt{PedidoUbicacionPolicy}, \texttt{PedidoDuplicadoPolicy}, \texttt{PedidoFechaPrevistaPolicy}. & Encapsula reglas de negocio reutilizables y las hace verificables individualmente. \\
+Mapper & Aplicación & \texttt{*Mapper} entre entidades de dominio y DTO. & Evita filtrar detalles de dominio hacia la capa HTTP. \\
+Global Exception Filter & Infraestructura & \texttt{DomainExceptionFilter} mapea \texttt{DomainError} a códigos HTTP 400/401/403/404/409/422. & Respuestas de error consistentes sin \texttt{try/catch} repetidos en controladores. \\
+Domain Events & Dominio / integración & Eventos de dominio de \texttt{ZonaHexModule} para sincronizar Neo4j. & Mantiene consistencia eventual entre PostgreSQL y el grafo. \\
+\end{longtable}
+\normalsize
+
+\section{Comunicación entre componentes}
+\label{sec:comunicacion}
+
+La comunicación principal es síncrona y se realiza sobre protocolos distintos según el componente:
+\begin{itemize}
+    \item \textbf{Frontend $\leftrightarrow$ Backend:} HTTP/JSON sobre una API REST; el frontend envía el JWT en el encabezado \texttt{Authorization: Bearer}. En Docker Compose, el frontend se sirve con Nginx dentro del mismo contenedor \texttt{frontend} (no es un servicio independiente).
+    \item \textbf{Backend $\leftrightarrow$ PostgreSQL:} protocolo de PostgreSQL mediante Prisma ORM para persistencia transaccional.
+    \item \textbf{Backend $\leftrightarrow$ Neo4j:} protocolo Bolt mediante el driver Neo4j para consultas de grafo y sincronización de zonas.
+    \item \textbf{Backend $\leftrightarrow$ Redis:} protocolo RESP mediante ioredis para disponibilidad y estado de paradas.
+    \item \textbf{Backend $\leftrightarrow$ OSRM y Nominatim:} HTTP/JSON síncrono a servicios externos, con timeouts, adaptadores y fallback local para OSRM y caché en PostgreSQL para geocodificación.
+\end{itemize}
+No existe un broker de mensajería ni colas asíncronas en el estado actual; las escrituras a Neo4j y Redis se realizan en el mismo flujo de la petición HTTP. La integración con servicios externos se aísla mediante adaptadores y mecanismos de degradación controlada.
+
+\subsection{Planificación de paradas y función de costo}
+\label{sec:flujo-planificacion}
+
+La generación intenta primero el ruteo con OSRM. Si el adaptador no está disponible, supera el timeout, devuelve un error o está deshabilitado (\texttt{OSRM\_ENABLED=false}), el caso de uso llama al planificador local de dominio \texttt{PlanificadorRutas}, que implementa la heurística de vecino más cercano sin dependencias externas.
+
+\begin{figure}[H]
+\centering
+\fbox{%
+\begin{minipage}{0.94\textwidth}
+\small
+\textbf{Algoritmo:} vecino más cercano con costos inter-zona.
+\begin{enumerate}
+    \item $restantes \gets$ lista de pedidos; $plan \gets [\,]$; $actual \gets$ centro; $orden \gets 1$.
+    \item \textbf{Mientras} $restantes$ no esté vacío:
+    \begin{enumerate}
+        \item Seleccionar $mejor = \arg\min_{p \in restantes} costo(actual, p)$.
+        \item Agregar $mejor$ a $plan$ con $orden$, distancia y tiempo.
+        \item Actualizar $actual \gets mejor$; quitar $mejor$ de $restantes$; incrementar $orden$.
+    \end{enumerate}
+    \item \textbf{Retornar} $plan$.
+\end{enumerate}
+\end{minipage}%
+}
+\caption{Heurística de vecino más cercano con costos inter-zona.}
+\label{alg:vecino-cercano}
+\end{figure}
+
+La función de costo \texttt{tramoEntre()} se comporta así:
+\begin{itemize}
+    \item \textbf{Haversine (centro $\rightarrow$ primer pedido, o misma zona):} distancia esférica entre coordenadas y tiempo estimado con velocidad promedio aproximada de 30 km/h urbana.
+    \item \textbf{Costo inter-zona (zonas distintas):} consulta \texttt{MapaCostosZonas}, cargado desde Neo4j con Dijkstra; si no hay camino, usa Haversine directo como fallback.
+    \item \textbf{Criterio:} \texttt{distancia} minimiza kilómetros y \texttt{tiempo} minimiza minutos; el criterio se propaga a la consulta del grafo y al orden de las paradas.
+\end{itemize}
+
+\section{Diagrama de despliegue}
+\label{sec:despliegue}
+
+\begin{figure}[H]
+\centering
+\fbox{%
+\begin{minipage}{0.95\textwidth}
+\centering
+\vspace{0.4cm}
+{\footnotesize
+\begin{tabular}{@{}c@{\hspace{0.3cm}}c@{\hspace{0.3cm}}c@{}}
+\fcolorbox{black}{blue!10}{\parbox{2.6cm}{\centering Navegador web\\React}} & $\xrightarrow{\text{HTTP/JSON}}$ &
+\fcolorbox{black}{yellow!20}{\parbox{3.0cm}{\centering Frontend\\nginx:alpine (build Vite)}}
+\end{tabular}
+
+\vspace{0.3cm}
+$\downarrow$
+
+\begin{tabular}{@{}ccccc@{}}
+\fcolorbox{black}{green!15}{\parbox{2.2cm}{\centering Backend\\NestJS}} &
+\fcolorbox{black}{red!10}{\parbox{2.2cm}{\centering PostgreSQL\\Prisma}} &
+\fcolorbox{black}{purple!10}{\parbox{2.2cm}{\centering Neo4j}} &
+\fcolorbox{black}{orange!10}{\parbox{2.0cm}{\centering Redis}} &
+\fcolorbox{black}{gray!10}{\parbox{2.0cm}{\centering OSRM}}
+\end{tabular}
+}
+\vspace{0.4cm}
+\end{minipage}%
+}
+\caption{Despliegue lógico del sistema con Docker Compose.}
+\label{fig:despliegue}
+\end{figure}
+
+El diagrama refleja el despliegue con Docker Compose: el navegador consume la aplicación React servida por el contenedor \texttt{frontend} con Nginx embebido, y éste consume la API del backend. El backend se comunica con PostgreSQL, Neo4j, Redis y OSRM. En el repositorio no existe un servicio Nginx independiente; el servidor Nginx forma parte de la imagen del frontend. La integración con Nominatim se realiza desde el backend hacia Internet y no se muestra como contenedor.
+
+% ===== Capítulo 6: Tecnologías y Dependencias =====
+\chapter{Tecnologías y Dependencias}
+\label{cap:tecnologias}
+
+\section{Stack tecnológico}
+\label{sec:stack}
+
+El stack combina tecnologías maduras y de código abierto en cada capa:
+
+\begin{itemize}
+    \item \textbf{Backend:} NestJS 12.0 \cite{nestjs}, TypeScript 6.0, Prisma ORM 6.19 \cite{prisma} con PostgreSQL 17, Neo4j Driver 6.2 \cite{neo4j}, ioredis 6.0 \cite{redis} y OSRM \cite{osrm}.
+    \item \textbf{Frontend:} React 19.2 \cite{react}, Vite 8.3, React Router, CSS propio (sin Tailwind), Leaflet + react-leaflet, lucide-react, Recharts y html2canvas/jsPDF.
+    \item \textbf{Infraestructura:} Docker Compose con PostgreSQL 17, Neo4j 5.26 con APOC, Redis, OSRM, backend y frontend servido por Nginx embebido en su contenedor.
+    \item \textbf{Pruebas:} Vitest 4.1 en backend y Vitest 5.0 en frontend \cite{vitest}, Supertest y Testing Library.
+    \item \textbf{Calidad:} oxlint y Prettier en backend; ESLint en frontend. No hay CI automatizado ni Husky en el repositorio.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{2.6cm}p{4.4cm}p{2.2cm}p{2.4cm}}
+\toprule
+\textbf{Capa} & \textbf{Tecnología} & \textbf{Versión} & \textbf{Licencia / uso} \\
+\midrule
+Frontend & React + TypeScript + Vite & 19.2 / 6.0 / 8.3 & MIT \\
+Backend & NestJS + TypeScript & 12.0 / 6.0 & MIT \\
+Persistencia & PostgreSQL + Prisma & 17 / 6.19 & PostgreSQL / Apache-2.0 \\
+Grafo & Neo4j + APOC & 5.26 & Community / GPL \\
+Caché & Redis + ioredis & redis:alpine / 6.0 & Open source \\
+Ruteo & OSRM (algoritmo CH) & latest & Open source \\
+Contenedores & Docker Compose & v2 & Apache-2.0 \\
+Pruebas & Vitest 4.1 (backend) / Vitest 5.0 (frontend), Supertest, Testing Library & 4.1 / 5.0 & Open source \\
+\bottomrule
+\end{tabular}
+\caption{Stack tecnológico y dependencias principales.}
+\label{tab:stack}
+\end{table}
+
+\section{Dependencias externas}
+\label{sec:dependencias-externas}
+
+La Tabla~\ref{tab:dependencias-externas} separa los servicios de infraestructura requeridos de los servicios externos de Internet. Las dependencias externas tienen timeouts y mecanismos de degradación; las internas forman parte del despliegue Docker Compose.
+
+\small
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{
+>{\raggedright\arraybackslash}p{2.4cm}
+>{\raggedright\arraybackslash}p{1.8cm}
+>{\raggedright\arraybackslash}p{2.4cm}
+>{\raggedright\arraybackslash}p{2.8cm}
+>{\raggedright\arraybackslash}p{3.4cm}}
+\caption{Dependencias externas e internas del sistema.}
+\label{tab:dependencias-externas}\\
+\toprule
+\textbf{Dependencia} & \textbf{Tipo} & \textbf{Versión / proveedor} & \textbf{Uso en el sistema} & \textbf{Modo de fallback o disponibilidad} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Dependencia} & \textbf{Tipo} & \textbf{Versión / proveedor} & \textbf{Uso en el sistema} & \textbf{Modo de fallback o disponibilidad} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+OSRM & Externo / contenedor & \path{osrm-backend:latest}, CH & Ruteo vial, orden de visita y geometría. & Timeout 5 s; si falla o está deshabilitado, heurística local. \\
+Nominatim & Externo (Internet) & API pública de OpenStreetMap & Geocodificación de direcciones. & Caché \path{GeocodingCache}; rate limit de 1 req/s; \path{GEO_ESTRICTO} controla el rechazo. \\
+PostgreSQL & Interno / contenedor & PostgreSQL 17 & Persistencia transaccional y caché de geocodificación. & Servicio requerido; sin réplica en Compose. \\
+Neo4j & Interno / contenedor & Neo4j 5.26 + APOC & Grafo de zonas y costos inter-zona. & Servicio requerido para grafo; Haversine si no hay camino. \\
+Redis & Interno / contenedor & \path{redis:alpine} & Disponibilidad de repartidores y estado de paradas. & Servicio requerido para tiempo real; instancia única en Compose. \\
+Docker Compose & Herramienta local & Docker Compose v2 & Orquestación del entorno de desarrollo/evaluación. & Alternativa: servicios locales en WSL o Neon para PostgreSQL. \\
+\end{longtable}
+\normalsize
+
+\section{Justificación técnica}
+\label{sec:justificacion}
+
+La Tabla~\ref{tab:justificacion} resume las alternativas consideradas y el criterio de elección. La combinación de un modelo relacional transaccional, un grafo nativo para costos entre zonas y una caché clave-valor para estado efímero responde a requisitos distintos y evita forzar una sola tecnología para todos los casos de uso.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{3.4cm}p{5.2cm}p{4.0cm}}
+\toprule
+\textbf{Decisión} & \textbf{Alternativas consideradas} & \textbf{Criterio de elección} \\
+\midrule
+Arquitectura hexagonal & Arquitectura en capas, monólito acoplado & Testeabilidad del dominio e independencia de infraestructura. \\
+PostgreSQL + Prisma & MongoDB, SQL nativo & Transacciones, tipado y migraciones. \\
+Neo4j para zonas & Tablas SQL con recursión & Consultas de grafo y Dijkstra naturales. \\
+Redis para estado & Persistencia en PostgreSQL & Baja latencia y TTL para datos efímeros. \\
+OSRM con CH & Grafo propio, API comercial & Coste, rendimiento y control del extracto vial. \\
+React + Vite & Angular, Next.js & Ecosistema, velocidad de desarrollo y build ligero. \\
+\bottomrule
+\end{tabular}
+\caption{Justificación de decisiones técnicas principales.}
+\label{tab:justificacion}
+\end{table}
+
+\paragraph{Neo4j frente a PostgreSQL con recursión.} Los costos inter-zona (distancia vial real y tiempo) no son euclidianos. PostgreSQL con PostGIS permite consultas espaciales, pero los caminos más cortos en una red vial son nativos en una base de datos de grafos. Neo4j con APOC provee Dijkstra optimizado, \texttt{allSimplePaths} para rutas alternativas acotadas y un modelo natural donde \texttt{Zona} es un nodo y \texttt{CONECTA} es una arista con pesos de distancia y tiempo. La sincronización con PostgreSQL es eventual y se resuelve en el mismo flujo HTTP de gestión de zonas (sección~\ref{sec:sincronizacion}).
+
+\paragraph{Elección de OSRM.} OSRM es un motor de ruteo de código abierto para redes OpenStreetMap con algoritmos de contracción de jerarquías (CH) que permiten consultas rápidas sobre un extracto local. Se integra mediante Docker Compose con el extracto \texttt{cuba-latest.osm.pbf} y el adaptador \texttt{OsrmRuteoAdapter}; frente a una API comercial o un grafo propio, evita costes de licencia y permite controlar los datos y el despliegue. Su limitación principal es la ausencia de tráfico en tiempo real, compensada con el fallback local cuando el servicio no responde.
+
+\paragraph{Decisiones técnicas clave.}
+\begin{description}
+    \item[PostgreSQL + Prisma] fuente de verdad transaccional; migraciones versionadas, tipado y relaciones ricas.
+    \item[Neo4j + APOC] grafo de zonas nativo para Dijkstra, rutas alternativas y matriz de costos; sincronizado por eventos de dominio.
+    \item[Redis] caché operativa (no fuente de verdad) con TTL deslizante; modelo clave-valor simple y alta capacidad de lectura.
+    \item[OSRM en Docker] ruteo vial real sin coste de licencias; el fallback a heurística Haversine + Neo4j garantiza disponibilidad.
+    \item[Arquitectura hexagonal] aísla reglas de negocio de frameworks y facilita pruebas unitarias con mocks de puertos \cite{evans2003}.
+    \item[Errores de dominio + filtro global] manejo consistente y tipado de errores, sin \texttt{try/catch} repetidos en controladores.
+    \item[Value Objects inmutables] \texttt{CoordenadasRuta}, \texttt{CostoZonas} y \texttt{ParadaPlan} sin efectos laterales, fáciles de testear.
+    \item[Políticas encapsuladas] \texttt{PedidoCentroPolicy}, \texttt{PedidoDuplicadoPolicy}, etc., como reglas de negocio reutilizables.
+\end{description}
+
+\subsection{Decisiones de arquitectura registradas (ADR)}
+\label{sec:adrs}
+
+\begin{longtable}{p{1.5cm}p{4.2cm}p{8.0cm}}
+\caption{Decisiones de arquitectura registradas (ADR).}
+\label{tab:adrs}\\
+\toprule
+\textbf{ID} & \textbf{Decisión} & \textbf{Justificación} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Decisión} & \textbf{Justificación} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+ADR-001 & Arquitectura hexagonal & Aislar el dominio de la infraestructura mediante puertos TypeScript y adaptadores. \\
+ADR-002 & PostgreSQL + Prisma & Fuente de verdad transaccional con migraciones versionadas y tipado. \\
+ADR-003 & Neo4j para el grafo de zonas & Dijkstra nativo, rutas alternativas y matriz de costos eficiente tras la carga. \\
+ADR-004 & Redis para tiempo real & Caché operativa (no fuente de verdad) con TTL deslizante de 24 h. \\
+ADR-005 & OSRM en Docker para ruteo vial & Código abierto, sin licencias, con fallback a heurística local. \\
+ADR-006 & RBAC de cuatro roles unificados en \texttt{RolEfectivo} & Guards y políticas de dominio para autorización granular. \\
+ADR-007 & \texttt{DomainError} + filtro global & Manejo de errores consistente sin \texttt{try/catch} en controladores. \\
+ADR-008 & Value Objects inmutables & \texttt{CoordenadasRuta}, \texttt{CostoZonas} y \texttt{ParadaPlan} sin identidad ni efectos laterales. \\
+ADR-009 & Políticas encapsuladas & Reglas de negocio (centro, duplicado, ubicación, fecha) testeables individualmente. \\
+ADR-010 & Frontend React 19 + Vite 8 & UI responsive con CSS propio (sin Tailwind ni PWA), mapas con Leaflet/react-leaflet, gráficos Recharts y exportación PDF con html2canvas/jsPDF. \\
+\end{longtable}
+
+% ===== Capítulo 7: Estructura del Código Fuente =====
+\chapter{Estructura del Código Fuente}
+\label{cap:codigo}
+
+\section{Organización de directorios}
+\label{sec:estructura-codigo}
+
+\subsection{Estructura del backend}
+\label{sec:estructura-backend}
+
+\begin{verbatim}
+Backend/src/
+|-- main.ts                 # Bootstrap NestJS (app.enableCors(), ValidationPipe)
+|-- app.module.ts           # Módulo raíz (config, Prisma, Auth, features...)
+|-- app.controller.ts       # GET / (@Public, "Hello World!")
+|-- common/                 # Utilidades compartidas
+|-- features/
+|   |-- auth/               # Login/Register/Logout, JWT, Guards, decoradores
+|   |-- centro/             # Centros, asignación de coordinadores
+|   |-- coordinador/        # CRUD de coordinadores
+|   |-- flota/              # CRUD de flotas
+|   |-- pedido/             # Pedidos (/order) y geocodificación
+|   |-- repartidor/         # Repartidores y disponibilidad (Redis)
+|   |-- reporte/            # Reportes de entrega y analíticas
+|   |-- reporte-operativo/  # KPIs y comparativas (/reportes)
+|   |-- reprogramacion/     # Solicitudes de reprogramación
+|   |-- ruta/               # Generar, validar, asignar, ejecutar, entregar
+|   |-- usuario/            # Usuarios y presencia
+|   |-- vehiculo/           # CRUD de vehículos
+|   `-- zona/               # Zonas y costos (puerto -> Neo4j)
+|-- geo/                    # Haversine, geocodificación, caché
+|-- grafo/                  # Controlador y repositorio del grafo de zonas
+|-- neo4j/                  # Driver y servicio Neo4j
+|-- presencia/              # Presencia de usuarios (Redis)
+|-- prismaModule/           # PrismaService global
+|-- redis/                  # Cliente ioredis
+|-- tiempo-real/            # Servicio disponibilidad/paradas (Redis)
+|-- shared/
+|   |-- adapters/           # Filtro de excepciones, request autenticado
+|   `-- domain/             # DomainError
+`-- generated/prisma/       # Cliente Prisma generado (no editar)
+\end{verbatim}
+
+\subsection{Estructura interna de una feature}
+\label{sec:estructura-feature}
+
+Cada \emph{feature} es un módulo NestJS autónomo con la misma estructura interna:
+
+\begin{verbatim}
+features/{feature}/
+|-- application/
+|   |-- dto/           # Input/Output DTOs (sin decoradores class-validator)
+|   |-- ports/         # Interfaces (RepositoryPort, ExternalServicePort)
+|   |-- use-cases/     # Casos de uso (orquestación pura)
+|   |-- services/      # Políticas de dominio (validaciones, cálculos)
+|   `-- mappers/       # Domain <-> DTO
+|-- domain/
+|   |-- *.ts           # Entidades, Value Objects, errores, tests unitarios
+|   `-- *.spec.ts
+|-- adapters/
+|   |-- inbound/
+|   |   `-- http/      # Controller, DTOs HTTP (con class-validator), Guards
+|   `-- outbound/
+|       |-- prisma/    # Implementación RepositoryPort con Prisma
+|       |-- neo4j/     # Implementación GrafoRepositoryPort
+|       |-- osrm/      # Implementación RuteoPort
+|       |-- geo/       # Implementación GeocodificacionPort
+|       `-- redis/     # Implementación TiempoRealPort
+`-- {feature}.module.ts  # Registro de proveedores (puertos -> adaptadores)
+\end{verbatim}
+
+\subsection{Estructura del frontend}
+\label{sec:estructura-frontend}
+
+El frontend se organiza por \emph{features} y carpetas transversales:
+\begin{verbatim}
+Frontend/src/
+|-- assets/
+|-- components/
+|   |-- common/
+|   `-- layout/
+|-- config/
+|-- features/
+|   |-- auth/        centros/     dashboard/    flotas/
+|   |-- landing/     pedidos/     reportes/     reprogramaciones/
+|   |-- rutas/       usuarios/    vehiculos/    zonas/
+|-- hooks/
+|-- lib/
+`-- utils/
+\end{verbatim}
+
+\section{Convenciones de código}
+\label{sec:convenciones}
+
+El backend usa \texttt{oxlint --type-aware} y Prettier; el frontend usa ESLint. Se emplean tipos explícitos en TypeScript y las decisiones arquitectónicas se registran como ADR (sección~\ref{sec:adrs}). Los errores de dominio se modelan con \texttt{DomainError} y sus subtipos, y los controladores delegan en casos de uso sin lógica de negocio. La política de secretos exige variables de entorno fuera del repositorio; se mantienen \texttt{.env.example} y \texttt{Backend/.env.example} con valores de ejemplo.
+
+\section{Flujo de trabajo y control de versiones}
+\label{sec:flujo-trabajo}
+
+El repositorio se aloja en \url{https://github.com/Jcyern/Management-for-the-automatic-generation-of-delivery-routes}. Convenciones como Conventional Commits, rama \texttt{develop} o revisión de pull requests son acuerdos de equipo: no hay configuración versionada de Husky, commitlint, CI ni protección de ramas. La validación al arranque solo comprueba \texttt{JWT\_SECRET} en producción; el resto de variables se toma de \texttt{.env} y no existe validación global al inicio. Para compilar el informe técnico, consulta los comandos de la sección~\ref{sec:comandos}.
+
+% ===== Capítulo 8: Configuración y Entorno =====
+\chapter{Configuración y Entorno}
+\label{cap:configuracion}
+
+\section{Requisitos de hardware}
+\label{sec:hardware}
+
+No se han medido requisitos formales de hardware ni se han realizado pruebas de carga. La columna \emph{Entorno validado} describe el equipo de desarrollo donde se ejecutó y verificó el sistema (backend, frontend, Redis, Neo4j y OSRM en local/WSL). Las columnas de mínimo, recomendado y producción son propuestas de planificación, no valores medidos ni validados.
+
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{table}[H]
+\centering
+\begin{tabular}{
+>{\raggedright\arraybackslash}p{1.8cm}
+>{\raggedright\arraybackslash}p{3.5cm}
+>{\raggedright\arraybackslash}p{2.2cm}
+>{\raggedright\arraybackslash}p{2.8cm}
+>{\raggedright\arraybackslash}p{2.6cm}}
+\toprule
+\textbf{Recurso} & \textbf{Entorno validado (real)} & \textbf{Mínimo propuesto} & \textbf{Recomendado (propuesta)} & \textbf{Producción (propuesta)} \\
+\midrule
+CPU & Equipo de desarrollo; no se midió & 2 vCPU & 4 vCPU & 8 vCPU \\
+RAM & Equipo de desarrollo; no se midió & 8 GB & 16 GB & 32 GB \\
+Almacena\-miento & El necesario para dependencias y extracto OSRM; no se midió & 20 GB SSD & 40 GB SSD & 100 GB SSD \\
+Red & Red local / WSL; sin ancho de banda mínimo medido & 10 Mbps & 50 Mbps & 100 Mbps con baja latencia \\
+\bottomrule
+\end{tabular}
+\caption{Recursos de hardware: entorno validado y propuestas de dimensionamiento.}
+\label{tab:hardware}
+\end{table}
+\normalsize
+
+\section{Variables de entorno}
+\label{sec:env}
+
+El backend lee su configuración de variables de entorno. La Tabla~\ref{tab:env} resume las variables principales; en la sección siguiente se reproduce el archivo de ejemplo completo. No existen \texttt{JWT\_EXPIRES\_IN}, \texttt{REFRESH\_EXPIRES\_IN} ni \texttt{FRONTEND\_URL}. En Docker Compose, las URLs internas apuntan a los nombres de servicio (\texttt{postgres:5432}, \texttt{redis:6379}, \texttt{bolt://neo4j:7687}, \texttt{http://osrm:5000}) y se establecen \texttt{PORT=3000} y \texttt{NODE\_ENV=production}.
+
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{p{3.3cm}p{2.3cm}p{8.8cm}}
+\caption{Variables de entorno principales.}
+\label{tab:env}\\
+\toprule
+\textbf{Variable} & \textbf{Ámbito} & \textbf{Propósito / valor de ejemplo} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Variable} & \textbf{Ámbito} & \textbf{Propósito / valor de ejemplo} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{DATABASE\_URL}, \texttt{DIRECT\_URL} & Backend & Conexión PostgreSQL/Prisma; en local \texttt{localhost:5433}, en Compose \texttt{postgres:5432}. \\
+\texttt{NEO4J\_URI}, \texttt{NEO4J\_USER}, \texttt{NEO4J\_PASSWORD}, \texttt{NEO4J\_DATABASE} & Backend & Conexión Bolt al grafo de zonas; por defecto \texttt{bolt://localhost:7687} y base \texttt{neo4j}. \\
+\texttt{REDIS\_URL} & Backend & Conexión a Redis (RESP); \texttt{redis://localhost:6379} o \texttt{redis://redis:6379} en Compose. \\
+\texttt{JWT\_SECRET} & Backend & Secreto de firma HS256; obligatorio en producción (error al arrancar si falta). \\
+\texttt{SEED\_ADMIN\_EMAIL}, \texttt{SEED\_ADMIN\_PASSWORD}, \texttt{SEED\_ADMIN\_NOMBRE} & Backend & Datos del administrador inicial para el seed; valores de ejemplo solo para desarrollo. \\
+\texttt{GEO\_BASE\_URL}, \texttt{GEO\_USER\_AGENT}, \texttt{GEO\_TIMEOUT\_MS}, \texttt{GEO\_MIN\_INTERVAL\_MS}, \texttt{GEO\_ESTRICTO} & Backend & Parámetros de Nominatim: URL, agente, timeout (8000 ms), intervalo mínimo (1000 ms) y rechazo estricto con 422. \\
+\texttt{OSRM\_ENABLED}, \texttt{OSRM\_BASE\_URL}, \texttt{OSRM\_PROFILE}, \texttt{OSRM\_TIMEOUT\_MS} & Backend & Ruteo OSRM: habilitación, URL (demo público o \texttt{http://osrm:5000} en Compose), perfil \texttt{driving} y timeout (5000 ms). \\
+\texttt{POSTGRES\_USER}, \texttt{POSTGRES\_PASSWORD}, \texttt{POSTGRES\_DB} & Raíz (Compose) & Credenciales del contenedor PostgreSQL; los valores de ejemplo son de desarrollo. \\
+\texttt{VITE\_API\_URL} & Frontend & URL base de la API consumida por el frontend (por ejemplo \texttt{http://localhost:3000}). \\
+\end{longtable}
+\normalsize
+
+\begin{verbatim}
+# ============================================================
+# Backend/.env.example (perfil local, valores de ejemplo)
+# ============================================================
+# PostgreSQL / Prisma
+DATABASE_URL="postgresql://rutas:rutas@localhost:5433/rutas"
+DIRECT_URL="postgresql://rutas:rutas@localhost:5433/rutas"
+# Opcional: POSTGRES_IMAGE=postgres:17
+
+# Neo4j
+NEO4J_URI="bolt://localhost:7687"
+NEO4J_USER="neo4j"
+NEO4J_PASSWORD="password"
+NEO4J_DATABASE="neo4j"
+
+# Redis
+REDIS_URL="redis://localhost:6379"
+
+# Auth y seed de administrador
+JWT_SECRET="cambiar-mas-adelante"
+SEED_ADMIN_EMAIL="admin@rutas.local"
+SEED_ADMIN_PASSWORD="Admin123!"
+SEED_ADMIN_NOMBRE="Administrador"
+
+# Geocoding (OpenStreetMap/Nominatim)
+GEO_BASE_URL="https://nominatim.openstreetmap.org"
+GEO_USER_AGENT="management-delivery-routes/1.0"
+GEO_TIMEOUT_MS="8000"
+GEO_MIN_INTERVAL_MS="1000"
+GEO_ESTRICTO="false"   # true: rechaza pedido si falla geocoding (422)
+
+# Ruteo OSRM
+OSRM_ENABLED="true"
+OSRM_BASE_URL="https://router.project-osrm.org"   # Compose: http://osrm:5000
+OSRM_PROFILE="driving"
+OSRM_TIMEOUT_MS="5000"
+
+# ============================================================
+# .env.example (raíz; consumido por docker-compose.yml)
+# ============================================================
+POSTGRES_USER=rutas
+POSTGRES_PASSWORD=rutas
+POSTGRES_DB=rutas
+# POSTGRES_IMAGE=postgres:17
+NEO4J_PASSWORD=password
+NEO4J_DATABASE=neo4j
+JWT_SECRET=change-me-in-production
+VITE_API_URL=http://localhost:3000
+SEED_ADMIN_EMAIL=admin@rutas.local
+SEED_ADMIN_PASSWORD=Admin123!
+SEED_ADMIN_NOMBRE=Administrador
+GEO_BASE_URL=https://nominatim.openstreetmap.org
+GEO_USER_AGENT=management-delivery-routes/1.0
+GEO_TIMEOUT_MS=8000
+GEO_MIN_INTERVAL_MS=1000
+GEO_ESTRICTO=false
+# Compose construye DATABASE_URL, DIRECT_URL (postgres:5432),
+# REDIS_URL (redis:6379), NEO4J_URI (bolt://neo4j:7687) y las
+# variables OSRM_* (OSRM_BASE_URL=http://osrm:5000) con los
+# nombres de servicio de los contenedores.
+# En Compose: PORT=3000 y NODE_ENV=production.
+# No existen JWT_EXPIRES_IN, REFRESH_EXPIRES_IN ni FRONTEND_URL.
+\end{verbatim}
+
+\section{Comandos útiles}
+\label{sec:comandos}
+
+\begin{lstlisting}[language=bash,breaklines=true,breakatwhitespace=true,basicstyle=\ttfamily\footnotesize]
+# Backend (directorio Backend/)
+npm run start:dev          # NestJS con watch
+npm run start:prod         # node dist/main
+npm run build              # nest build
+npm run lint               # oxlint --type-aware src/ test/
+npm run typecheck          # tsc --noEmit
+npm run format             # Prettier
+npm run test               # Vitest (unitarias)
+npm run test:cov           # Vitest + cobertura (v8)
+npm run test:e2e           # E2E (test/app.e2e-spec.ts; requiere servicios)
+npm run db:generate        # prisma generate
+npm run db:local:migrate   # prisma migrate deploy
+npm run db:local:migrate:dev # prisma migrate dev
+npm run db:local:seed      # prisma db seed
+npm run db:local:reset     # prisma migrate reset --force
+npm run db:status          # prisma migrate status
+npm run seed:admin         # prisma db seed (alias)
+npm run seed:neo4j         # seed Neo4j (zonas + aristas)
+npm run seed:redis         # seed Redis (3 repartidores, 1 ruta)
+npm run seed               # seed:neo4j && seed:redis
+npm run db:up              # PostgreSQL local de apoyo via script
+npm run db:down            # Detener PostgreSQL local
+npm run db:init            # db:up + migraciones locales
+
+# Frontend (directorio Frontend/)
+npm run dev                # Vite dev server (5173)
+npm run build              # tsc -b && vite build
+npm run preview            # Vite preview
+npm run lint               # ESLint
+npm run test               # Vitest
+npm run test:ui            # Vitest UI
+npm run test:coverage      # Falla actualmente: falta @vitest/coverage-v8
+
+# Docker Compose (raiz del proyecto)
+docker compose up -d       # Servicios: redis, neo4j, osrm, postgres, backend, frontend
+docker compose up -d postgres redis neo4j osrm  # Solo dependencias
+docker compose down -v     # Detener y borrar volumenes
+docker compose logs -f backend
+
+# Informe tecnico (desde la raiz del proyecto)
+cd docs/informe-tecnico
+pdflatex -interaction=nonstopmode InformeTecnico.tex  # Repetir 2-3 veces
+latexmk -pdf InformeTecnico.tex                       # Alternativa
+latexmk -c                                             # Limpieza
+\end{lstlisting}
+
+% ===== Capítulo 9: Modelo de Datos y Persistencia =====
+\chapter{Modelo de Datos y Persistencia}
+\label{cap:modelo-datos}
+
+\section{Diagrama entidad-relación}
+\label{sec:mer-postgres}
+
+El esquema relacional está definido en \texttt{Backend/prisma/schema.prisma} y gestionado por Prisma ORM. La Figura~\ref{fig:merx} muestra el Modelo Entidad-Relación extendido (MERX) real del sistema, que incluye usuarios y jerarquía de coordinadores, operación logística, rutas, paradas, ejecución, flota y reprogramación.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{../../MERX/DeliveryRoutes.png}
+\caption{Modelo Entidad-Relación extendido (MERX) de DeliveryRoutes.}
+\label{fig:merx}
+\end{figure}
+
+Las entidades principales se agrupan en cinco bloques: \textbf{usuarios y roles} (\texttt{Usuario} $\rightarrow$ \texttt{CoordinadorLogistico} $\rightarrow$ \{\texttt{Logistico}, \texttt{SupervisorLogistico}, \texttt{Administrador}\} y \texttt{Usuario} $\rightarrow$ \texttt{Repartidor}); \textbf{operación logística} (\texttt{CentroDeDistribucion}, \texttt{Zona} y \texttt{Pedido}); \textbf{ruta y ejecución} (\texttt{Ruta}, \texttt{Parada}, \texttt{Asignar}, \texttt{Validar}, \texttt{Realizar} y \texttt{Reporte}); \textbf{flota} (\texttt{Flota}, \texttt{Vehiculo}, \texttt{Repartidor}); y \textbf{reprogramación} (\texttt{Reprogramar}, que vincula coordinador, repartidor, pedido y parada).
+
+\section{Esquema de base de datos}
+\label{sec:esquema-bd}
+
+La Tabla~\ref{tab:campos-representativos} resume campos representativos de las cuatro entidades centrales del template: \textbf{Usuario}, \textbf{Pedido}, \textbf{Ruta} y \textbf{Parada}. Los nombres de columnas y relaciones respetan el esquema Prisma.
+
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{
+>{\raggedright\arraybackslash}p{2.4cm}
+>{\raggedright\arraybackslash}p{2.4cm}
+>{\raggedright\arraybackslash}p{3.2cm}
+>{\raggedright\arraybackslash}p{5.2cm}}
+\caption{Campos representativos de Usuario, Pedido, Ruta y Parada.}
+\label{tab:campos-representativos}\\
+\toprule
+\textbf{Campo} & \textbf{Tipo} & \textbf{Constraints} & \textbf{Descripción} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Campo} & \textbf{Tipo} & \textbf{Constraints} & \textbf{Descripción} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{4}{l}{\textbf{Usuario}} \\
+id & \texttt{Int} & PK, autoincremento & Identificador del usuario. \\
+correo & \texttt{String} & \texttt{@unique} & Correo de acceso; se usa como \texttt{email} en el login. \\
+password & \texttt{String} & obligatorio & Hash bcryptjs (12 rondas) de la contraseña. \\
+nombre & \texttt{String} & obligatorio & Nombre visible del usuario. \\
+rol & \texttt{RolUser} & obligatorio & \texttt{COORDINADOR} o \texttt{REPARTIDOR}. \\
+eliminadoEn & \texttt{DateTime?} & opcional & Fecha de baja lógica; nulo mientras está activo. \\
+\multicolumn{4}{l}{\textbf{Pedido}} \\
+id & \texttt{Int} & PK, autoincremento & Identificador del pedido. \\
+prioridad & \texttt{Prioridad} & default \texttt{Baja} & \texttt{Baja}, \texttt{Media} o \texttt{Urgente}. \\
+tipoEntrega & \texttt{TipoPedido} & default \texttt{Sin\_Clasificar} & \texttt{Paqueteria}, \texttt{Perecederos}, \texttt{Documentos} o \texttt{Sin\_Clasificar}. \\
+fechaPrevista & \texttt{DateTime} & obligatorio & Fecha estimada de entrega. \\
+fechaEntrega & \texttt{DateTime?} & opcional & Fecha real de entrega o fallo. \\
+estado & \texttt{EstadoPedido} & default \texttt{Pendiente} & \texttt{Pendiente}, \texttt{Entregado}, \texttt{Fallido} o \texttt{En\_Ruta}. \\
+destinatario, direccion & \texttt{String} & obligatorios & Datos de entrega y dirección textual. \\
+latitud, longitud & \texttt{Float?} & opcionales & Coordenadas obtenidas por geocodificación. \\
+idParada & \texttt{Int?} & FK opcional, \texttt{SetNull} & Parada asociada al pedido. \\
+idCentro & \texttt{Int} & FK & Centro de distribución del pedido. \\
+idCoordinador & \texttt{Int} & FK & Coordinador que ingresó el pedido. \\
+idRuta & \texttt{Int?} & FK opcional & Ruta en la que se incluyó el pedido. \\
+\multicolumn{4}{l}{\textbf{Ruta}} \\
+id & \texttt{Int} & PK, autoincremento & Identificador de la ruta. \\
+estado & \texttt{EstadoRuta} & default \texttt{Pendiente} & \texttt{Pendiente}, \texttt{En\_Curso} o \texttt{Terminada}. \\
+fechaRealizacion & \texttt{DateTime} & obligatorio & Fecha prevista de realización. \\
+proporcion\allowbreak Pedidos\allowbreak TipoEntrega & \texttt{Int} & obligatorio & Parámetro de equilibrio de tipos de entrega. \\
+cantidad\allowbreak TotalPedidos & \texttt{Int} & obligatorio & Total de pedidos incluidos en la ruta. \\
+idLogistico & \texttt{Int} & FK & Logístico que creó la ruta. \\
+idVehiculo & \texttt{Int?} & FK opcional, \texttt{SetNull} & Vehículo previsto al generar la ruta; se usa al iniciarla. \\
+idReporte & \texttt{Int?} & FK opcional & Reporte asociado a la ruta. \\
+\multicolumn{4}{l}{\textbf{Parada}} \\
+id & \texttt{Int} & PK, autoincremento & Identificador de la parada. \\
+estadoEjecucion & \texttt{EstadoParada?} & opcional & \texttt{Pendiente}, \texttt{Visitada}, \texttt{Fallida}, \texttt{Reprogramacion\_Solicitada} o \texttt{Reprogramada}. \\
+observacion\allowbreak Entrega & \texttt{String?} & opcional & Observación del repartidor al entregar o fallar. \\
+orden & \texttt{Int} & default 0 & Posición de la parada dentro del recorrido. \\
+distancia\allowbreak Desde\allowbreak Anterior\allowbreak Km & \texttt{Float?} & opcional & Distancia calculada desde la parada o centro anterior. \\
+tiempo\allowbreak Estimado\allowbreak Min & \texttt{Int?} & opcional & Tiempo estimado de llegada a la parada. \\
+\end{longtable}
+\normalsize
+
+\subsection{Enums, relaciones e índices}
+\label{sec:prisma-detalles}
+
+\begin{verbatim}
+enum EstadoRuta { Pendiente, En_Curso, Terminada }
+enum EstadoPedido { Pendiente, Entregado, Fallido, En_Ruta }
+enum EstadoParada {
+  Pendiente
+  Visitada
+  Fallida
+  Reprogramacion_Solicitada
+  Reprogramada
+}
+enum TipoPedido { Paqueteria, Perecederos, Documentos, Sin_Clasificar }
+enum Prioridad { Baja, Media, Urgente }
+enum RolCoordinador { SUPERVISOR, ADMINISTRADOR, LOGISTICO }
+\end{verbatim}
+
+\paragraph{Relaciones críticas.}
+\begin{itemize}
+    \item \textbf{Pedido $\rightarrow$ Ruta} (N:1, opcional): \texttt{idRuta} es nullable hasta la asignación a una ruta.
+    \item \textbf{Pedido $\rightarrow$ Parada} (N:1, opcional): \texttt{idParada} es nullable hasta la generación de la ruta y usa \texttt{onDelete: SetNull}.
+    \item \textbf{Ruta $\rightarrow$ Parada} (1:N, relación muchos a muchos implícita \texttt{Parada.rutas}): una parada puede pertenecer a varias rutas para reutilización en reprogramación.
+    \item \textbf{Ruta $\rightarrow$ Validar} (1:0..1): validación única por supervisor, con fecha, observaciones y resultado.
+    \item \textbf{Ruta $\rightarrow$ Asignar} (1:0..1): asignación única a repartidor, con coordinador y fecha.
+    \item \textbf{Ruta $\rightarrow$ Realizar} (1:0..1): ejecución única con repartidor y vehículo reales.
+    \item \textbf{Centro $\leftrightarrow$ Coordinador} (M:N): \texttt{centrosCrearRuta} (logísticos) y \texttt{centrosValidarRuta} (supervisores).
+    \item \textbf{Reprogramar} vincula coordinador, repartidor, pedido y parada opcional, con fechas solicitada, resultado y reprogramada.
+\end{itemize}
+
+\paragraph{Índices y restricciones.}
+\begin{itemize}
+    \item \texttt{Usuario.correo @unique} y baja lógica mediante \texttt{Usuario.eliminadoEn}.
+    \item \texttt{Reprogramar} declara \texttt{@@index([idPedido])} y \texttt{@@index([idParada])}.
+    \item \texttt{GeocodingCache.direccionNormalizada @id} como clave primaria de caché de geocodificación.
+    \item FKs con \texttt{onDelete: Cascade} en la jerarquía de coordinador y repartidor; \texttt{SetNull} en \texttt{Pedido.idParada} y \texttt{Ruta.idVehiculo}.
+\end{itemize}
+
+\subsection{Modelo de grafo (Neo4j)}
+\label{sec:modelo-grafo}
+
+El grafo modela las zonas operativas y los costos de desplazamiento entre ellas. Los costos inter-zona no son euclidianos; Neo4j + APOC permite ejecutar Dijkstra sobre la red y obtener rutas alternativas acotadas.
+
+\begin{verbatim}
+(:Zona {id: Int, nombre: String})
+  -[:CONECTA {distanciaKm: Float, tiempoMin: Int}]->
+(:Zona {id: Int, nombre: String})
+\end{verbatim}
+
+\begin{itemize}
+    \item \textbf{Nodos:} una \texttt{Zona} por zona operativa, con \texttt{id} igual a la PK de PostgreSQL y \texttt{nombre}.
+    \item \textbf{Aristas:} dirigidas y simétricas en la carga (se insertan ambos sentidos con el mismo peso); propiedades \texttt{distanciaKm} (Float) y \texttt{tiempoMin} (Int).
+    \item \textbf{Índice:} \texttt{CREATE INDEX ON :Zona(id)}.
+    \item \textbf{Operaciones de \texttt{GrafoRepositoryPort}:}
+    \begin{itemize}
+        \item \texttt{caminoMasCorto(origen, destino, criterio)}: retorna \texttt{CaminoResult} con zonas, distancia, tiempo, costo y saltos mediante \texttt{apoc.algo.dijkstra}.
+        \item \texttt{rutasAlternativas(origen, destino, criterio, limite)}: retorna \texttt{CaminoResult[]} ordenado por costo mediante \texttt{apoc.algo.allSimplePaths} (máximo 6 saltos, límite 10).
+        \item \texttt{matrizCostos(zonaIds, criterio)}: ejecuta Dijkstra para todos los pares únicos y retorna \texttt{CostoZonas[]} (origen, destino, costo, distanciaKm, tiempoMin), usado por \texttt{PlanificadorRutas}.
+    \end{itemize}
+    \item \textbf{Implementación \texttt{Neo4jGrafoRepository}:} \texttt{Neo4jService} envuelve \texttt{neo4j-driver} con \texttt{read()}/\texttt{write()} (sesión, transacción y reintentos); \texttt{PESO\_POR\_CRITERIO} mapea \texttt{distancia} $\rightarrow$ \texttt{distanciaKm} y \texttt{tiempo} $\rightarrow$ \texttt{tiempoMin}; \texttt{MAX\_SALTOS = 6} y \texttt{MAX\_LIMITE = 10} evitan explosión combinatoria; las consultas usan Cypher parametrizado (\$origen, \$destino, \$pares) y \texttt{reduce()} para sumar distancia y tiempo.
+    \item \textbf{Carga inicial:} \texttt{npm run seed:neo4j} crea nodos \texttt{Zona} desde PostgreSQL con sincronía de id/nombre y aristas \texttt{CONECTA} con distancias y tiempos reales (fuente: OSRM o datos catastrales).
+\end{itemize}
+
+\subsubsection*{Consultas Cypher de ejemplo}
+
+\paragraph{Camino más corto por distancia.}
+\begin{verbatim}
+MATCH (a:Zona {id: 1}), (b:Zona {id: 5})
+CALL apoc.algo.dijkstra(a, b, 'CONECTA', 'distanciaKm')
+YIELD path, weight
+WITH path, weight,
+     reduce(d = 0.0, r IN relationships(path) |
+            d + toFloat(r.distanciaKm)) AS dist,
+     reduce(t = 0.0, r IN relationships(path) |
+            t + toFloat(r.tiempoMin)) AS time
+RETURN [n IN nodes(path) | n.id] AS zonas,
+       round(dist * 100) / 100 AS distanciaKm,
+       round(time * 100) / 100 AS tiempoMin,
+       round(weight * 100) / 100 AS costo,
+       length(path) AS saltos
+\end{verbatim}
+
+\paragraph{Matriz de costos entre pares.}
+\begin{verbatim}
+UNWIND $pares AS par
+MATCH (a:Zona {id: par.origen}),
+      (b:Zona {id: par.destino})
+CALL apoc.algo.dijkstra(a, b, 'CONECTA', 'distanciaKm')
+YIELD path, weight
+RETURN par.origen AS origen,
+       par.destino AS destino,
+       weight AS costo,
+       reduce(d = 0.0, r IN relationships(path) |
+              d + toFloat(r.distanciaKm)) AS distanciaKm,
+       reduce(t = 0.0, r IN relationships(path) |
+              t + toFloat(r.tiempoMin)) AS tiempoMin
+\end{verbatim}
+
+\subsection{Sincronización PostgreSQL -- Neo4j}
+\label{sec:sincronizacion}
+
+\begin{itemize}
+    \item \textbf{Zona} es la entidad puente: existe en ambas bases con el mismo \texttt{id} y nombre.
+    \item \texttt{ZonaHexModule} (CRUD de zonas) emite eventos de dominio (\texttt{ZonaCreada}, \texttt{ZonaActualizada}, \texttt{ZonaEliminada}) que disparan el upsert o borrado del nodo y sus aristas incidentes en Neo4j mediante \texttt{Neo4jGrafoRepository}.
+    \item \texttt{CostoZonas} (matriz de costos) se gestiona solo en Neo4j; PostgreSQL no almacena costos inter-zona.
+    \item La consistencia es eventual y se resuelve en el mismo flujo de la petición HTTP; no hay transacción distribuida ni claves foráneas cruzadas. Neo4j actúa como \emph{read model} optimizado para ruteo.
+\end{itemize}
+
+\subsection{Caché de geocodificación}
+\label{sec:geocache}
+
+La tabla \texttt{GeocodingCache} de PostgreSQL evita llamadas repetidas a Nominatim (que tiene un límite de aproximadamente 1 petición por segundo):
+
+\begin{verbatim}
+model GeocodingCache {
+  direccionNormalizada String @id
+  latitud              Float
+  longitud             Float
+  proveedor            String   // "nominatim"
+  creadoEn             DateTime @default(now())
+}
+\end{verbatim}
+
+\texttt{GeocodingAdapter} consulta la caché por dirección normalizada; si no existe, llama a la API de Nominatim, guarda el resultado y lo retorna. El modo \texttt{GEO\_ESTRICTO} permite rechazar la operación con 422 cuando la dirección no puede resolverse.
+
+\subsection{Estado operativo en Redis}
+\label{sec:redis-modelo-claves}
+
+Redis se usa como caché operativa de alta velocidad para dos estructuras; PostgreSQL sigue siendo la fuente de verdad.
+
+\paragraph{Disponibilidad de repartidores.} Clave \texttt{repartidor:\{id\}:disponible}; valor \texttt{"1"} (disponible) o \texttt{"0"} (ocupado); sin TTL fijo (se sobrescribe en cada cambio de turno o asignación); la actualiza \texttt{TiempoRealService.marcarDisponibilidad()}.
+
+\paragraph{Estado de paradas por ruta.} Clave \texttt{ruta:\{id\}:paradas}; tipo Hash (HSET/HGETALL); campos \texttt{\{idParada\}} $\rightarrow$ \texttt{Pendiente}, \texttt{Visitada} o \texttt{Fallida}; TTL de 24 horas renovado en cada \texttt{HSET} (expiración deslizante); la actualiza \texttt{TiempoRealService.actualizarEstadoParada()}.
+
+\paragraph{Operaciones de \texttt{TiempoRealService}.}
+\begin{itemize}
+    \item \texttt{marcarDisponibilidad(id, disponible): Promise<void>} --- SET de la clave del repartidor.
+    \item \texttt{obtenerDisponibilidad(id): Promise<boolean>} --- GET de la clave del repartidor.
+    \item \texttt{listarDisponibles(ids): Promise<Map<number, boolean>>} --- MGET en pipeline.
+    \item \texttt{actualizarEstadoParada(idRuta, idParada, estado): Promise<void>} --- HSET en el hash de la ruta.
+    \item \texttt{obtenerEstadoParadas(idRuta): Promise<Map<number, EstadoParada>>} --- HGETALL.
+\end{itemize}
+
+Las operaciones usan \texttt{ioredis} con \emph{pipeline} cuando hay múltiples claves. \texttt{RedisModule} es global, expone \texttt{RedisService} (con \texttt{onModuleInit} para PING de salud y \texttt{onModuleDestroy} para QUIT controlado) y es importado por \texttt{TiempoRealModule}; \texttt{RutaController} y \texttt{RegistrarEntregaUseCase} inyectan el servicio. El seed \texttt{npm run seed:redis} crea tres repartidores con disponibilidad aleatoria y una ruta de ejemplo con tres paradas en estados mixtos para probar el panel de tiempo real.
+
+\section{Estrategia de respaldo}
+\label{sec:respaldo}
+
+La Tabla~\ref{tab:respaldo} presenta el plan de respaldo y recuperación. No existe automatización de respaldos en el repositorio; la frecuencia, retención, ubicación y RTO son propuestas operativas, y los datos de Redis son efímeros y regenerables.
+
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{
+>{\raggedright\arraybackslash}p{2.3cm}
+>{\raggedright\arraybackslash}p{1.7cm}
+>{\raggedright\arraybackslash}p{1.7cm}
+>{\raggedright\arraybackslash}p{2.7cm}
+>{\raggedright\arraybackslash}p{1.2cm}
+>{\raggedright\arraybackslash}p{3.2cm}}
+\caption{Plan de respaldo y recuperación.}
+\label{tab:respaldo}\\
+\toprule
+\textbf{Tipo} & \shortstack[l]{\textbf{Frecuen}\\\textbf{cia}} & \shortstack[l]{\textbf{Reten}\\\textbf{ción}} & \textbf{Ubicación} & \textbf{RTO} & \textbf{Observaciones} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Tipo} & \shortstack[l]{\textbf{Frecuen}\\\textbf{cia}} & \shortstack[l]{\textbf{Reten}\\\textbf{ción}} & \textbf{Ubicación} & \textbf{RTO} & \textbf{Observaciones} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Respaldo lógico PostgreSQL & Diario & Mínimo 7 días & Local / almacenamiento externo (propuesta) & 4 h (propuesta) & \texttt{pg\_dump}; restauración con \texttt{pg\_restore}. \\
+Exportación Neo4j & Semanal & 30 días (propuesta) & Local / almacenamiento externo (propuesta) & 24 h (propuesta) & Copia del grafo para reconstrucción; regenerable desde PostgreSQL + aristas. \\
+Datos OSRM & Bajo demanda & N/A & \path{Backend/osrm/data} & 2 h (propuesta) & Regenerables desde el \texttt{.osm.pbf} y el pipeline CH. \\
+Estado Redis & No respaldado & N/A & N/A & N/A & Datos efímeros con TTL de 24 h; se reconstruyen con la operación. \\
+Secretos y configuración & Rotación periódica & N/A & Vault u orquestador (propuesta) & N/A & Fuera del repositorio; \texttt{.env.example} solo con valores de ejemplo. \\
+\end{longtable}
+\normalsize
+
+% ===== Capítulo 10: API e Integraciones =====
+\chapter{API e Integraciones}
+\label{cap:api}
+
+\section{Diseño de API}
+\label{sec:diseno-api}
+
+La API expuesta por el backend sigue un estilo REST sobre HTTP/JSON y se documenta a partir de los controladores y DTO con decoradores \texttt{class-validator}. Los recursos principales son \texttt{/auth}, \texttt{/centro}, \texttt{/coordinador}, \texttt{/order}, \texttt{/flota}, \texttt{/vehiculo}, \texttt{/repartidor}, \texttt{/ruta}, \texttt{/reprogramaciones}, \texttt{/reporte}, \texttt{/reportes}, \texttt{/usuario}, \texttt{/zona} y \texttt{/grafo}. No existe una especificación OpenAPI/Swagger generada en el repositorio; el contrato detallado se deriva de los DTO y controladores, y el resumen de endpoints se mantiene en la sección~\ref{sec:endpoints-api}.
+
+Las respuestas de error de dominio siguen el formato común del filtro global de excepciones. El cuerpo incluye los campos \texttt{statusCode}, \texttt{message}, \texttt{error}, \texttt{codigo}, \texttt{mensaje}, \texttt{timestamp} y \texttt{path}. Los códigos HTTP usados son 400 (regla de negocio), 401 (autenticación fallida), 403 (acceso denegado), 404 (recurso inexistente), 409 (conflicto) y 422 (entidad no procesable o ubicación no resuelta).
+
+\section{Documentación de endpoints}
+\label{sec:endpoints-api}
+
+La Tabla~\ref{tab:endpoints} resume los endpoints reales del backend. Los roles exactos por recurso y acción se detallan en la matriz de permisos (sección~\ref{sec:matriz-permisos}).
+
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{
+>{\raggedright\arraybackslash}p{2.4cm}
+>{\raggedright\arraybackslash}p{1.3cm}
+>{\raggedright\arraybackslash}p{5.4cm}
+>{\raggedright\arraybackslash}p{3.9cm}}
+\caption{Resumen de endpoints de la API.}
+\label{tab:endpoints}\\
+\toprule
+\textbf{Módulo} & \textbf{Método} & \textbf{Ruta} & \textbf{Descripción} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Módulo} & \textbf{Método} & \textbf{Ruta} & \textbf{Descripción} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+App & GET & \path{/} & Health/info (\texttt{Hello World!}); \texttt{@Public}. \\
+Auth & POST & \path{/auth/login} & Login con \texttt{email} y \texttt{password}; devuelve \texttt{user} y \texttt{access\_token}. \\
+Auth & POST & \path{/auth/register} & Registro de usuario (solo ADMINISTRADOR). \\
+Auth & POST & \path{/auth/logout} & Marca presencia desconectada (204). \\
+Auth & POST & \path{/SignIn} & Alias legacy de login; devuelve solo \texttt{user}. \\
+Centro & GET & \path{/centro} & Listar centros. \\
+Centro & POST & \path{/centro} & Crear centro (ADMINISTRADOR). \\
+Centro & GET & \path{/centro/:id} & Obtener centro. \\
+Centro & GET & \path{/centro/:id/zonas} & Zonas asociadas al centro. \\
+Centro & PUT & \path{/centro/:id} & Actualizar centro (ADMINISTRADOR). \\
+Centro & GET & \path{/centro/:id/asignaciones} & Consultar asignaciones de coordinadores. \\
+Centro & POST & \path{/centro/asignar} & Asignar coordinador. \\
+Centro & DELETE & \path{/centro/asignar} & Quitar asignación de coordinador. \\
+Centro & DELETE & \path{/centro/:id} & Eliminar centro (ADMINISTRADOR). \\
+Coordinador & POST & \path{/coordinador} & Crear coordinador (ADMINISTRADOR). \\
+Coordinador & GET & \path{/coordinador} & Listar coordinadores. \\
+Coordinador & GET & \path{/coordinador/:id} & Obtener coordinador. \\
+Coordinador & PATCH & \path{/coordinador/:id} & Actualizar coordinador (ADMINISTRADOR). \\
+Coordinador & DELETE & \path{/coordinador/:id} & Eliminar coordinador (ADMINISTRADOR). \\
+Flota & POST & \path{/flota} & Crear flota. \\
+Flota & GET & \path{/flota} & Listar flotas. \\
+Flota & GET & \path{/flota/:id} & Obtener flota. \\
+Flota & PUT & \path{/flota/:id} & Actualizar flota. \\
+Flota & DELETE & \path{/flota/:id} & Eliminar flota. \\
+Pedido & POST & \path{/order} & Crear pedido (geocodificación automática). \\
+Pedido & GET & \path{/order} & Listar pedidos con filtros. \\
+Pedido & GET & \path{/order/centros} & Centros disponibles para pedidos. \\
+Pedido & GET & \path{/order/:id} & Obtener pedido. \\
+Pedido & PUT & \path{/order/:id} & Actualizar pedido. \\
+Pedido & DELETE & \path{/order/:id} & Eliminar pedido. \\
+Repartidor & POST & \path{/repartidor} & Crear repartidor. \\
+Repartidor & GET & \path{/repartidor} & Listar repartidores. \\
+Repartidor & GET & \path{/repartidor/:id} & Obtener repartidor. \\
+Repartidor & PUT & \path{/repartidor/:id} & Actualizar repartidor. \\
+Repartidor & DELETE & \path{/repartidor/:id} & Eliminar repartidor. \\
+Repartidor & GET & \path{/repartidor/:id/disponibilidad} & Consultar disponibilidad en Redis. \\
+Reporte & POST & \path{/reporte/entrega} & Registrar reporte de entrega (REPARTIDOR). \\
+Reporte & GET & \path{/reporte/analiticas/rutas-centro/:idCentro} & Analítica de rutas por centro. \\
+Reporte & GET & \path{/reporte/analitica/pedidos-gestionados/:idCentro} & Pedidos gestionados por centro. \\
+Reporte & GET & \path{/reporte/analitica/rutas-validadas} & Rutas validadas. \\
+Reporte & GET & \path{/reporte/analitica/top-incumplimiento} & Top de incumplimiento. \\
+Reporte & GET & \path{/reporte} & Listar reportes. \\
+Reporte & GET & \path{/reporte/:id} & Obtener reporte. \\
+Reportes & GET & \path{/reportes/rutas-por-centro} & Rutas agrupadas por centro. \\
+Reportes & GET & \path{/reportes/pedidos-por-tipo-urgencia} & Matriz tipo $\times$ urgencia. \\
+Reportes & GET & \path{/reportes/top-incumplimiento} & Top de incumplimiento. \\
+Reportes & GET & \path{/reportes/comparacion-reprogramadores} & Comparación reprogramadores vs. flota (RF-019). \\
+Reportes & GET & \path{/reportes/rutas-validadas} & Rutas validadas. \\
+Reportes & GET & \path{/reportes/comparativa} & Comparativa de rutas (\texttt{centros}). \\
+Reportes & GET & \path{/reportes/rendimiento-repartidores} & Rendimiento por repartidor. \\
+Reprogra\-mación & GET & \path{/reprogramaciones} & Listar solicitudes según rol. \\
+Reprogra\-mación & POST & \path{/reprogramaciones/parada} & Solicitar reprogramación de parada (REPARTIDOR). \\
+Reprogra\-mación & PUT & \path{/reprogramaciones/:id} & Resolver solicitud (LOGISTICO/ADMINISTRADOR). \\
+Ruta & POST & \path{/ruta} & Generar ruta. \\
+Ruta & GET & \path{/ruta} & Listar rutas. \\
+Ruta & GET & \path{/ruta/centro/:idCentro} & Listar rutas por centro. \\
+Ruta & GET & \path{/ruta/mis-rutas} & Rutas del repartidor autenticado. \\
+Ruta & GET & \path{/ruta/:id/geometria} & Geometría por calles (caché 10 min). \\
+Ruta & GET & \path{/ruta/:id} & Obtener detalle de ruta. \\
+Ruta & PUT & \path{/ruta/:id} & Actualizar ruta. \\
+Ruta & DELETE & \path{/ruta/:id} & Eliminar ruta (si está Pendiente). \\
+Ruta & PUT & \path{/ruta/:id/solicitud-cambio} & Solicitar cambio (SUPERVISOR). \\
+Ruta & PUT & \path{/ruta/:id/asignar} & Asignar ruta a repartidor. \\
+Ruta & PUT & \path{/ruta/:id/validar} & Validar ruta (SUPERVISOR). \\
+Ruta & PUT & \path{/ruta/:id/iniciar} & Iniciar ruta (REPARTIDOR). \\
+Ruta & PUT & \path{/ruta/:id/terminar} & Terminar ruta (REPARTIDOR). \\
+Ruta & PUT & \path{/ruta/:id/paradas/:idParada/entrega} & Registrar entrega/fallido en parada. \\
+Usuario & GET & \path{/usuario} & Listar usuarios (ADMINISTRADOR). \\
+Usuario & DELETE & \path{/usuario/:id} & Eliminar usuario (ADMINISTRADOR). \\
+Vehículo & POST & \path{/vehiculo} & Crear vehículo. \\
+Vehículo & GET & \path{/vehiculo} & Listar vehículos. \\
+Vehículo & GET & \path{/vehiculo/:id} & Obtener vehículo. \\
+Vehículo & PUT & \path{/vehiculo/:id} & Actualizar vehículo. \\
+Vehículo & DELETE & \path{/vehiculo/:id} & Eliminar vehículo. \\
+Zona & POST & \path{/zona} & Crear zona. \\
+Zona & GET & \path{/zona} & Listar zonas. \\
+Zona & GET & \path{/zona/:id} & Obtener zona. \\
+Zona & PUT & \path{/zona/:id} & Actualizar zona. \\
+Zona & DELETE & \path{/zona/:id} & Eliminar zona. \\
+Grafo & GET & /grafo/zonas/:origenId/camino-mas-corto & Camino más corto (query \texttt{destinoId}, \texttt{criterio}). \\
+Grafo & GET & /grafo/zonas/:origenId/rutas-alternativas & Rutas alternativas (query \texttt{destinoId}, \texttt{criterio}, \texttt{limite}). \\
+\end{longtable}
+\normalsize
+
+\subsection{Ejemplo completo: inicio de sesión}
+\label{sec:ejemplo-api}
+
+El siguiente ejemplo muestra una petición completa a \texttt{POST /auth/login} con encabezados, cuerpo JSON y respuestas 200 y 401. El campo \texttt{email} del DTO se corresponde con la columna \texttt{correo} de \texttt{Usuario}.
+
+\begin{verbatim}
+POST /auth/login HTTP/1.1
+Host: localhost:3000
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "admin@rutas.local",
+  "password": "Admin123!"
+}
+\end{verbatim}
+
+Respuesta exitosa (200). El token es un JWT HS256 con expiración de un día; no se emite refresh token ni cookie httpOnly.
+
+\begin{verbatim}
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "user": {
+    "id": 1,
+    "correo": "admin@rutas.local",
+    "nombre": "Administrador",
+    "rol": "COORDINADOR",
+    "rolEfectivo": "ADMINISTRADOR",
+    "coordinador": { "...": "..." }
+  },
+  "access_token": "<JWT>"
+}
+\end{verbatim}
+
+Respuesta de error (401) ante credenciales incorrectas o usuario eliminado:
+
+\begin{verbatim}
+HTTP/1.1 401 Unauthorized
+Content-Type: application/json
+
+{
+  "statusCode": 401,
+  "message": "Credenciales incorrectas",
+  "error": "Unauthorized",
+  "codigo": "AUTENTICACION_FALLIDA",
+  "mensaje": "Credenciales incorrectas",
+  "timestamp": "2026-12-17T12:00:00.000Z",
+  "path": "/auth/login"
+}
+\end{verbatim}
+
+Para los endpoints protegidos, el cliente debe enviar \texttt{Authorization: Bearer <access\_token>}; la ausencia o invalidez del token produce 401 y un rol sin permiso produce 403.
+
+\section{Integraciones externas}
+\label{sec:integraciones}
+
+\subsection{Servicios externos e internos}
+\label{sec:servicios-externos}
+
+La Tabla~\ref{tab:integraciones-externas} separa los servicios externos de los internos de infraestructura. No existe un SLA contractual con OSRM ni con Nominatim: los valores de la columna \emph{SLA / objetivo operativo} indican timeouts, límites y objetivos propuestos del sistema, no garantías del proveedor.
+
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{p{2.0cm}p{1.5cm}p{1.9cm}p{3.8cm}p{5.3cm}}
+\caption{Servicios externos e internos de la arquitectura.}
+\label{tab:integraciones-externas}\\
+\toprule
+\textbf{Servicio} & \textbf{Tipo} & \textbf{Protocolo} & \textbf{Datos intercambiados} & \textbf{SLA / objetivo operativo} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Servicio} & \textbf{Tipo} & \textbf{Protocolo} & \textbf{Datos intercambiados} & \textbf{SLA / objetivo operativo} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+OSRM & Externo / contenedor & HTTP REST & Coordenadas, orden de visita, geometría, distancia y duración. & Sin SLA contractual; timeout 5 s; fallback local; disponibilidad objetivo 99\% (propuesta). \\
+Nominatim & Externo (Internet) & HTTP REST & Dirección textual, latitud y longitud. & Sin SLA contractual; rate limit $\approx$ 1 req/s; timeout 8 s; caché local. \\
+PostgreSQL & Interno & Protocolo PostgreSQL vía Prisma & Datos transaccionales, usuarios, pedidos, rutas, reportes y caché de geocodificación. & Interno; disponibilidad ligada al despliegue; sin réplica en Compose. \\
+Neo4j & Interno & Bolt & Nodos de zonas, relaciones \texttt{CONECTA} y costos inter-zona. & Interno; sin SLA externo; dependiente del contenedor Neo4j. \\
+Redis & Interno & RESP & Disponibilidad de repartidores y estados de paradas. & Interno; objetivo latencia $<100$ ms (no medido); instancia única en Compose. \\
+\end{longtable}
+\normalsize
+
+\subsection{Integración con OSRM}
+\label{sec:osrm-integracion}
+
+OSRM (\emph{Open Source Routing Machine}) \cite{osrm} es un motor de ruteo de alto rendimiento para redes viales de OpenStreetMap. El proyecto usa el algoritmo \emph{Contraction Hierarchies} (CH), perfiles \texttt{driving}, \texttt{walking} y \texttt{cycling}, y los servicios HTTP \path{/route}, \path{/trip}, \path{/table} y \path{/nearest}. El extracto \path{cuba-latest.osm.pbf} se ubica en \path{Backend/osrm/data/} y se preprocesa con el pipeline CH mediante \path{osrm-extract}, \path{-p}, \path{/opt/car.lua} y \path{/data/cuba-latest.osm.pbf}; luego se ejecuta \path{osrm-contract} sobre \path{/data/cuba-latest.osrm}. Para más detalles, véase \path{docs/ruteo-osrm.md}.
+
+En Docker Compose, el servicio OSRM se define así:
+
+\begin{verbatim}
+osrm:
+  image: osrm/osrm-backend:latest
+  container_name: rutas-osrm
+  command: osrm-routed --algorithm ch /data/cuba-latest.osrm
+  ports:
+    - "5000:5000"
+  volumes:
+    - ./Backend/osrm/data:/data
+\end{verbatim}
+
+El backend dentro de Compose usa \texttt{OSRM\_BASE\_URL=http://osrm:5000}; el ejemplo de \texttt{Backend/.env.example} apunta al demo público \texttt{https://router.project-osrm.org}. El adaptador \texttt{OsrmRuteoAdapter} implementa \texttt{RuteoPort}:
+\begin{itemize}
+    \item \texttt{optimizarRuta(puntos, opciones?)}: construye \texttt{GET /trip/v1/\{perfil\}/\{lon,lat;...\}} con \texttt{source=first}, \texttt{roundtrip=false}, \texttt{geometries=geojson} y \texttt{overview=full}. No envía \texttt{destination}: con CH, OSRM puede responder \texttt{NotImplemented} a un \texttt{/trip} abierto; en ese caso el adaptador prueba cada pedido como destino final (\texttt{destination=last}) y elige el recorrido de menor duración (hasta 20 destinos; en rutas mayores prueba solo el pedido más lejano al centro). El primer fallo se recuerda en memoria para evitar reintentos costosos.
+    \item Parsea \texttt{waypoints[]} (orden), \texttt{trips[0].legs[]} (distancia y tiempo por tramo) y \texttt{geometry} (LineString GeoJSON), y retorna \texttt{PlanRutaOptimo} con \texttt{orden}, \texttt{tramos}, \texttt{geometria}, \texttt{distanciaTotalKm} y \texttt{tiempoTotalMin}; el timeout por defecto es 5000 ms y se deshabilita con \texttt{OSRM\_ENABLED=false}.
+    \item \texttt{geometriaRuta(puntos)}: llama a \texttt{GET /route/v1/\{perfil\}/\{coords\}} con \texttt{overview=full} y \texttt{geometries=geojson}; \texttt{ObtenerGeometriaRutaUseCase} cachea el resultado en memoria 10 minutos y lo expone en \texttt{GET /ruta/:id/geometria}. La geometría no se persiste en PostgreSQL.
+\end{itemize}
+
+Si OSRM falla por timeout, error 5xx, red inaccesible o respuesta inválida, o si está deshabilitado, el caso de uso registra un aviso y ejecuta el planificador local \texttt{PlanificadorRutas.planificarParadas()} con Haversine y costos de Neo4j, que siempre está disponible.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{
+>{\raggedright\arraybackslash}p{2.0cm}
+>{\raggedright\arraybackslash}p{2.5cm}
+>{\raggedright\arraybackslash}p{9.1cm}}
+\toprule
+\textbf{Parámetro} & \textbf{Valor} & \textbf{Descripción} \\
+\midrule
+\texttt{profile} & driving & Perfil vehicular (coche/van). \\
+\texttt{roundtrip} & false & No regresa al origen. \\
+\texttt{source} & first & Inicia en el centro (primer punto). \\
+\texttt{destination} & last (reintento CH) & Último pedido; se usa en reintentos cuando CH no acepta \texttt{/trip} abierto. \\
+\texttt{geometries} & geojson & Formato estándar web. \\
+\texttt{overview} & full & Geometría completa (no simplificada). \\
+\texttt{timeout} & 5000 ms & Límite antes de ejecutar el fallback local. \\
+\bottomrule
+\end{tabular}
+\caption{Parámetros principales de la integración con OSRM.}
+\label{tab:params-osrm}
+\end{table}
+\normalsize
+
+\paragraph{Límites y consideraciones de OSRM.} El endpoint \texttt{/trip} recomienda hasta aproximadamente 100 puntos y menos de 50 para latencias inferiores a 500 ms; la cobertura depende de los datos OpenStreetMap disponibles; el tráfico en tiempo real no está soportado por OSRM estándar; y los datos deben reprocesarse tras cambios viales significativos (mensual o trimestralmente).
+
+\subsection{Integración con Nominatim}
+\label{sec:geocodificacion}
+
+Nominatim se usa para convertir direcciones textuales en coordenadas cuando el pedido o centro no las proporciona. El adaptador aplica un timeout configurable (\texttt{GEO\_TIMEOUT\_MS}, por defecto 8000 ms), respeta un intervalo mínimo entre peticiones (\texttt{GEO\_MIN\_INTERVAL\_MS}, por defecto 1000 ms) y consulta primero la caché \texttt{GeocodingCache} en PostgreSQL. Si la dirección no puede resolverse y \texttt{GEO\_ESTRICTO=true}, la operación se rechaza con 422; en caso contrario se permite continuar según la política del caso de uso.
+
+% ===== Capítulo 11: Pruebas y Calidad =====
+\chapter{Pruebas y Calidad}
+\label{cap:pruebas}
+
+\section{Estrategia de pruebas}
+\label{sec:estrategia-testing}
+
+La estrategia combina pruebas unitarias de dominio, casos de uso y adaptadores con mocks, una prueba E2E de humo del backend y pruebas de componentes/contextos en el frontend. No existe suite de integración con bases de datos reales ni pruebas E2E de navegador. La Tabla~\ref{tab:estrategia-pruebas} resume el estado real verificado el 17/12/2026.
+
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{
+>{\raggedright\arraybackslash}p{2.3cm}
+>{\raggedright\arraybackslash}p{2.4cm}
+>{\raggedright\arraybackslash}p{2.0cm}
+>{\raggedright\arraybackslash}p{3.8cm}
+>{\raggedright\arraybackslash}p{2.6cm}}
+\caption{Estrategia de pruebas, automatización y estado real.}
+\label{tab:estrategia-pruebas}\\
+\toprule
+\shortstack[l]{\textbf{Tipo de}\\\textbf{prueba}} & \textbf{Herramienta} & \shortstack[l]{\textbf{Automa-}\\\textbf{tizado}} & \shortstack[l]{\textbf{Resultado /}\\\textbf{objetivo}} & \textbf{Estado} \\
+\midrule
+\endfirsthead
+\toprule
+\shortstack[l]{\textbf{Tipo de}\\\textbf{prueba}} & \textbf{Herramienta} & \shortstack[l]{\textbf{Automa-}\\\textbf{tizado}} & \shortstack[l]{\textbf{Resultado /}\\\textbf{objetivo}} & \textbf{Estado} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Unitarias backend & Vitest 4.1 + mocks & Sí & 84 archivos, 502 tests en verde; cobertura 86.63\% statements / 88.32\% líneas. & Implementado. \\
+Unitarias frontend & Vitest 5.0 + Testing Library & Sí & 40 archivos, 186 tests en verde; cobertura no medible con las dependencias actuales. & Implementado. \\
+Integración & -- & No & Validar adaptadores contra PostgreSQL/Neo4j/Redis reales; no hay testcontainers. & No implementado. \\
+E2E backend & Vitest + Supertest & Parcial & 1 test de humo (\texttt{GET /}); requiere PostgreSQL, Neo4j y Redis disponibles. & Implementado (solo humo). \\
+E2E navegador & Playwright & No & Flujos completos de UI; Playwright no está instalado. & No implementado. \\
+Accesibilidad & axe-core & No & Auditoría WCAG 2.1 AA; no configurado. & No implementado. \\
+Rendimiento & k6 / Artillery & No & p95 y concurrencia; no se han ejecutado pruebas de carga. & Planificado. \\
+\end{longtable}
+\normalsize
+
+\subsection{Backend: pruebas unitarias representativas}
+\label{sec:unitarias-backend}
+
+Las pruebas unitarias de backend usan Vitest 4.1 con \texttt{vi.hoisted}/\texttt{vi.fn} y no requieren servicios reales. La Tabla~\ref{tab:unitarias-backend} muestra archivos representativos.
+
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{
+>{\raggedright\arraybackslash}p{5.2cm}
+>{\centering\arraybackslash}p{1.0cm}
+>{\raggedright\arraybackslash}p{6.2cm}}
+\caption{Pruebas unitarias representativas del backend.}
+\label{tab:unitarias-backend}\\
+\toprule
+\textbf{Archivo} & \textbf{Tests} & \textbf{Foco principal} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Archivo} & \textbf{Tests} & \textbf{Foco principal} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\path{GenerarRutaUseCase.spec.ts} & 18 & Validaciones, planificación y fallback local. \\
+\path{ActualizarRutaUseCase.spec.ts} & 16 & Autorización, centro único y actualización de pedidos. \\
+\path{RutaUseCases.spec.ts} & 51 & Casos de uso del ciclo de vida de la ruta. \\
+\path{CrearPedidoUseCase.spec.ts} & 11 & Alta de pedidos, duplicados, geocodificación y fechas. \\
+\path{ActualizarPedidoUseCase.spec.ts} & 14 & Actualización de pedidos y reglas de negocio. \\
+\path{PlanificadorRutas.spec.ts} & 6 & Vecino más cercano y criterios distancia/tiempo. \\
+\path{ObtenerGeometriaRutaUseCase.spec.ts} & 5 & Cálculo y caché de geometría. \\
+\path{OsrmRuteoAdapter.spec.ts} & 7 & Cliente OSRM, estrategia CH y errores. \\
+\path{Neo4jGrafoRepository.spec.ts} & 6 & Camino más corto, alternativas y matriz de costos. \\
+\path{tiempo-real.service.spec.ts} & 4 & Disponibilidad y estado de paradas en Redis. \\
+\end{longtable}
+\normalsize
+
+\subsection{Backend: pruebas E2E}
+\label{sec:e2e-backend}
+
+Existe un único archivo E2E: \texttt{Backend/test/app.e2e-spec.ts}, ejecutado con \texttt{npm run test:e2e} (Vitest + Supertest). Levanta \texttt{AppModule} y comprueba únicamente que \texttt{GET /} devuelve \texttt{Hello World!}. Al instanciar el módulo completo, el test requiere que PostgreSQL, Neo4j y Redis estén disponibles; en una máquina sin esos servicios falla la conexión (verificado el 17/12/2026). No existen pruebas E2E de autenticación, pedidos, rutas ni reportes.
+
+\subsection{Frontend: pruebas}
+\label{sec:frontend-tests}
+
+\begin{itemize}
+    \item \textbf{Páginas y componentes (Vitest 5 + Testing Library):} \texttt{Landing}, \texttt{Login}, \texttt{DataTable}, \texttt{ReportesPage}, \texttt{ReprogramacionesPage}, \texttt{PedidosList}, \texttt{MisEntregasPage}, \texttt{UsuariosList}, formularios y modales de rutas, flotas, vehículos y pedidos, \texttt{MapaRuta}, etc.
+    \item \textbf{Contexto, hooks y servicios:} \texttt{AuthContext}, \texttt{useUsuarios}, servicios de auth, pedidos, reportes, reprogramaciones, rutas, usuarios y vehículos; utilidades como \texttt{fechasReporte}, \texttt{mapaRuta}, \texttt{disponibilidadPedido}, \texttt{routePreferences}, \texttt{solicitudCambio}, \texttt{token} y \texttt{pdfExport}.
+    \item \textbf{Sin E2E de navegador:} no hay Playwright instalado. La suite consta de 40 archivos y 186 tests en verde (verificado el 17/12/2026). El script \texttt{npm run test:coverage} falla con las dependencias actuales (\texttt{MISSING DEPENDENCY Cannot find dependency '@vitest/coverage-v8'}).
+\end{itemize}
+
+\subsection{Integración, navegador y rendimiento}
+\label{sec:pruebas-no-implementadas}
+
+No hay pruebas de integración con testcontainers ni base de datos real; algunos repositorios Prisma se prueban con mocks en \emph{specs} unitarios. No hay pruebas E2E de navegador ni auditoría de accesibilidad. Las pruebas de carga con k6 o Artillery están planificadas y no ejecutadas; sus escenarios se describen en la sección~\ref{sec:carga}.
+
+\section{Cobertura de código}
+\label{sec:cobertura}
+
+La ejecución real de \texttt{npm run test:cov} en \texttt{Backend/} el 17/12/2026 produjo la siguiente salida:
+
+\begin{verbatim}
+$ cd Backend && npm run test:cov        # ejecutado el 17/12/2026
+
+ Test Files  84 passed (84)
+      Tests  502 passed (502)
+All files |   86.63 |    77.58 |   83.45 |   88.32 |
+\end{verbatim}
+
+La cobertura real del backend es \textbf{86.63\%} de sentencias, \textbf{77.58\%} de ramas, \textbf{83.45\%} de funciones y \textbf{88.32\%} de líneas. El reporte HTML/JSON se genera en \texttt{Backend/coverage/} (artefacto local, no versionado). Vitest no tiene umbrales de cobertura configurados en el repositorio.
+
+En frontend, la ejecución de pruebas pasa (40 archivos / 186 tests), pero \texttt{npm run test:coverage} no puede generar el reporte porque falta la dependencia \texttt{@vitest/coverage-v8} en \texttt{Frontend/package.json}; por tanto no hay una cifra de cobertura frontend verificable con el estado actual.
+
+\section{Resultados y métricas}
+\label{sec:resultados-metricas}
+
+Los resultados verificados al 17/12/2026 son: 502 pruebas unitarias backend en 84 archivos con 86.63\% de sentencias y 88.32\% de líneas cubiertas; 186 pruebas frontend en 40 archivos; una prueba E2E de humo; y análisis estático local con oxlint, ESLint y TypeScript. No existen métricas de SonarCloud/CodeClimate ni umbrales de cobertura.
+
+\subsection{Calidad continua (CI/CD)}
+\label{sec:ci-cd}
+
+No hay integración continua configurada en el repositorio: no existe \texttt{.github/workflows/ci.yml} ni otro pipeline; tampoco Husky, commitlint ni Dependabot. Los únicos controles disponibles son scripts locales:
+\begin{itemize}
+    \item \textbf{Backend:} \texttt{npm run lint} (\texttt{oxlint --type-aware src/ test/}), \texttt{npm run typecheck} (\texttt{tsc --noEmit}), \texttt{npm run format} (Prettier), \texttt{npm run test}, \texttt{npm run test:cov}, \texttt{npm run test:e2e} y \texttt{npm run build}.
+    \item \textbf{Frontend:} \texttt{npm run lint} (ESLint), \texttt{npm run build} (\texttt{tsc -b \&\& vite build}) y \texttt{npm run test}.
+\end{itemize}
+La automatización en CI (lint + typecheck + tests + build + imágenes Docker) y los hooks pre-commit quedan como propuesta de mejora.
+
+\subsection{Métricas de calidad}
+\label{sec:metricas-calidad}
+
+No hay SonarCloud ni CodeClimate configurados, por lo que no existen métricas de duplicación, deuda técnica ni conteo de \emph{security hotspots}. La referencia disponible es la cobertura backend medida (86.63\% de sentencias y 88.32\% de líneas), sin umbral configurado, y el análisis estático local de oxlint, ESLint y TypeScript. Incorporar análisis estático continuo y umbrales de cobertura queda como propuesta.
+
+% ===== Capítulo 12: Rendimiento y Escalabilidad =====
+\chapter{Rendimiento y Escalabilidad}
+\label{cap:rendimiento}
+
+\section{Objetivos de rendimiento (SLOs)}
+\label{sec:slos}
+
+La Tabla~\ref{tab:slos} define objetivos de servicio propuestos. Los umbrales de alerta y crítico son valores de planificación: \textbf{no se han ejecutado pruebas de carga ni monitorización continua}, por lo que no hay mediciones de latencia, disponibilidad o tasa de error.
+
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{p{3.0cm}p{2.8cm}p{2.4cm}p{2.3cm}p{3.6cm}}
+\caption{Objetivos de servicio (SLO) propuestos y umbrales de alerta.}
+\label{tab:slos}\\
+\toprule
+\textbf{Métrica} & \textbf{Objetivo} & \textbf{Alerta} & \textbf{Crítico} & \textbf{Observación} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Métrica} & \textbf{Objetivo} & \textbf{Alerta} & \textbf{Crítico} & \textbf{Observación} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Generación de ruta & $<3$ s hasta 50 pedidos & $>3$ s & $>5$ s & RNF-01; el timeout de OSRM es 5 s y luego se usa fallback local. \\
+Consulta de estado en Redis & $<100$ ms & $>100$ ms & $>500$ ms & RNF-01; p95 propuesto, no medido. \\
+Disponibilidad de la API & 99.5\% uptime & $<99.5\%$ & $<99.0\%$ & RNF-02; objetivo operativo no medido. \\
+Tasa de error HTTP & $<1\%$ & $>1\%$ & $>5\%$ & Objetivo operativo propuesto; sin monitorización. \\
+\end{longtable}
+\normalsize
+
+\section{Estrategia de escalabilidad}
+\label{sec:escalabilidad}
+
+El backend es stateless (JWT sin sesión en servidor) y puede replicarse detrás de un balanceador de carga. PostgreSQL puede crecer con réplicas de lectura, Redis con Cluster/Sentinel y Neo4j con despliegues administrados o réplicas de lectura. En el Docker Compose actual hay una única instancia de PostgreSQL, Neo4j, Redis y OSRM, por lo que la escalabilidad horizontal es una propuesta de evolución.
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{p{2.5cm}p{4.6cm}p{3.6cm}p{3.3cm}}
+\toprule
+\textbf{Componente} & \textbf{Estrategia de escalabilidad} & \textbf{Estado actual} & \textbf{Limitación principal} \\
+\midrule
+Backend & Réplicas sin estado detrás de balanceador; JWT stateless. & Una instancia en Compose. & Afinidad de sesión no requerida; requiere balanceador. \\
+PostgreSQL & Réplicas de lectura y conexiones gestionadas. & Una instancia. & Contención de escritura; sin réplica configurada. \\
+Redis & Redis Cluster o Sentinel; partición por prefijo. & Una instancia. & Para $>500$ repartidores concurrentes se requiere clúster (propuesta). \\
+Neo4j & Instancia administrada o réplicas de lectura. & Una instancia con APOC. & Sin transacción distribuida con PostgreSQL. \\
+OSRM & Escalar el servicio o preprocesar extractos regionales. & Un contenedor con extracto único. & Cobertura vial limitada al extracto cargado. \\
+Frontend & Servido por Nginx; puede ir tras CDN. & Contenedor con Nginx embebido. & Sin CDN configurado. \\
+\bottomrule
+\end{tabular}
+\caption{Estrategia de escalabilidad por componente y estado actual.}
+\label{tab:escalabilidad}
+\end{table}
+
+\section{Pruebas de carga y métricas operativas}
+\label{sec:carga}
+
+No se han ejecutado pruebas de carga. Está previsto usar k6 o Artillery con los escenarios de la Tabla~\ref{tab:carga}; las métricas a registrar son latencia p95, tasa de error, throughput y consumo de Redis/OSRM bajo concurrencia de repartidores. Los valores son objetivos de planificación y deben validarse en un entorno con recursos controlados.
+
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{p{2.4cm}p{3.3cm}p{3.9cm}p{4.5cm}}
+\caption{Escenarios de pruebas de carga planificadas.}
+\label{tab:carga}\\
+\toprule
+\textbf{Prueba} & \textbf{Escenario} & \textbf{Carga propuesta} & \textbf{Métricas y estado} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Prueba} & \textbf{Escenario} & \textbf{Carga propuesta} & \textbf{Métricas y estado} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Normal & Operación diaria: consultas, entregas y estado en tiempo real. & 50--100 repartidores concurrentes. & p95 de generación y Redis, tasa de error; planificada, no ejecutada. \\
+Spike & Pico de generación de rutas al inicio de jornada. & Ráfaga de solicitudes de generación. & Tiempo de respuesta y fallback de OSRM; planificada, no ejecutada. \\
+Stress & Saturación progresiva hasta encontrar el límite. & Incremento escalonado de concurrencia. & Punto de saturación de CPU, memoria y conexiones; planificada, no ejecutada. \\
+Soak & Estabilidad prolongada durante una jornada completa. & Carga sostenida durante horas. & Fugas de memoria, TTL de Redis y estabilidad; planificada, no ejecutada. \\
+\end{longtable}
+\normalsize
+
+% ===== Capítulo 13: Seguridad =====
+\chapter{Seguridad}
+\label{cap:seguridad}
+
+\section{Autenticación y autorización}
+\label{sec:auth}
+
+\subsection{Autenticación JWT}
+\label{sec:jwt}
+
+\begin{itemize}
+    \item \textbf{Login:} \texttt{POST /auth/login} recibe \texttt{\{ email, password \}} y responde \texttt{\{ user, access\_token \}}. El token JWT usa HS256 y expira en 1 día (\texttt{signOptions: \{ expiresIn: '1d' \}}). Existe el alias legacy \texttt{POST /SignIn} (público), que devuelve solo \texttt{user}.
+    \item \textbf{Sin refresh token:} no se emite refresh token ni cookie httpOnly y no existe \texttt{POST /auth/refresh}.
+    \item \textbf{Logout:} \texttt{POST /auth/logout} responde 204 y marca la presencia del usuario como desconectada; el JWT es stateless y no se revoca. Al eliminar un usuario, \texttt{PresenciaService.revocar} guarda una marca en Redis durante 24 h y \texttt{JwtStrategy} rechaza sus tokens.
+    \item \textbf{Registro:} \texttt{POST /auth/register} está restringido al rol ADMINISTRADOR.
+    \item \textbf{Hash de contraseñas:} bcryptjs con 12 rondas (\texttt{BcryptPasswordHasher}); admite verificación de hashes legacy y rehash.
+    \item \textbf{Firma:} HS256 mediante \texttt{JwtTokenAdapter}; el secreto se toma de \texttt{JWT\_SECRET}. En producción \texttt{AuthModule} lanza un error al arrancar si falta la variable; en desarrollo usa el fallback \texttt{super\_secret\_key}.
+    \item \textbf{Payload:} \texttt{\{ sub: userId, email, rol: RolEfectivo \}}.
+\end{itemize}
+
+\subsection{Modelo de roles (\texttt{RolEfectivo})}
+\label{sec:roles}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lll}
+\toprule
+\textbf{RolUser} & \textbf{RolCoordinador} & \textbf{RolEfectivo (dominio)} \\
+\midrule
+COORDINADOR & LOGISTICO & LOGISTICO \\
+COORDINADOR & SUPERVISOR & SUPERVISOR \\
+COORDINADOR & ADMINISTRADOR & ADMINISTRADOR \\
+REPARTIDOR & --- & REPARTIDOR \\
+\bottomrule
+\end{tabular}
+\caption{Unificación de roles de persistencia en \texttt{RolEfectivo}.}
+\label{tab:roles}
+\end{table}
+
+\texttt{RolEfectivo} es un \emph{value object} que unifica la jerarquía de persistencia para guards y políticas de autorización.
+
+\subsection{Guards y decoradores}
+\label{sec:guards}
+
+\begin{itemize}
+    \item \texttt{JwtAuthGuard}: valida el access token, comprueba la marca de revocación y la presencia en Redis, y adjunta \texttt{req.user} (\texttt{userId}, \texttt{email}, \texttt{rol}).
+    \item \texttt{RolesGuard} + \texttt{@Roles(...RolEfectivo[])}: autoriza por rol efectivo en el método \texttt{canActivate}.
+    \item \texttt{@Public()}: marca endpoints sin autenticación (\texttt{POST /auth/login}, \texttt{POST /SignIn} y \texttt{GET /}).
+    \item Ambos guards (\texttt{JwtAuthGuard}, \texttt{RolesGuard}) se registran como \texttt{APP\_GLOBAL} en \texttt{AuthModule}.
+    \item \texttt{DomainExceptionFilter}: mapea \texttt{DomainError} a HTTP 400/401/403/404/409/422 con cuerpo estandarizado.
+\end{itemize}
+
+\subsection{Reglas de autorización de dominio}
+\label{sec:reglas-dominio}
+
+Además de los guards, los casos de uso aplican reglas de negocio:
+\begin{itemize}
+    \item \textbf{Ruta:} \texttt{Ruta.puedeAsignarse()}, \texttt{puedeValidarse()}, \texttt{puedeIniciarse()}, \texttt{puedeTerminarse()} y \texttt{puedeEliminarse()}.
+    \item \textbf{Eliminar ruta:} solo Administrador, Supervisor que validó o Logístico creador de una ruta rechazada (\texttt{EliminarRutaUseCase}).
+    \item \textbf{Actualizar ruta:} mismo criterio anterior más la validación de centro único al cambiar pedidos.
+    \item \textbf{Pedido:} solo el Logístico creador puede modificar; el Administrador no crea pedidos (aunque puede actualizar o eliminar según la matriz de endpoints).
+    \item \textbf{Centro:} el coordinador solo gestiona centros donde tiene rol \texttt{crearRutas} o \texttt{validarRutas}.
+    \item \textbf{Reprogramación:} el Repartidor solicita, se notifica al Logístico creador de la ruta y el Logístico resuelve (fecha nueva o rechazo).
+\end{itemize}
+
+\subsection{Matriz de permisos por recurso y acción}
+\label{sec:matriz-permisos}
+
+La Tabla~\ref{tab:matriz-permisos} resume el control de acceso por recurso y acción según \texttt{@Roles} y \texttt{@Public}. Un \checkmark{} indica que el rol está autorizado por el guard; \texttt{--} indica denegación. Las reglas de dominio de la sección~\ref{sec:reglas-dominio} restringen adicionalmente operaciones sobre entidades concretas (por ejemplo, solo el creador de una ruta rechazada puede eliminarla).
+
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{p{2.9cm}p{4.3cm}p{1.55cm}p{1.55cm}p{1.55cm}p{1.55cm}}
+\caption{Matriz de permisos recurso/acción $\times$ rol.}
+\label{tab:matriz-permisos}\\
+\toprule
+\textbf{Recurso} & \textbf{Acción} & \textbf{Adm.} & \textbf{Sup.} & \textbf{Log.} & \textbf{Rep.} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Recurso} & \textbf{Acción} & \textbf{Adm.} & \textbf{Sup.} & \textbf{Log.} & \textbf{Rep.} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Autenticación & Iniciar sesión (público) & \checkmark & \checkmark & \checkmark & \checkmark \\
+Autenticación & Registrar usuario & \checkmark & -- & -- & -- \\
+Autenticación & Cerrar sesión & \checkmark & \checkmark & \checkmark & \checkmark \\
+Centros & Consultar centros y zonas & \checkmark & \checkmark & \checkmark & \checkmark \\
+Centros & Crear, editar o eliminar centro & \checkmark & -- & -- & -- \\
+Centros & Consultar o modificar asignaciones & \checkmark & -- & -- & -- \\
+Coordinadores & Consultar & \checkmark & \checkmark & \checkmark & -- \\
+Coordinadores & Crear, editar o eliminar & \checkmark & -- & -- & -- \\
+Pedidos & Crear pedido & -- & -- & \checkmark & -- \\
+Pedidos & Consultar pedidos & \checkmark & \checkmark & \checkmark & -- \\
+Pedidos & Actualizar o eliminar pedido & \checkmark & -- & \checkmark & -- \\
+Pedidos & Consultar centros para pedidos & \checkmark & -- & \checkmark & -- \\
+Rutas & Generar ruta & \checkmark & -- & \checkmark & -- \\
+Rutas & Listar y consultar rutas por centro & \checkmark & \checkmark & \checkmark & -- \\
+Rutas & Consultar rutas propias & -- & -- & -- & \checkmark \\
+Rutas & Consultar detalle y geometría & \checkmark & \checkmark & \checkmark & \checkmark \\
+Rutas & Actualizar o eliminar ruta & \checkmark & \checkmark & \checkmark & -- \\
+Rutas & Validar o solicitar cambio & -- & \checkmark & -- & -- \\
+Rutas & Asignar repartidor & \checkmark & -- & \checkmark & -- \\
+Rutas & Iniciar, terminar y registrar entrega & -- & -- & -- & \checkmark \\
+Flotas, vehículos y repartidores & Gestionar (crear, editar, eliminar) & \checkmark & \checkmark & \checkmark & -- \\
+Flotas, vehículos y repartidores & Consultar & \checkmark & \checkmark & \checkmark & \checkmark \\
+Repartidores & Consultar disponibilidad & \checkmark & \checkmark & \checkmark & -- \\
+Reprogramaciones & Listar según rol & \checkmark & -- & \checkmark & \checkmark \\
+Reprogramaciones & Solicitar reprogramación de parada & -- & -- & -- & \checkmark \\
+Reprogramaciones & Resolver solicitud & \checkmark & -- & \checkmark & -- \\
+Reportes & Registrar reporte de entrega & -- & -- & -- & \checkmark \\
+Reportes & Consultar \texttt{/reporte} y \texttt{/reporte/:id} & \checkmark & \checkmark & \checkmark & \checkmark \\
+Reportes & Analíticas por centro, pedidos y top incumplimiento & \checkmark & \checkmark & \checkmark & -- \\
+Reportes & Analítica de rutas validadas & \checkmark & \checkmark & -- & -- \\
+Reportes & Reportes operativos \texttt{/reportes/*} & \checkmark & \checkmark & -- & -- \\
+Usuarios & Listar o eliminar usuarios & \checkmark & -- & -- & -- \\
+Zonas & Gestionar (crear, editar, eliminar) & \checkmark & -- & -- & -- \\
+Zonas & Consultar zonas & \checkmark & \checkmark & \checkmark & \checkmark \\
+Grafo & Consultar camino más corto y rutas alternativas & \checkmark & \checkmark & \checkmark & \checkmark \\
+Servicio & Estado \texttt{GET /} (público) & \checkmark & \checkmark & \checkmark & \checkmark \\
+\end{longtable}
+\normalsize
+
+\section{Protección de datos}
+\label{sec:proteccion-datos}
+
+Las contraseñas se almacenan como hash bcryptjs de 12 rondas y nunca se devuelven en las respuestas de la API. En el despliegue Docker Compose el frontend se sirve por HTTP en el puerto 8090 y no hay terminación TLS configurada en el repositorio; HTTPS/HSTS quedan a cargo de un proxy inverso en producción (no incluido). No hay enmascaramiento automático de trazas ni cifrado de volumen configurado en Compose. Los datos operativos se limitan a usuarios, pedidos, coordenadas y ubicaciones de centros. El proyecto no implementa un módulo específico de cumplimiento del RGPD \cite{gdpr2016} ni de la Ley 19.628 \cite{ley19628}; su aplicación en un despliegue real requiere definir bases legales, retención y acceso a datos personales.
+
+\section{Prevención de vulnerabilidades}
+\label{sec:vulnerabilidades}
+
+Las medidas frente al OWASP Top 10 \cite{owasp2021} incluyen validación de DTO con \texttt{class-validator} (\texttt{whitelist: true, transform: true}), consultas parametrizadas mediante Prisma y Cypher, control de acceso en guards globales y casos de uso, y tokens JWT con expiración de 1 día. El estado actual presenta brechas conocidas:
+\begin{itemize}
+    \item \textbf{CORS:} abierto con \texttt{app.enableCors()} en \texttt{main.ts}; restringir orígenes mediante variable de entorno queda como propuesta.
+    \item \textbf{Helmet:} no instalado; cabeceras de seguridad (CSP, HSTS, X-Frame-Options) pendientes como propuesta.
+    \item \textbf{Rate limiting:} no implementado (futuro: \texttt{@nestjs/throttler}).
+    \item \textbf{Sesión:} sin refresh token, sin cookie httpOnly y sin revocación de JWT; el logout solo marca presencia desconectada.
+    \item \textbf{Trazabilidad:} fechas de negocio en entidades y soft delete en \texttt{Usuario} (\texttt{eliminadoEn}), pero sin auditoría transversal \texttt{createdAt/updatedAt} ni logging estructurado.
+    \item \textbf{Validación de entrada:} \texttt{class-validator} en DTO HTTP y \texttt{DomainError} en dominio.
+    \item \textbf{Secreto JWT:} fallback \texttt{super\_secret\_key} en desarrollo y error al arrancar en producción si falta \texttt{JWT\_SECRET}.
+    \item \textbf{Calidad continua:} no hay CI ni configuración de SonarCloud en el repositorio.
+\end{itemize}
+
+\section{Gestión de secretos}
+\label{sec:secretos}
+
+Los secretos (JWT secret y credenciales de PostgreSQL, Neo4j y Redis) se definen en variables de entorno y no se versionan. El repositorio incluye \texttt{.env.example} y \texttt{Backend/.env.example} con valores de ejemplo. En producción, \texttt{AuthModule} valida que \texttt{JWT\_SECRET} esté configurado al arrancar (en desarrollo usa \texttt{super\_secret\_key}); no existe validación global del resto de variables. Se recomienda rotación periódica y vaults o secretos del orquestador en entornos administrados, en línea con buenas prácticas de gestión de seguridad de la información \cite{iso27001}.
+
+% ===== Capítulo 14: Gestión de Riesgos =====
+\chapter{Gestión de Riesgos}
+\label{cap:riesgos}
+
+\section{Identificación de riesgos}
+\label{sec:riesgos-identificacion}
+
+La Tabla~\ref{tab:riesgos-identificacion} identifica los riesgos principales con su categoría, probabilidad e impacto. La valoración es cualitativa y no proviene de un análisis cuantitativo ni de un registro histórico de incidentes.
+
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{p{1.2cm}p{5.8cm}p{2.4cm}p{2.3cm}p{2.2cm}}
+\caption{Identificación de riesgos.}
+\label{tab:riesgos-identificacion}\\
+\toprule
+\textbf{ID} & \textbf{Riesgo} & \textbf{Categoría} & \textbf{Probabilidad} & \textbf{Impacto} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Riesgo} & \textbf{Categoría} & \textbf{Probabilidad} & \textbf{Impacto} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+R001 & Dependencia de OSRM o Nominatim: indisponibilidad, timeout o límite de peticiones. & Externo / disponibilidad & Media & Alto \\
+R002 & Crecimiento del volumen operativo: más repartidores, rutas y consultas concurrentes. & Escalabilidad & Media & Medio \\
+R003 & Configuración insegura: secreto JWT débil o fallback, CORS abierto, ausencia de Helmet/rate limiting. & Seguridad & Media & Alto \\
+R004 & Desincronización PostgreSQL--Neo4j en zonas o costos inter-zona. & Datos / consistencia & Media & Alto \\
+R005 & Pérdida de conocimiento del equipo por rotación o documentación insuficiente. & Organizacional & Baja & Medio \\
+\end{longtable}
+\normalsize
+
+\section{Planes de mitigación}
+\label{sec:riesgos-mitigacion}
+
+La Tabla~\ref{tab:riesgos-mitigacion} separa las estrategias de mitigación y sus responsables de la identificación anterior.
+
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{p{1.0cm}p{4.0cm}p{7.0cm}p{2.2cm}}
+\caption{Planes de mitigación de riesgos.}
+\label{tab:riesgos-mitigacion}\\
+\toprule
+\textbf{ID} & \textbf{Riesgo} & \textbf{Estrategia de mitigación} & \textbf{Responsable} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Riesgo} & \textbf{Estrategia de mitigación} & \textbf{Responsable} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+R001 & Dependencia de OSRM o Nominatim & Timeouts configurables, adaptadores con fallback local y caché de geocodificación; monitorización de disponibilidad y alertas (propuesta). & Equipo backend / arquitectura \\
+R002 & Crecimiento del volumen operativo & Backend stateless, réplicas de lectura en PostgreSQL, Redis Cluster/Sentinel y pruebas de carga periódicas (propuesta). & Equipo backend / DevOps \\
+R003 & Configuración insegura & \texttt{JWT\_SECRET} obligatorio en producción, restringir CORS, añadir Helmet y rate limiting, y usar gestor de secretos (propuesta). & Equipo backend / seguridad \\
+R004 & Desincronización PostgreSQL--Neo4j & Sincronización en el mismo flujo HTTP, validación de consistencia y reintentos/reconciliación de zonas (propuesta). & Equipo backend / datos \\
+R005 & Pérdida de conocimiento del equipo & Documentación técnica, ADR, convenciones de código y sesiones de transferencia; revisión de pull requests cuando se habilite. & Equipo completo \\
+\end{longtable}
+\normalsize
+
+% ===== Capítulo 15: Limitaciones y Trabajo Futuro =====
+\chapter{Limitaciones y Trabajo Futuro}
+\label{cap:limitaciones}
+
+\section{Limitaciones conocidas}
+\label{sec:limitaciones}
+
+\begin{itemize}
+    \item \textbf{Parada = 1 pedido:} no agrupa pedidos cercanos en una parada (futuro: clustering por radio).
+    \item \textbf{OSRM sin tráfico real:} los tiempos son estáticos y no consideran congestión horaria.
+    \item \textbf{Sincronización Neo4j eventual:} no hay transacción distribuida; el desajuste temporal se mitiga resolviendo la sincronización en el mismo request HTTP.
+    \item \textbf{Geocodificación síncrona:} bloquea la petición al crear un pedido, mitigado con caché y el límite de Nominatim.
+    \item \textbf{App móvil no implementada:} el frontend es una aplicación web responsive, no PWA (sin manifest ni service worker); las notificaciones push están pendientes.
+    \item \textbf{RF-19 parcial:} la comparativa de reprogramaciones de repartidores frente a la flota está implementada, pero falta un dashboard dedicado.
+    \item \textbf{Escalabilidad de Redis:} instancia única; para más de 500 repartidores concurrentes requiere Cluster/Sentinel.
+    \item \textbf{Accesibilidad y pruebas:} sin auditoría WCAG 2.1 AA \cite{wcag21}, sin pruebas de carga ejecutadas y sin CI automatizado.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{p{1.6cm}p{6.8cm}p{2.4cm}p{2.0cm}}
+\toprule
+\textbf{ID} & \textbf{Limitación} & \textbf{Categoría} & \textbf{Impacto} \\
+\midrule
+L001 & Sin tráfico vial en tiempo real en OSRM estándar & Tecnología & Medio \\
+L002 & Cobertura limitada a zonas con datos OSM & Datos & Medio \\
+L003 & Sin modo offline en el frontend & Arquitectura & Medio \\
+L004 & Sin autenticación externa (SSO corporativo) & Seguridad & Bajo \\
+\bottomrule
+\end{tabular}
+\caption{Limitaciones conocidas del sistema.}
+\label{tab:limitaciones}
+\end{table}
+
+\section{Roadmap de mejoras}
+\label{sec:roadmap}
+
+\subsection*{Corto plazo (1--2 sprints)}
+\begin{enumerate}
+    \item \textbf{Agrupación de paradas:} clustering DBSCAN o k-means por proximidad (radio 200 m) $\rightarrow$ una parada multi-pedido.
+    \item \textbf{Notificaciones push:} Web Push (VAPID) para reprogramación, asignación y alertas de retraso.
+    \item \textbf{Dashboard RF-19 dedicado:} vista comparativa de reprogramaciones (repartidor vs. flota) con desglose por repartidor.
+    \item \textbf{Pruebas de carga:} k6 o Artillery simulando 100 repartidores concurrentes actualizando paradas.
+    \item \textbf{Actualizaciones mayores de dependencias:} evaluar Prisma 7 y futuras versiones de NestJS (actualmente Prisma 6.19 y NestJS 12), junto con cobertura frontend y CI.
+\end{enumerate}
+
+\subsection*{Mediano plazo (3--6 meses)}
+\begin{enumerate}
+    \item \textbf{OSRM + tráfico:} integrar Valhalla o un proveedor de tráfico (TomTom, HERE) para ETA dinámicos.
+    \item \textbf{App móvil nativa:} React Native / Expo con GPS nativo, offline-first (WatermelonDB / RxDB) y ubicación en segundo plano.
+    \item \textbf{Optimización VRP metaheurística:} algoritmo genético o simulated annealing para flotas de más de 20 vehículos (actual: heurística greedy).
+    \item \textbf{Multi-tenancy:} aislar datos por organización (schema PostgreSQL + namespace Neo4j + prefijo Redis).
+    \item \textbf{Auditoría completa:} event sourcing ligero (tabla \texttt{DomainEvent}) para trazabilidad regulatoria.
+\end{enumerate}
+
+\subsection*{Largo plazo (6--12 meses)}
+\begin{enumerate}
+    \item \textbf{ML predictivo:} pronóstico de demanda por zona y día (Prophet / LightGBM) $\rightarrow$ sugerencia proactiva de rutas.
+    \item \textbf{Optimización multiobjetivo:} coste + emisiones de CO$_2$ + balance de carga de repartidores (NSGA-II).
+    \item \textbf{Integración ERP:} conectores Odoo / SAP / custom con webhooks y cola RabbitMQ/Kafka \cite{richardson2018}.
+    \item \textbf{Kubernetes + GitOps:} Helm charts, ArgoCD y observabilidad (Prometheus/\allowbreak Grafana/\allowbreak Loki/\allowbreak Tempo).
+    \item \textbf{Accesibilidad WCAG 2.1 AA:} auditoría del frontend, lectores de pantalla, contraste y navegación por teclado \cite{wcag21}.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{p{1.6cm}p{7.6cm}p{2.0cm}p{2.0cm}}
+\toprule
+\textbf{ID} & \textbf{Mejora} & \textbf{Prioridad} & \textbf{Versión estimada} \\
+\midrule
+M001 & Clustering de paradas y entregas multi-pedido & Alta & v1.1 \\
+M002 & Notificaciones push y app móvil nativa & Alta & v2.0 \\
+M003 & Integración de tráfico y ETA dinámico & Media & v1.5 \\
+M004 & Optimización VRP metaheurística para flotas grandes & Media & v2.0 \\
+\bottomrule
+\end{tabular}
+\caption{Backlog de mejoras previstas.}
+\label{tab:roadmap}
+\end{table}
+
+\paragraph{Reflexión final.} El proyecto demuestra que una arquitectura hexagonal bien aplicada, combinada con la base de datos adecuada para cada caso de uso (relacional, grafo y clave-valor), permite construir un sistema logístico complejo con alta mantenibilidad, testeabilidad y capacidad de evolución. La separación estricta entre políticas de dominio (reglas de negocio puras) y adaptadores de infraestructura (Prisma, Neo4j, OSRM, Redis) fue clave para iterar y entregar valor incremental sin acumular deuda técnica.
+
+%===============================================================================
+% ANEXOS A, B y C
+%===============================================================================
+\appendix
+
+\chapter{Manual de Instalación para Evaluadores}
+\label{anexo:instalacion}
+
+\section{Requisitos previos}
+\begin{itemize}
+    \item Node.js 24 (versión usada en los Dockerfiles con \texttt{node:24-alpine}) y npm.
+    \item Docker Desktop con daemon activo, o Docker/WSL con Docker Compose v2.
+    \item PostgreSQL 17 (en Compose, puerto local \texttt{5433}) o una URL Neon, Redis en \texttt{localhost:6379} y Neo4j 5.26 en \texttt{bolt://localhost:7687}.
+    \item Archivo \texttt{Backend/.env} basado en \texttt{Backend/.env.example} con \texttt{DATABASE\_URL}, \texttt{DIRECT\_URL}, \texttt{REDIS\_URL}, \texttt{NEO4J\_*}, \texttt{JWT\_SECRET}, \texttt{SEED\_ADMIN\_*}, \texttt{GEO\_*} y \texttt{OSRM\_*}.
+    \item Puerto \texttt{3000} libre para el backend, \texttt{5173} para Vite o \texttt{8090} para el frontend en Compose, \texttt{5000} para OSRM y los puertos de PostgreSQL, Neo4j y Redis.
+\end{itemize}
+
+\section{Pasos de instalación}
+\begin{enumerate}
+    \item Ubicarse en la raíz del repositorio. Opcionalmente, levantar los servicios de infraestructura con \texttt{docker compose up -d postgres redis neo4j}; el backend dentro de Compose usa \texttt{DATABASE\_URL} hacia \texttt{postgres:5432}, mientras que en local el ejemplo apunta a \texttt{localhost:5433}. Alternativamente, \texttt{docker compose up -d --build} levanta todos los servicios definidos en Compose.
+    \item Instalar dependencias: \texttt{npm install} en \texttt{Backend/} y \texttt{Frontend/}.
+    \item Generar el cliente Prisma: \texttt{npm run db:generate} en \texttt{Backend/}.
+    \item Aplicar migraciones y seed: \texttt{npm run db:local:migrate} y \texttt{npm run seed:admin} (opcional: \texttt{npm run seed:neo4j}, \texttt{npm run seed:redis} o \texttt{npm run seed}, que ejecuta Neo4j y Redis).
+    \item Preparar OSRM con CH: \texttt{osrm-extract -p /opt/car.lua /data/cuba-latest.osm.pbf} y \texttt{osrm-contract /data/cuba-latest.osrm} (ver \texttt{docs/ruteo-osrm.md}).
+    \item Levantar OSRM:
+\begin{verbatim}
+docker run -d --name rutas-osrm -p 5000:5000 \
+  -v "$PWD/Backend/osrm/data:/data" \
+  osrm/osrm-backend:latest \
+  osrm-routed --algorithm ch /data/cuba-latest.osrm
+\end{verbatim}
+    \item Iniciar el backend: \texttt{npm run build} y \texttt{npm run start:prod} (o \texttt{npm run start:dev}).
+    \item Iniciar el frontend: \texttt{VITE\_API\_URL=http://localhost:3000 npm run dev} (o abrir el frontend servido por Compose en el puerto correspondiente).
+\end{enumerate}
+
+\section{Verificación}
+\begin{itemize}
+    \item Backend: \texttt{curl http://localhost:3000/} debe responder.
+    \item OSRM: ejecutar \texttt{curl} con la URL \url{"http://localhost:5000/route/v1/driving/<lon,lat;lon,lat>?overview=false"}; debe devolver \texttt{"code":"Ok"}.
+    \item Frontend: abrir \texttt{http://localhost:5173/} (o el puerto configurado en Compose) e iniciar sesión con un usuario sembrado.
+    \item Pruebas: en \texttt{Backend/}, \texttt{npm run test} y \texttt{npm run test:cov}; en \texttt{Frontend/}, \texttt{npm run test}.
+\end{itemize}
+
+\section{Solución de problemas}
+\begin{itemize}
+    \item Si Prisma reporta un campo desconocido, ejecutar \texttt{npm run db:generate} y recompilar.
+    \item Si OSRM no responde, revisar que el contenedor esté activo y que el archivo \texttt{.osrm} esté en la ruta montada.
+    \item Si el backend no conecta con Redis, Neo4j o PostgreSQL, verificar esos servicios y las variables de entorno de \texttt{Backend/.env}.
+    \item Si la suite E2E (\texttt{test/app.e2e-spec.ts}) falla, comprobar que PostgreSQL, Neo4j y Redis estén activos, ya que instancia \texttt{AppModule} completo.
+    \item Si \texttt{GET /} del backend responde pero el frontend no puede autenticar, revisar \texttt{VITE\_API\_URL} y que el backend escuche en el puerto esperado.
+\end{itemize}
+
+\section{Compilación del informe técnico}
+Desde la raíz del proyecto, compila el informe sin plantilla ni Makefile adicionales:
+\begin{verbatim}
+cd docs/informe-tecnico
+pdflatex -interaction=nonstopmode InformeTecnico.tex   # repetir 2-3 veces
+# Alternativa:
+latexmk -pdf InformeTecnico.tex
+latexmk -c                                             # limpieza de auxiliares
+\end{verbatim}
+
+\chapter{Glosario de Términos Técnicos}
+\label{anexo:acronimos}
+
+\begin{longtable}{p{2.8cm}p{11.0cm}}
+\toprule
+\textbf{Término} & \textbf{Definición} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Término} & \textbf{Definición} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+ADR & Architecture Decision Record: registro de una decisión de arquitectura y su justificación. \\
+API & Application Programming Interface: interfaz de programación de aplicaciones. \\
+Caché & Almacenamiento temporal de datos de baja latencia; en el proyecto Redis actúa como caché operativa y PostgreSQL como fuente de verdad. \\
+CH & Contraction Hierarchies: técnica de preprocesamiento de grafos viales usada por OSRM para acelerar consultas. \\
+CORS & Cross-Origin Resource Sharing: política del navegador que restringe peticiones entre orígenes distintos. \\
+CRUD & Create, Read, Update, Delete: operaciones básicas de gestión de datos. \\
+DTO & Data Transfer Object: objeto de transferencia de datos entre capas. \\
+E2E & End-to-End: pruebas de extremo a extremo. \\
+ERP & Enterprise Resource Planning: sistema de planificación de recursos empresariales. \\
+ETA & Estimated Time of Arrival: tiempo estimado de llegada. \\
+GeoJSON & Geographic JavaScript Object Notation: formato JSON para geometrías geográficas. \\
+Geocodificación & Conversión de una dirección textual en coordenadas de latitud y longitud. \\
+HTTP & HyperText Transfer Protocol: protocolo de transferencia de hipertexto. \\
+JWT & JSON Web Token: token firmado y autocontenido usado para autenticación. \\
+KPI & Key Performance Indicator: indicador clave de rendimiento. \\
+MER / MERX & Modelo Entidad-Relación / Modelo Entidad-Relación Extendido. \\
+ML & Machine Learning: aprendizaje automático. \\
+MVC & Modelo Vista Controlador (Model-View-Controller): patrón de arquitectura de interfaces. \\
+NPM & Node Package Manager: gestor de paquetes de Node.js. \\
+OIDC & OpenID Connect: capa de identidad sobre OAuth 2.0. \\
+ORM & Object-Relational Mapping: mapeo objeto-relacional. \\
+OSM & OpenStreetMap: proyecto colaborativo de mapas abiertos. \\
+OSRM & Open Source Routing Machine: motor de ruteo sobre datos de OpenStreetMap. \\
+PBF & Protocolbuffer Binary Format: formato binario de extractos de OpenStreetMap. \\
+PWA & Progressive Web App: aplicación web con capacidades similares a una app nativa; el proyecto no la implementa. \\
+RBAC & Role-Based Access Control: control de acceso basado en roles. \\
+REST & Representational State Transfer: estilo arquitectónico de interfaces de red. \\
+RTO & Recovery Time Objective: tiempo objetivo de recuperación tras un incidente. \\
+SAML & Security Assertion Markup Language: estándar de intercambio de autenticación y autorización. \\
+SLA & Service Level Agreement: acuerdo de nivel de servicio. \\
+SLO & Service Level Objective: objetivo interno de nivel de servicio. \\
+SQL & Structured Query Language: lenguaje de consulta estructurado. \\
+TTL & Time To Live: tiempo de vida de una clave o dato temporal. \\
+UI & User Interface: interfaz de usuario. \\
+UML & Unified Modeling Language: lenguaje unificado de modelado. \\
+Uptime & Tiempo de actividad o disponibilidad de un servicio. \\
+VRP & Vehicle Routing Problem: problema de ruteo de vehículos. \\
+WCAG & Web Content Accessibility Guidelines: guías de accesibilidad para contenido web. \\
+\end{longtable}
+
+\chapter{Bibliografía}
+\begingroup
+\makeatletter
+\def\chapter{\@ifstar{\@gobble}{\@gobble}}
+\makeatother
+\begin{thebibliography}{99}
+\bibitem{cockburn2008} Cockburn, A. \textit{Hexagonal Architecture}. 2008.
+\bibitem{evans2003} Evans, E. \textit{Domain-Driven Design}. Addison-Wesley, 2003.
+\bibitem{prisma} Prisma ORM Documentation. \url{https://www.prisma.io/docs}.
+\bibitem{nestjs} NestJS Documentation. \url{https://docs.nestjs.com}.
+\bibitem{neo4j} Neo4j Cypher Manual. \url{https://neo4j.com/docs/cypher-manual/current/}.
+\bibitem{osrm} OSRM Backend Documentation. \url{https://github.com/Project-OSRM/osrm-backend}.
+\bibitem{redis} Redis Commands Reference. \url{https://redis.io/commands/}.
+\bibitem{osm} OpenStreetMap Wiki. \url{https://wiki.openstreetmap.org}.
+\bibitem{vitest} Vitest Documentation. \url{https://vitest.dev}.
+\bibitem{react} React Documentation. \url{https://react.dev}.
+\bibitem{owasp2021} OWASP Foundation. \emph{OWASP Top 10:2021}. 2021.
+\bibitem{fielding2000} Fielding, R. \emph{Architectural Styles and the Design of Network-based Software Architectures}. 2000.
+\bibitem{iso25010} ISO/IEC 25010:2011. \emph{Systems and software engineering --- Systems and software Quality Requirements and Evaluation (SQuaRE)}.
+\bibitem{wcag21} W3C. \emph{Web Content Accessibility Guidelines (WCAG) 2.1}. 2018.
+\bibitem{richardson2018} Richardson, C. \emph{Microservices Patterns}. Manning Publications, 2018.
+\bibitem{iso27001} ISO/IEC 27001:2022. \emph{Information security management systems --- Requirements}.
+\bibitem{gdpr2016} Reglamento (UE) 2016/679 (GDPR). \emph{Protección de datos personales}.
+\bibitem{ley19628} Ley 19.628 (Chile). \emph{Sobre protección de la vida privada}.
+\end{thebibliography}
+\endgroup
+
+\end{document}
