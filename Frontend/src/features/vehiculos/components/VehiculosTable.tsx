@@ -41,7 +41,7 @@ export function VehiculosTable({
         <thead>
           <tr>
             <th>ID</th>
-            <th>Capacidad</th>
+            <th>Pedidos máx.</th>
             <th>Flota</th>
             {canManage && <th>Acciones</th>}
           </tr>
@@ -50,7 +50,7 @@ export function VehiculosTable({
           {vehiculos.map((vehiculo) => (
             <tr key={vehiculo.id}>
               <td className="cell-id">{vehiculo.id}</td>
-              <td className="cell-capacidad">{vehiculo.capacidad} kg</td>
+              <td className="cell-capacidad">{vehiculo.capacidad} pedidos</td>
               <td className="cell-flota">{vehiculo.flota.nombre}</td>
               {canManage && (
                 <td>

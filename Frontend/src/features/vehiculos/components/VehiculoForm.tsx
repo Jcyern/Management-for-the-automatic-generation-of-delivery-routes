@@ -76,7 +76,7 @@ export function VehiculoForm({
   return (
     <form className="vehiculo-form" onSubmit={handleSubmit} noValidate>
       <div className="form-group">
-        <label htmlFor="vehiculo-capacidad">Capacidad (kg)</label>
+        <label htmlFor="vehiculo-capacidad">Cantidad de pedidos</label>
         <input
           id="vehiculo-capacidad"
           type="number"
@@ -87,7 +87,7 @@ export function VehiculoForm({
             setCapacidad(event.target.value);
             clearError();
           }}
-          placeholder="Ej. 850"
+          placeholder="Ej. 10"
           disabled={isSubmitting}
           aria-invalid={Boolean(error)}
         />

@@ -31,7 +31,7 @@ export const usuarios: UsuarioSeed[] = [
     nombre: 'Alejandro',
     roluser : 'REPARTIDOR',
     edad : 22 ,
-    flota: "Cerro"
+    flota: "Habana del Este"
   },
 
 

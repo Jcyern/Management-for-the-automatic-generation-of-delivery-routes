@@ -28,7 +28,7 @@ describe('VehiculoForm', () => {
     const onSubmit = vi.fn();
     render(<VehiculoForm onSubmit={onSubmit} onCancel={vi.fn()} />);
 
-    await userEvent.type(screen.getByLabelText(/capacidad/i), '500');
+    await userEvent.type(screen.getByLabelText(/cantidad de pedidos/i), '500');
     await userEvent.selectOptions(screen.getByLabelText(/flota/i), '1');
     await userEvent.click(
       screen.getByRole('button', { name: /crear vehículo/i }),
@@ -41,7 +41,7 @@ describe('VehiculoForm', () => {
     const onSubmit = vi.fn();
     render(<VehiculoForm onSubmit={onSubmit} onCancel={vi.fn()} />);
 
-    await userEvent.type(screen.getByLabelText(/capacidad/i), '0');
+    await userEvent.type(screen.getByLabelText(/cantidad de pedidos/i), '0');
     await userEvent.selectOptions(screen.getByLabelText(/flota/i), '1');
     await userEvent.click(
       screen.getByRole('button', { name: /crear vehículo/i }),
@@ -59,7 +59,7 @@ describe('VehiculoForm', () => {
     const onSubmit = vi.fn();
     render(<VehiculoForm onSubmit={onSubmit} onCancel={vi.fn()} />);
 
-    await userEvent.type(screen.getByLabelText(/capacidad/i), '500');
+    await userEvent.type(screen.getByLabelText(/cantidad de pedidos/i), '500');
     await userEvent.click(
       screen.getByRole('button', { name: /crear vehículo/i }),
     );
@@ -86,7 +86,7 @@ describe('VehiculoForm', () => {
       />,
     );
 
-    expect(screen.getByLabelText(/capacidad/i)).toHaveValue(300);
+    expect(screen.getByLabelText(/cantidad de pedidos/i)).toHaveValue(300);
     expect(screen.getByLabelText(/flota/i)).toHaveValue('2');
 
     await userEvent.click(

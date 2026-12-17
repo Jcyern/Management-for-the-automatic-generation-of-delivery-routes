@@ -41,6 +41,7 @@ const repo = vi.hoisted(() => ({
   usuarioAutorizadoEnCentro: vi.fn(),
   listarPorCentro: vi.fn(),
   listarMisRutas: vi.fn(),
+  obtenerCentroDeRuta: vi.fn(),
 }));
 
 const vehiculos = vi.hoisted(() => ({
@@ -224,6 +225,8 @@ describe('Casos de uso de Ruta', () => {
         estado: 'En_Curso',
         asignada: null,
       });
+      repo.obtenerCentroDeRuta.mockResolvedValue(1);
+      repo.usuarioAutorizadoEnCentro.mockResolvedValue(true);
 
       await expect(asignar.execute(1, dtoAsignar, 2)).rejects.toThrow(
         'Solo se pueden asignar rutas en estado Pendiente.',
@@ -237,6 +240,8 @@ describe('Casos de uso de Ruta', () => {
         asignada: null,
         validada: { idSupervisor: 3, aprobadoRechazado: false },
       });
+      repo.obtenerCentroDeRuta.mockResolvedValue(1);
+      repo.usuarioAutorizadoEnCentro.mockResolvedValue(true);
 
       await expect(asignar.execute(1, dtoAsignar, 2)).rejects.toThrow(
         'No se puede asignar una ruta rechazada.',
@@ -251,6 +256,8 @@ describe('Casos de uso de Ruta', () => {
         asignada: null,
         idVehiculo: 10,
       });
+      repo.obtenerCentroDeRuta.mockResolvedValue(1);
+      repo.usuarioAutorizadoEnCentro.mockResolvedValue(true);
       repo.repartidorTieneRutaActiva.mockResolvedValue(false);
       repo.crearAsignacion.mockResolvedValue({ idRuta: 1, idrepartidor: 5 });
 
@@ -270,7 +277,9 @@ describe('Casos de uso de Ruta', () => {
         asignada: null,
         idVehiculo: null,
       });
+      repo.obtenerCentroDeRuta.mockResolvedValue(1);
       repo.repartidorTieneRutaActiva.mockResolvedValue(false);
+      repo.usuarioAutorizadoEnCentro.mockResolvedValue(true);
       repo.crearAsignacion.mockResolvedValue({ idRuta: 1, idrepartidor: 5 });
 
       await expect(asignar.execute(1, dtoAsignar, 2)).resolves.toBeDefined();
@@ -285,6 +294,8 @@ describe('Casos de uso de Ruta', () => {
         asignada: null,
         idVehiculo: 10,
       });
+      repo.obtenerCentroDeRuta.mockResolvedValue(1);
+      repo.usuarioAutorizadoEnCentro.mockResolvedValue(true);
       vehiculos.obtenerVehiculo.mockResolvedValue({
         id: 10,
         capacidad: 30,
@@ -307,6 +318,8 @@ describe('Casos de uso de Ruta', () => {
         asignada: null,
         idVehiculo: 10,
       });
+      repo.obtenerCentroDeRuta.mockResolvedValue(1);
+      repo.usuarioAutorizadoEnCentro.mockResolvedValue(true);
       vehiculos.obtenerIdFlotaRepartidor.mockResolvedValue(null);
 
       await expect(asignar.execute(1, dtoAsignar, 2)).rejects.toThrow(
@@ -322,6 +335,8 @@ describe('Casos de uso de Ruta', () => {
         asignada: null,
         idVehiculo: 10,
       });
+      repo.obtenerCentroDeRuta.mockResolvedValue(1);
+      repo.usuarioAutorizadoEnCentro.mockResolvedValue(true);
       vehiculos.obtenerVehiculo.mockResolvedValue(null);
 
       await expect(asignar.execute(1, dtoAsignar, 2)).rejects.toThrow(
@@ -336,6 +351,8 @@ describe('Casos de uso de Ruta', () => {
         estado: 'Pendiente',
         asignada: { idrepartidor: 5 },
       });
+      repo.obtenerCentroDeRuta.mockResolvedValue(1);
+      repo.usuarioAutorizadoEnCentro.mockResolvedValue(true);
 
       const ejecucion = asignar.execute(1, dtoAsignar, 2);
 
@@ -350,6 +367,8 @@ describe('Casos de uso de Ruta', () => {
         estado: 'Pendiente',
         asignada: { idrepartidor: 9 },
       });
+      repo.obtenerCentroDeRuta.mockResolvedValue(1);
+      repo.usuarioAutorizadoEnCentro.mockResolvedValue(true);
 
       const ejecucion = asignar.execute(1, dtoAsignar, 2);
 
@@ -366,6 +385,8 @@ describe('Casos de uso de Ruta', () => {
         estado: 'Pendiente',
         asignada: null,
       });
+      repo.obtenerCentroDeRuta.mockResolvedValue(1);
+      repo.usuarioAutorizadoEnCentro.mockResolvedValue(true);
       repo.repartidorTieneRutaActiva.mockResolvedValue(true);
 
       const ejecucion = asignar.execute(1, dtoAsignar, 2);

@@ -682,6 +682,16 @@ export class PrismaRutaRepository implements RutaRepositoryPort {
     };
   }
 
+  async obtenerCentroDeRuta(idRuta: number): Promise<number | null> {
+    const ruta = await this.prisma.ruta.findUnique({
+      where: { id: idRuta },
+      select: {
+        pedidos: { select: { idCentro: true }, take: 1 },
+      },
+    });
+    return ruta?.pedidos[0]?.idCentro ?? null;
+  }
+
   private filtroCentrosPorRol(userId: number, rol: string) {
     if (rol === RolEfectivo.SUPERVISOR) {
       return { coordinadorValidadRutas: { some: { idUser: userId } } };

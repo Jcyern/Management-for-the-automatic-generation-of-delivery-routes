@@ -46,3 +46,15 @@ export function inicioDiaIso(valor: string): string {
 export function finDiaIso(valor: string): string {
   return instanteLocal(valor, 23, 59, 59, 999);
 }
+
+/**
+ * Filtra las entradas "Sin clasificar" de una distribución.
+ * Mantenido por compatibilidad con datos legacy.
+ */
+export function filtrarSinClasificar<T extends { etiqueta: string }>(
+  distribucion: T[],
+): T[] {
+  return distribucion.filter(
+    (fila) => fila.etiqueta.toLowerCase() !== 'sin clasificar',
+  );
+}

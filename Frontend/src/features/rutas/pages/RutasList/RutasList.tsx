@@ -65,29 +65,6 @@ function toLocalInputValue(iso: string): string {
   )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function obtenerCentrosRuta(ruta: Ruta): Array<{
-  id: number;
-  nombre?: string;
-}> {
-  const centros = new Map<number, { id: number; nombre?: string }>();
-
-  for (const zona of ruta.zonasCubiertas) {
-    for (const centro of zona.centros ?? []) {
-      centros.set(centro.id, centro);
-    }
-  }
-
-  for (const pedido of ruta.pedidos) {
-    if (!centros.has(pedido.idCentro)) {
-      centros.set(pedido.idCentro, { id: pedido.idCentro });
-    }
-  }
-
-  return [...centros.values()].sort((a, b) =>
-    (a.nombre ?? '').localeCompare(b.nombre ?? ''),
-  );
-}
-
 function rutaPerteneceAlCentro(ruta: Ruta, centroId: number): boolean {
   return (
     ruta.pedidos.some((pedido) => pedido.idCentro === centroId) ||
@@ -123,7 +100,7 @@ function obtenerCentroRuta(ruta: Ruta): RutaCentroResumen | null {
 export function RutasList() {
   const { user } = useAuth();
   const { canAssignRuta, canGenerateRuta, canValidateRuta } = usePermissions();
-  const { centros } = useCentrosPedido('visible');
+  const { centros } = useCentrosPedido('create');
   const {
     vehiculos,
     isLoading: isLoadingVehiculos,
@@ -1161,17 +1138,10 @@ export function RutasList() {
           <div className="rutas-cards">
             {rutasVisibles.map((ruta) => {
               const estadoVisual = obtenerEstadoVisualRuta(ruta);
-              const centrosRuta = obtenerCentrosRuta(ruta);
-              const nombresCentros =
-                centrosRuta
-                  .map(
-                    (centro) =>
-                      centro.nombre ??
-                      centros.find((item) => item.id === centro.id)
-                        ?.nombre ??
-                      `Centro #${centro.id}`,
-                  )
-                  .join(', ') || 'Sin centro';
+              const centroRuta = obtenerCentroRuta(ruta);
+              const nombreCentro = centroRuta
+                ? centroRuta.nombre
+                : 'Sin centro';
               return (
               <article className="ruta-item" key={ruta.id}>
                 <div className="ruta-item-head">
@@ -1202,7 +1172,7 @@ export function RutasList() {
                   </div>
                   <div>
                     <dt>Centro</dt>
-                    <dd className="ruta-item-centro">{nombresCentros}</dd>
+                    <dd className="ruta-item-centro">{nombreCentro}</dd>
                   </div>
                   <div>
                     <dt>Pedidos</dt>
