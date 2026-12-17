@@ -2586,7 +2586,7 @@ docker run -d --name rutas-osrm -p 5000:5000 \
 \section{Verificación}
 \begin{itemize}
     \item Backend: \texttt{curl http://localhost:3000/} debe responder.
-    \item OSRM: ejecutar \texttt{curl} con la URL \url{"http://localhost:5000/route/v1/driving/<lon,lat;lon,lat>?overview=false"}; debe devolver \texttt{"code":"Ok"}.
+    \item OSRM: ejecutar \texttt{curl} con la ruta \path{http://localhost:5000/route/v1/driving/} seguida de dos coordenadas y \path{?overview=false}; la respuesta debe incluir el campo \texttt{code} con valor \texttt{Ok}.
     \item Frontend: abrir \texttt{http://localhost:5173/} (o el puerto configurado en Compose) e iniciar sesión con un usuario sembrado.
     \item Pruebas: en \texttt{Backend/}, \texttt{npm run test} y \texttt{npm run test:cov}; en \texttt{Frontend/}, \texttt{npm run test}.
 \end{itemize}
